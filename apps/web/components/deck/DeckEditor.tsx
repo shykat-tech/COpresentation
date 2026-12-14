@@ -320,7 +320,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
           </div>
         </div>
         {panel && (
-          <ControlPanel deck={deck} slide={current} tab={tab} onTab={setTab} onDeck={persist} onSlide={patchSlide} onAllSlides={patchAll} onDuplicate={duplicateSlide} onDelete={deleteSlide} />
+          <ControlPanel deck={deck} slide={current} tab={tab} onTab={setTab} onDeck={persist} onSlide={patchSlide} onAllSlides={patchAll} onDuplicate={duplicateSlide} onDelete={deleteSlide} onGoTo={goTo} />
         )}
       </main>
     </div>

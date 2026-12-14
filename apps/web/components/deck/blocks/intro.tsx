@@ -379,27 +379,3 @@ export function Awards() {
     </div>
   );
 }
-
-export function CaseStudy() {
-  const { get } = useSlide();
-  const tags = (get<TextElement[]>('tags') ?? []) as TextElement[];
-  return (
-    <div className="b-case">
-      <div className="stagger case-copy">
-        <T p="name" as="h2" className="case-name" />
-        <T p="by" className="case-by" />
-        <ul className="case-tags">
-          {tags.map((_, i) => (
-            <li key={i}>
-              <T p={`tags.${i}`} as="span" />
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="case-media">
-        <Img p="image" />
-      </div>
-      <Wordmark className="case-mark" />
-    </div>
-  );
-}

@@ -1,7 +1,8 @@
 import type { ComponentType } from 'react';
 import type { BlockType } from '@pm-deck/shared';
-import { About, Awards, BrandHero, CaseStudy, Clientele, Contents, Cover, Divider, Services } from './intro';
+import { About, Awards, BrandHero, Clientele, Contents, Cover, Divider, Services } from './intro';
 import { Brief, Feature, Features, References, Tone, WhatWeBuild } from './approach';
+import { CaseGallery, CaseStudy } from './works';
 import { Budget, Contact, Sitemap, TechStack, Terms, Workflow } from './delivery';
 
 export const BLOCKS: Record<BlockType, ComponentType> = {
@@ -14,6 +15,7 @@ export const BLOCKS: Record<BlockType, ComponentType> = {
   services: Services,
   awards: Awards,
   caseStudy: CaseStudy,
+  caseGallery: CaseGallery,
   brief: Brief,
   tone: Tone,
   whatWeBuild: WhatWeBuild,

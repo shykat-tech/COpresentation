@@ -65,6 +65,24 @@ export const LAYOUTS: Partial<Record<BlockType, BlockLayouts>> = {
       { value: 'accent', label: 'Accent', hint: 'Number in the accent color' },
     ],
   },
+  caseStudy: {
+    variants: [
+      { value: 'split', label: 'Split', hint: 'Text left, devices on the project color right' },
+      { value: 'bleed', label: 'Bleed', hint: 'Image fills the right side, edge to edge' },
+      { value: 'full', label: 'Full', hint: 'Image behind the whole slide, text over it' },
+      { value: 'centered', label: 'Centered', hint: 'Title on top, image below' },
+    ],
+  },
+  caseGallery: {
+    variants: [
+      { value: 'feature-left', label: 'Big left', hint: 'One large image left, two stacked right (3 images)' },
+      { value: 'feature-right', label: 'Big right', hint: 'Two stacked left, one large image right (3 images)' },
+      { value: 'duo', label: 'Two', hint: 'Two images side by side' },
+      { value: 'trio', label: 'Three', hint: 'Three images in a row' },
+      { value: 'grid', label: 'Grid', hint: 'Four images, two by two' },
+      { value: 'single', label: 'One', hint: 'One image, full slide' },
+    ],
+  },
   techStack: {
     variants: [
       { value: 'list', label: 'List', hint: 'Text beside the list' },

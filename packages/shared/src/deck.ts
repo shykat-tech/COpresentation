@@ -154,6 +154,7 @@ export type BlockType =
   | 'services'
   | 'awards'
   | 'caseStudy'
+  | 'caseGallery'
   | 'brief'
   | 'tone'
   | 'whatWeBuild'
@@ -187,6 +188,8 @@ export interface Slide {
   scene: SceneSettings;
   /** Template choices for blocks that offer them (awards, clientele, references…). */
   layout?: SlideLayout;
+  /** Set on slides made from a work in the works library (switching the work off removes them). */
+  workId?: string;
   content: Content;
 }
 

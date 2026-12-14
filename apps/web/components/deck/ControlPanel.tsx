@@ -23,6 +23,7 @@ import {
 } from '@pm-deck/shared';
 import { cls } from './elements';
 import { LAYOUTS, layoutOf } from './layouts';
+import { WorksPicker } from './WorksPicker';
 
 function Seg<T extends string>({
   value,
@@ -75,6 +76,7 @@ export function ControlPanel({
   onAllSlides,
   onDuplicate,
   onDelete,
+  onGoTo,
 }: {
   deck: Deck;
   slide: Slide | undefined;
@@ -85,6 +87,7 @@ export function ControlPanel({
   onAllSlides: (patch: Partial<Slide>) => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  onGoTo?: (slideId: string) => void;
 }) {
   const setTheme = (patch: Partial<Deck['theme']>) => onDeck({ ...deck, theme: { ...deck.theme, ...patch } });
   const setSettings = (patch: Partial<Deck['settings']>) =>
@@ -221,6 +224,11 @@ export function ControlPanel({
               ]}
               onChange={(awards) => setSettings({ awards })}
             />
+          </Row>
+
+          <h4>Case studies</h4>
+          <Row label="Our works" hint="Switch a project on to add its cover and gallery slides. Change each slide’s template in This slide.">
+            <WorksPicker deck={deck} onDeck={onDeck} onGoTo={onGoTo} />
           </Row>
 
           <h4>Services pitched</h4>

@@ -12,6 +12,8 @@ import type {
   ReferenceItem,
   ReferencePatch,
   SectionBox,
+  WorkInput,
+  WorkItem,
 } from '@pm-deck/shared';
 import { getMyName } from './me';
 
@@ -116,4 +118,10 @@ export const api = {
     request<ReferenceItem>(`/references/${id}/section`, { method: 'PUT', body: JSON.stringify(body) }),
   recaptureReference: (id: string) => request<ReferenceItem>(`/references/${id}/recapture`, { method: 'POST' }),
   deleteReference: (id: string) => request<{ ok: true }>(`/references/${id}`, { method: 'DELETE' }),
+
+  listWorks: () => request<WorkItem[]>('/works'),
+  addWork: (body: WorkInput) => request<WorkItem>('/works', { method: 'POST', body: JSON.stringify(body) }),
+  updateWork: (id: string, patch: WorkInput) =>
+    request<WorkItem>(`/works/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  deleteWork: (id: string) => request<{ ok: true }>(`/works/${id}`, { method: 'DELETE' }),
 };

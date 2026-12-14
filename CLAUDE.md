@@ -9,7 +9,7 @@ e-commerce), with **design services** as optional add-ons.
 
 - `apps/web` — Next.js 15 (App Router, React 19, TS). Deck renderer, editor, dashboard, settings.
   - `components/deck/blocks/*` — one component per slide block (cover, brandHero, about, clientele,
-    services, awards, caseStudy, brief, tone, whatWeBuild, features, feature, references, sitemap,
+    services, awards, caseStudy, caseGallery, brief, tone, whatWeBuild, features, feature, references, sitemap,
     workflow, techStack, budget, terms, contact). Registry in `blocks/index.ts`.
   - `components/deck/elements.tsx` — editable leaves: `T` (text), `Img`, `OptImg`, `Btn`, `Ico`, `Art`.
   - `components/deck/SlideView.tsx` — one slide: theme, draft edits, edit bar, Ask AI.
@@ -22,7 +22,7 @@ e-commerce), with **design services** as optional add-ons.
 - `apps/api` — NestJS 11. Modules: `supabase` (global client, secret key), `decks` (Supabase store, JSON-file
   fallback when Supabase isn't configured; first run imports `data/decks/*.json`), `assets` (image uploads →
   Storage bucket `assets`), `references` (library CRUD, Playwright screenshots, section pick + crop with sharp),
-  `activity` (dashboard feed), `ai` (Claude: edit-element, pickSection, `json()` structured outputs,
+  `activity` (dashboard feed), `works` (works library CRUD), `ai` (Claude: edit-element, pickSection, `json()` structured outputs,
   `research()` with web search), `builder` (deck builder: site inspect, research jobs, generate jobs), `settings`.
 - `supabase/migrations` — SQL, applied in order by `npm run db:migrate` (needs `SUPABASE_DB_URL`). Newer Supabase
   projects don't auto-grant table access: every new table needs an explicit `grant ... to service_role`.
@@ -88,6 +88,10 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   Budget costs are never generated (always "—", PM fills them). Failed slides are hidden, never left with another
   client's text. References come from the library (industry + service, by rating). Jobs live in memory and are
   polled (`GET /builder/jobs/:id`). Research + brief are saved on the deck and fed to "Ask AI". Duplicate/delete decks.
+- ✅ Works library: `/works` stores past projects (cover image + color + gallery pages, table `works`).
+  Deck → Case studies switches a work on/off: `workSlides()` in `packages/shared/src/works.ts` copies it into
+  slides (`caseStudy` cover + one `caseGallery` per gallery, tagged `workId`); editing those slides never changes
+  the library. Cover layouts split/bleed/full/centered, gallery layouts in `GALLERY_SLOTS`.
 - ⏭ Next: auth & roles (Supabase Auth + Google, @co.design, Admin/PM/Viewer) — see `docs/next-milestone.md`.
 - Later: MCP server so PMs can
   generate decks from their own Claude (decks appear on the dashboard as "<PM> generated a deck
