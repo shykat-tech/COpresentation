@@ -4350,3 +4350,229 @@ a.present-btn {
 .layout-list .ref-card {
   grid-template-columns: auto 1fr;
 }
+
+/* ---------- wizard: research step ---------- */
+.wizard {
+  max-width: 1100px;
+}
+.wizard-card {
+  padding: 26px 28px;
+}
+.research-doc {
+  display: grid;
+  gap: 14px;
+}
+.rsec {
+  padding: 18px 18px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-bg);
+}
+.rsec h4 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ui-fg);
+}
+.rsec h4 small,
+.rlist-head small {
+  font-weight: 500;
+  color: var(--ui-muted);
+  letter-spacing: 0;
+}
+.rsummary.field {
+  width: 100%;
+  min-height: 130px;
+  font-size: 14px;
+  line-height: 1.6;
+  field-sizing: content;
+  resize: vertical;
+}
+.rsec-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+}
+.rlist-head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--ui-muted);
+}
+.rlist ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.rlist li,
+.rcomp-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.rlist li::before {
+  content: '';
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin: 13px 4px 0 2px;
+  border-radius: 50%;
+  background: var(--ui-muted);
+}
+.rlist-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ui-fg);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.5;
+  resize: none;
+  field-sizing: content;
+}
+.rlist-input:hover {
+  border-color: var(--ui-line);
+}
+.rlist-input:focus {
+  outline: none;
+  border-color: var(--ui-focus);
+  background: var(--ui-panel);
+}
+.rlist-x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-top: 3px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ui-muted);
+  opacity: 0;
+  cursor: pointer;
+}
+.rlist li:hover .rlist-x,
+.rcomp:hover .rlist-x,
+.rlist-x:focus-visible {
+  opacity: 1;
+}
+.rlist-x:hover {
+  color: #ff9a8b;
+  background: rgba(255, 154, 139, 0.08);
+}
+.rlist-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px dashed var(--ui-line);
+  background: none;
+  color: var(--ui-muted);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.rlist-add:hover {
+  color: var(--ui-fg);
+  border-color: var(--ui-muted);
+}
+.rcomp-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.rcomp {
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-panel);
+}
+.rcomp-name.field {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+.rcomp-web.field {
+  width: 40%;
+  color: var(--ui-muted);
+}
+.rcomp-note {
+  width: 100%;
+  margin-top: 6px;
+}
+.rsec.sources summary {
+  list-style: none;
+  cursor: pointer;
+}
+.rsec.sources summary::-webkit-details-marker {
+  display: none;
+}
+.rsec.sources summary h4 {
+  margin: 0;
+}
+.rsec.sources summary h4::before {
+  content: '▸';
+  color: var(--ui-muted);
+  transition: transform 0.15s;
+}
+.rsec.sources[open] summary h4::before {
+  transform: rotate(90deg);
+}
+.rsources {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 18px;
+}
+.rsources a {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 8px;
+  border-radius: 6px;
+  text-decoration: none;
+  color: var(--ui-fg);
+  font-size: 13px;
+}
+.rsources a:hover {
+  background: var(--ui-panel);
+}
+.rsources a span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rsources small {
+  color: var(--ui-muted);
+}
+@media (max-width: 900px) {
+  .rsec-cols,
+  .rcomp-list,
+  .rsources {
+    grid-template-columns: 1fr;
+  }
+}
+.wizard-card .wizard-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: var(--ui-panel);
+  padding-bottom: 14px;
+  margin-bottom: -14px;
+}
