@@ -5,13 +5,15 @@ import { useSlide } from '../context';
 import { X } from 'lucide-react';
 import { Art, cls, Img, OptImg, T } from '../elements';
 import { layoutOf } from '../layouts';
+import { CodesignMark } from '@/components/app/CodesignMark';
 
 const textOf = (c: Content, key: string) => ((c[key] as TextElement | undefined)?.value ?? '');
 
+/** COdesign's logo (the "CO" mark from co.design). Sized by the parent's font size; uses the slide's text color. */
 export function Wordmark({ className }: { className?: string }) {
   return (
-    <span className={cls('wordmark', className)}>
-      <b>CO</b>design
+    <span className={cls('wordmark deck-logo', className)}>
+      <CodesignMark size={0} className="deck-logo-svg" />
     </span>
   );
 }

@@ -195,6 +195,8 @@ export interface SlideLayout {
   variant?: string;
   /** Show card / tile borders (default true). */
   borders?: boolean;
+  /** Show the slide's line art (default true). */
+  art?: boolean;
 }
 
 export interface DeckTheme {

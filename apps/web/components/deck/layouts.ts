@@ -5,9 +5,28 @@ export interface BlockLayouts {
   variants: { value: string; label: string; hint?: string }[];
   /** Offer the "Borders" switch. */
   borders?: boolean;
+  /** Offer the "Line art" switch. */
+  art?: boolean;
 }
 
 export const LAYOUTS: Partial<Record<BlockType, BlockLayouts>> = {
+  cover: {
+    variants: [
+      { value: 'auto', label: 'Auto', hint: 'Follows the slide style: split for Premium/Immersive, centered for Regular' },
+      { value: 'split', label: 'Split', hint: 'Text left, line art right' },
+      { value: 'centered', label: 'Centered', hint: 'Everything centered; line art faint behind the text' },
+      { value: 'bottom', label: 'Bottom', hint: 'Editorial: title anchored bottom-left' },
+      { value: 'bigtype', label: 'Big type', hint: 'A very large title across the slide' },
+    ],
+    art: true,
+  },
+  contact: {
+    variants: [
+      { value: 'split', label: 'Split', hint: 'Details left, line art right' },
+      { value: 'centered', label: 'Centered', hint: 'Details centered' },
+    ],
+    art: true,
+  },
   awards: {
     variants: [
       { value: 'grid', label: 'Grid', hint: 'Three per row' },
@@ -50,10 +69,10 @@ export const LAYOUTS: Partial<Record<BlockType, BlockLayouts>> = {
 };
 
 /** The slide's layout with defaults filled in (first variant, borders on). */
-export function layoutOf(slide: Slide): { variant: string; borders: boolean } {
+export function layoutOf(slide: Slide): { variant: string; borders: boolean; art: boolean } {
   const opts = LAYOUTS[slide.block];
   const variant = opts?.variants.some((v) => v.value === slide.layout?.variant)
     ? slide.layout!.variant!
     : opts?.variants[0]?.value ?? 'default';
-  return { variant, borders: slide.layout?.borders !== false };
+  return { variant, borders: slide.layout?.borders !== false, art: slide.layout?.art !== false };
 }

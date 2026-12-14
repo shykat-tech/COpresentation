@@ -156,6 +156,7 @@ export function SlideView({ deck, slide, visible, editable, number, onCommit, on
             `block-${slide.block}`,
             `layout-${layoutOf(slide).variant}`,
             !layoutOf(slide).borders && 'no-borders',
+            !layoutOf(slide).art && 'no-art',
             editable && 'is-editing',
           )}
           style={theme.vars}

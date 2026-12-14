@@ -396,6 +396,18 @@ function LayoutRows({ slide, onSlide }: { slide: Slide; onSlide: (patch: Partial
           onChange={(variant) => onSlide({ layout: { ...slide.layout, variant } })}
         />
       </Row>
+      {opts.art && (
+        <Row label="Line art">
+          <Seg<'on' | 'off'>
+            value={cur.art ? 'on' : 'off'}
+            options={[
+              { value: 'on', label: 'Show' },
+              { value: 'off', label: 'Hide' },
+            ]}
+            onChange={(v) => onSlide({ layout: { ...slide.layout, art: v === 'on' } })}
+          />
+        </Row>
+      )}
       {opts.borders && (
         <Row label="Borders">
           <Seg<'on' | 'off'>

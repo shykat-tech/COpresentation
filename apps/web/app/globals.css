@@ -4594,3 +4594,162 @@ a.present-btn {
 .player .present-controls button:disabled {
   opacity: 0.3;
 }
+
+/* =========================================================================
+   COVER + CONTACT TEMPLATES (This slide → Layout / Line art)
+   ========================================================================= */
+
+/* line art off: text takes the full width */
+.no-art .cover-art,
+.no-art .contact-art {
+  display: none !important;
+}
+.no-art .b-cover,
+.no-art .b-contact {
+  grid-template-columns: 1fr;
+}
+
+/* split: always text left, art right (also on Regular) */
+.block-cover.layout-split .b-cover {
+  grid-template-columns: 1.5fr 1fr;
+  text-align: left;
+  justify-items: stretch;
+}
+.block-cover.layout-split .cover-art {
+  display: block;
+}
+.block-cover.layout-split .b-cover .rule {
+  margin-left: 0;
+}
+.block-cover.layout-split.no-art .b-cover {
+  grid-template-columns: 1fr;
+}
+
+/* centered: text centered, art faint behind it */
+.block-cover.layout-centered .b-cover {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  text-align: center;
+  position: relative;
+}
+.block-cover.layout-centered .cover-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 80cqw;
+}
+.block-cover.layout-centered .b-cover .rule {
+  margin-left: auto;
+  margin-right: auto;
+}
+.block-cover.layout-centered .cover-art {
+  display: block;
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  max-width: none;
+  width: 62cqh;
+  opacity: 0.16;
+  pointer-events: none;
+}
+
+/* bottom: editorial, title anchored bottom-left, art small top-right */
+.block-cover.layout-bottom .b-cover {
+  grid-template-columns: 1fr;
+  align-items: end;
+  justify-items: start;
+  text-align: left;
+  padding-bottom: 2cqh;
+}
+.block-cover.layout-bottom .cover-copy {
+  max-width: 78cqw;
+}
+.block-cover.layout-bottom .cover-title {
+  --fs: clamp(44px, 8cqw, 180px);
+}
+.block-cover.layout-bottom .b-cover .rule {
+  margin-left: 0;
+}
+.block-cover.layout-bottom .cover-art {
+  display: block;
+  position: absolute;
+  top: 16cqh;
+  right: 7cqw;
+  width: 22cqw;
+  max-width: 34cqh;
+  opacity: 0.85;
+}
+
+/* big type: one very large title across the slide */
+.block-cover.layout-bigtype .b-cover {
+  grid-template-columns: 1fr;
+  justify-items: start;
+  text-align: left;
+}
+.block-cover.layout-bigtype .cover-copy {
+  position: relative;
+  z-index: 1;
+}
+.block-cover.layout-bigtype .cover-title {
+  --fs: clamp(52px, 11cqw, 260px);
+  line-height: 0.92;
+  letter-spacing: -0.045em;
+  font-weight: 300;
+}
+.block-cover.layout-bigtype .b-cover .rule {
+  margin-left: 0;
+}
+.block-cover.layout-bigtype .cover-art {
+  display: block;
+  position: absolute;
+  right: 6cqw;
+  bottom: 12cqh;
+  width: 16cqw;
+  max-width: 26cqh;
+  opacity: 0.6;
+}
+
+/* contact centered */
+.block-contact.layout-centered .b-contact {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  text-align: center;
+}
+.block-contact.layout-centered .contact-list {
+  justify-items: center;
+}
+.block-contact.layout-centered .contact-list li {
+  justify-content: center;
+}
+.block-contact.layout-centered .contact-art {
+  display: none;
+}
+
+/* the cover's art sits in the slide, not the grid, in these templates */
+.block-cover .b-cover {
+  position: static;
+}
+@container (max-width: 720px) {
+  .block-cover.layout-bottom .cover-art,
+  .block-cover.layout-bigtype .cover-art {
+    display: none;
+  }
+}
+
+/* COdesign logo on slides: the CO mark, about 2× the label size */
+.deck-logo {
+  display: inline-flex;
+  align-items: center;
+  line-height: 0;
+}
+.deck-logo-svg {
+  display: block;
+  height: 1.9em;
+  width: auto;
+  color: var(--fg);
+}
+.cover-mark .deck-logo-svg {
+  height: 2.2em;
+}
+.block-cover.layout-centered .b-cover {
+  position: static;
+}
