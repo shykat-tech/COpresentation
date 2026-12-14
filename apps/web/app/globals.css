@@ -5419,3 +5419,18 @@ a.present-btn {
   font-weight: 400;
   color: var(--ui-muted);
 }
+
+/* deck gallery: drag an image onto another tile to swap (edit mode) */
+.gal-tile.is-draggable {
+  cursor: grab;
+}
+.gal-tile.is-dragging {
+  opacity: 0.4;
+}
+.gal-tile.is-over {
+  outline: 3px solid var(--ui-focus, #5b8cff);
+  outline-offset: -3px;
+}
+.gal-tile img {
+  -webkit-user-drag: none;
+}

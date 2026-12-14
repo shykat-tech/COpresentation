@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { GALLERY_SLOTS, type GalleryLayout, type ImageElement, type TextElement } from '@pm-deck/shared';
 import { useSlide } from '../context';
 import { cls, Img, T } from '../elements';
@@ -33,6 +34,9 @@ export function CaseStudy() {
   );
 }
 
+/** Drag data type for moving an image between gallery tiles. */
+const SLOT_MIME = 'application/x-gallery-slot';
+
 const empty = (alt: string): ImageElement => ({ kind: 'image', src: '', alt, frame: 'none' });
 
 /** Case study images, edge to edge, in a fixed arrangement (one large + two, a grid, a row…). */
@@ -42,6 +46,18 @@ export function CaseGallery() {
   const slots = GALLERY_SLOTS[variant as GalleryLayout] ?? 3;
   const images = ((get<ImageElement[]>('images') ?? []) as ImageElement[]).filter(Boolean);
   const hidden = images.length - slots;
+  const [drag, setDrag] = useState<number | null>(null);
+  const [over, setOver] = useState<number | null>(null);
+
+  /** Swap the images in two slots (an empty slot just receives the image). */
+  const swap = (a: number, b: number) => {
+    if (a === b) return;
+    const next = [...images];
+    while (next.length <= Math.max(a, b)) next.push(empty(`Image ${next.length + 1}`));
+    [next[a], next[b]] = [next[b], next[a]];
+    update('images', next);
+    select(null);
+  };
 
   const addAt = (i: number) => {
     const next = [...images];
@@ -53,7 +69,34 @@ export function CaseGallery() {
   return (
     <div className={cls('b-gallery', `gal-${variant}`)}>
       {Array.from({ length: slots }, (_, i) => (
-        <div key={i} className="gal-tile">
+        <div
+          key={i}
+          className={cls('gal-tile', drag === i && 'is-dragging', over === i && drag !== i && 'is-over', editable && images[i]?.src && 'is-draggable')}
+          draggable={editable && !!images[i]?.src}
+          onDragStart={(e) => {
+            e.dataTransfer.setData(SLOT_MIME, String(i));
+            e.dataTransfer.effectAllowed = 'move';
+            setDrag(i);
+          }}
+          onDragEnd={() => {
+            setDrag(null);
+            setOver(null);
+          }}
+          onDragOver={(e) => {
+            if (!editable || !e.dataTransfer.types.includes(SLOT_MIME)) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            setOver(i);
+          }}
+          onDragLeave={() => setOver((o) => (o === i ? null : o))}
+          onDrop={(e) => {
+            const from = e.dataTransfer.getData(SLOT_MIME);
+            if (!from) return;
+            e.preventDefault();
+            setOver(null);
+            swap(Number(from), i);
+          }}
+        >
           {images[i] ? (
             <Img p={`images.${i}`} />
           ) : editable ? (
