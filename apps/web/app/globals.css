@@ -3695,3 +3695,102 @@ a.present-btn {
 .load-more {
   margin-top: 18px;
 }
+
+/* ---------- rich text (Markdown) fields ---------- */
+
+.rich-text.field,
+.wizard-grid .rich-text.field {
+  height: auto;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  color: var(--ui-fg);
+}
+.rich-text:focus-within {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 1px;
+}
+.rich-text-bar {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-bottom: 1px solid var(--ui-line);
+}
+.rich-text-bar button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ui-muted);
+  cursor: pointer;
+}
+.rich-text-bar button:hover {
+  background: var(--ui-line);
+  color: var(--ui-fg);
+}
+.rich-text-bar button.is-on {
+  background: var(--ui-line);
+  color: var(--ui-fg);
+}
+.rich-text-bar button:focus-visible {
+  outline: 2px solid var(--ui-focus);
+}
+.rich-text-body {
+  padding: 10px 12px;
+  line-height: 1.6;
+  outline: none;
+  min-height: calc(var(--rt-rows, 4) * 1.6em + 20px);
+  max-height: 480px;
+  overflow-y: auto;
+  font-size: 14px;
+}
+.rich-text-body > :first-child {
+  margin-top: 0;
+}
+.rich-text-body > :last-child {
+  margin-bottom: 0;
+}
+.rich-text-body p,
+.rich-text-body ul,
+.rich-text-body ol,
+.rich-text-body blockquote {
+  margin: 0 0 0.6em;
+}
+.rich-text-body h2,
+.rich-text-body h3 {
+  margin: 0.8em 0 0.3em;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ui-fg);
+}
+.rich-text-body h2 {
+  font-size: 16px;
+}
+.rich-text-body ul,
+.rich-text-body ol {
+  padding-left: 1.4em;
+}
+.rich-text-body blockquote {
+  padding-left: 10px;
+  border-left: 2px solid var(--ui-line);
+  color: var(--ui-muted);
+}
+.rich-text-body a {
+  color: var(--ui-focus);
+}
+.rich-text-body p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--ui-muted);
+  opacity: 0.6;
+  pointer-events: none;
+}
+.wizard-grid .rich-text-body em,
+.rich-text-body em {
+  font-style: italic;
+  opacity: 1;
+}

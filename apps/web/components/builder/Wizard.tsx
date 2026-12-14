@@ -9,6 +9,7 @@ import { api, type ReferenceFacets } from '@/lib/api';
 import { merged, STARTER } from '@/components/library/parts';
 import { JobSteps, ResearchEditor } from './parts';
 import { useJob } from './useJob';
+import { RichText } from '../app/RichText';
 
 const STEPS = ['Client', 'Research', 'Brief', 'Generate'] as const;
 
@@ -329,26 +330,26 @@ export function Wizard() {
             The brief
           </h2>
           <div className="wizard-grid">
-            <label className="wide">
+            <div className="wide">
               From the client <em>paste their email, RFP or requirements (optional)</em>
-              <textarea
-                className="field"
-                rows={9}
+              <RichText
+                label="Brief from the client"
+                minRows={9}
                 value={s.input.brief}
-                onChange={(e) => setInput({ brief: e.target.value })}
+                onChange={(brief) => setInput({ brief })}
                 placeholder="We want a new corporate website that…"
               />
-            </label>
-            <label className="wide">
+            </div>
+            <div className="wide">
               Your notes <em>deadline, budget range, things to stress or avoid</em>
-              <textarea
-                className="field"
-                rows={4}
+              <RichText
+                label="Your notes"
+                minRows={4}
                 value={s.input.notes}
-                onChange={(e) => setInput({ notes: e.target.value })}
+                onChange={(notes) => setInput({ notes })}
                 placeholder="Launch before Eid. They liked our work for Bata."
               />
-            </label>
+            </div>
           </div>
           <footer className="wizard-foot">
             <button type="button" className="tool-btn" onClick={back}>
