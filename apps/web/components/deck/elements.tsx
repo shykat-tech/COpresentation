@@ -101,8 +101,8 @@ export function textStyle(st: TextStyle | undefined): { style: CSSProperties; cl
 }
 
 /**
- * "We Design For Impact" → "We Design" + a nowrap group "For ——— Impact",
- * so the line always sits between the last two words on one line.
+ * "We Design For Impact" → "We" / "Design" / "For ——— Impact": one word per line,
+ * with the last two words and the line kept together.
  */
 function withLine(value: string): ReactNode {
   const words = value.trim().split(/\s+/);
@@ -111,7 +111,12 @@ function withLine(value: string): ReactNode {
   const prev = words.pop()!;
   return (
     <>
-      {words.length > 0 && `${words.join(' ')} `}
+      {words.map((w, i) => (
+        <span key={i}>
+          {w}
+          <br />
+        </span>
+      ))}
       <span className="t-line-group">
         {prev} <span className="t-line" contentEditable={false} aria-hidden /> {last}
       </span>
@@ -147,7 +152,7 @@ export function T({
 
   const commit = (node: HTMLElement) => {
     let value = node.innerText.replace(/\u00a0/g, ' ').trim();
-    if (lineBeforeLast) value = value.replace(/[ \t]{2,}/g, ' ');
+    if (lineBeforeLast) value = value.replace(/\s+/g, ' ');
     if (value !== el.value) ctx.update(p, { ...el, value });
   };
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {

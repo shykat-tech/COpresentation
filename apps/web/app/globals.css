@@ -4772,3 +4772,22 @@ a.present-btn {
 .t-line-group {
   white-space: nowrap;
 }
+
+/* About title with line, like the co.design hero: one word per line, regular weight, solid white */
+.about-title:has(.t-line) {
+  font-family: var(--font-ui);
+  font-weight: 400;
+  line-height: 0.9;
+  letter-spacing: -0.035em;
+  max-width: none;
+  -webkit-text-fill-color: var(--tc, var(--fg));
+  background: none;
+  color: var(--tc, var(--fg));
+}
+.about-title .t-line {
+  width: 1.85em;
+  height: max(2px, 0.028em);
+  margin: 0;
+  vertical-align: 0.27em;
+  background: var(--tc, var(--fg));
+}
