@@ -71,6 +71,7 @@ export const LAYOUTS: Partial<Record<BlockType, BlockLayouts>> = {
       { value: 'bleed', label: 'Bleed', hint: 'Image fills the right side, edge to edge' },
       { value: 'full', label: 'Full', hint: 'Image behind the whole slide, text over it' },
       { value: 'centered', label: 'Centered', hint: 'Title on top, image below' },
+      { value: 'image', label: 'Image only', hint: 'Just the image, full slide: no text, shading or logo' },
     ],
   },
   caseGallery: {

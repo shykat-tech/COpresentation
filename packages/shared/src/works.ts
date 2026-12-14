@@ -7,8 +7,9 @@ import type { Content, ImageElement, Slide, TextElement } from './deck';
 import { DEFAULT_SCENE } from './deck';
 
 /** Cover templates. split: devices on the brand color; bleed: image fills the right side;
- * full: image behind everything; centered: title on top, image below. */
-export const WORK_COVER_LAYOUTS = ['split', 'bleed', 'full', 'centered'] as const;
+ * full: image behind everything; centered: title on top, image below;
+ * image: only the image, full slide (for covers whose picture already carries the title). */
+export const WORK_COVER_LAYOUTS = ['split', 'bleed', 'full', 'centered', 'image'] as const;
 export type WorkCoverLayout = (typeof WORK_COVER_LAYOUTS)[number];
 
 /** Gallery templates and how many images each one shows. */

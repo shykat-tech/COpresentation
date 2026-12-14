@@ -13,6 +13,15 @@ export function CaseStudy() {
   const { variant } = layoutOf(slide);
   const tags = (get<TextElement[]>('tags') ?? []) as TextElement[];
   const by = get<TextElement>('by');
+  if (variant === 'image') {
+    return (
+      <div className="b-case case-image">
+        <div className="case-media">
+          <Img p="image" />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={cls('b-case', `case-${variant}`)}>
       <div className="stagger case-copy">
