@@ -35,6 +35,9 @@ const BLANK: Draft = {
 const label = (block: 'caseStudy' | 'caseGallery', value: string) =>
   LAYOUTS[block]?.variants.find((v) => v.value === value) ?? { label: value, hint: '' };
 
+/** Drag data type for moving an image between gallery slots. */
+const SLOT_MIME = 'application/x-work-slot';
+
 const newGallery = (): WorkGallery => ({
   id: Math.random().toString(36).slice(2, 10),
   layout: 'feature-left',
@@ -51,6 +54,8 @@ function ImageSlot({
   emptyLabel = 'Add image',
   multiple,
   bg,
+  dragId,
+  onSwap,
 }: {
   src: string;
   onFiles: (files: File[]) => void;
@@ -60,21 +65,39 @@ function ImageSlot({
   emptyLabel?: string;
   multiple?: boolean;
   bg?: string;
+  /** Set to let this image be dragged onto another slot (and receive one): the two swap. */
+  dragId?: string;
+  onSwap?: (fromId: string) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
+  const [dragging, setDragging] = useState(false);
   return (
     <div
-      className={cls('work-slot', className, !src && 'is-empty', over && 'is-over')}
+      className={cls('work-slot', className, !src && 'is-empty', over && 'is-over', dragging && 'is-dragging', dragId && src && 'is-draggable')}
       style={bg ? { background: bg } : undefined}
+      draggable={!!(dragId && src && !busy)}
+      onDragStart={(e) => {
+        if (!dragId) return;
+        e.dataTransfer.setData(SLOT_MIME, dragId);
+        e.dataTransfer.effectAllowed = 'move';
+        setDragging(true);
+      }}
+      onDragEnd={() => setDragging(false)}
       onDragOver={(e) => {
         e.preventDefault();
+        e.dataTransfer.dropEffect = e.dataTransfer.types.includes(SLOT_MIME) ? 'move' : 'copy';
         setOver(true);
       }}
       onDragLeave={() => setOver(false)}
       onDrop={(e) => {
         e.preventDefault();
         setOver(false);
+        const from = e.dataTransfer.getData(SLOT_MIME);
+        if (from) {
+          if (from !== dragId && !busy) onSwap?.(from);
+          return;
+        }
         const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/'));
         if (files.length) onFiles(files);
       }}
@@ -84,7 +107,7 @@ function ImageSlot({
           <Loader2 size={18} className="spin" />
         ) : src ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={src} alt="" />
+          <img src={src} alt="" draggable={false} />
         ) : (
           <span>
             <ImageUp size={16} /> {emptyLabel}
@@ -154,6 +177,27 @@ export function WorkEditor({
       setDirty(true);
       return { ...d, galleries: d.galleries.map((g) => (g.id === id ? { ...g, ...patch } : g)) };
     });
+
+  /** Swap two gallery images, given as "galleryId:index" (works across gallery pages too). */
+  const swap = (from: string, to: string) => {
+    const parse = (k: string) => {
+      const at = k.lastIndexOf(':');
+      return { id: k.slice(0, at), i: Number(k.slice(at + 1)) };
+    };
+    const a = parse(from);
+    const b = parse(to);
+    setDraft((d) => {
+      const lists = new Map(d.galleries.map((g) => [g.id, [...g.images]]));
+      const la = lists.get(a.id);
+      const lb = lists.get(b.id);
+      if (!la || !lb) return d;
+      while (la.length <= a.i) la.push('');
+      while (lb.length <= b.i) lb.push('');
+      [la[a.i], lb[b.i]] = [lb[b.i], la[a.i]];
+      return { ...d, galleries: d.galleries.map((g) => ({ ...g, images: lists.get(g.id)! })) };
+    });
+    setDirty(true);
+  };
 
   const close = () => {
     if (dirty && !window.confirm('Close without saving your changes?')) return;
@@ -311,7 +355,10 @@ export function WorkEditor({
           return (
             <section key={g.id} className="work-sec">
               <div className="work-sec-head">
-                <h3>Gallery page {gi + 1}</h3>
+                <h3>
+                  Gallery page {gi + 1}
+                  <small>Drag an image onto another to swap them</small>
+                </h3>
                 <button
                   type="button"
                   className="tool-btn"
@@ -346,6 +393,8 @@ export function WorkEditor({
                     className="gal-tile"
                     src={g.images[i] ?? ''}
                     multiple
+                    dragId={`${g.id}:${i}`}
+                    onSwap={(from) => swap(from, `${g.id}:${i}`)}
                     busy={uploading.has(`${g.id}-${i}`)}
                     onFiles={(files) =>
                       upload(`${g.id}-${i}`, files.slice(0, slots - i), (url, n) =>

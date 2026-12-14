@@ -5398,3 +5398,24 @@ a.present-btn {
   outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
 }
+
+/* works editor: drag an image onto another slot to swap */
+.work-slot.is-draggable {
+  cursor: grab;
+}
+.work-slot.is-draggable:active {
+  cursor: grabbing;
+}
+.work-slot.is-dragging {
+  opacity: 0.4;
+}
+.work-gallery .work-slot.is-over {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: -2px;
+}
+.work-sec-head h3 small {
+  margin-left: 10px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ui-muted);
+}
