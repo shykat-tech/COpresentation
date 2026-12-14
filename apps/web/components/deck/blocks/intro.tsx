@@ -3,6 +3,7 @@
 import type { Content, ContentNode, ImageElement, TextElement } from '@pm-deck/shared';
 import { useSlide } from '../context';
 import { X } from 'lucide-react';
+import { useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Art, cls, Img, OptImg, T } from '../elements';
 import { layoutOf } from '../layouts';
 import { CodesignMark } from '@/components/app/CodesignMark';
@@ -259,6 +260,8 @@ export function Awards() {
   const { deck, get, update, editable, slide } = useSlide();
   const items = (get<Content[]>('items') ?? []) as Content[];
   const { variant } = layoutOf(slide);
+  const [active, setActive] = useState(0);
+  const anyImg = items.some((it) => (it.image as ImageElement | undefined)?.src);
   const add = () =>
     update('items', [
       ...items,
@@ -269,7 +272,10 @@ export function Awards() {
         image: emptyImage('Award'),
       },
     ]);
-  const remove = (i: number) => update('items', items.filter((_, j) => j !== i));
+  const remove = (i: number) => {
+    update('items', items.filter((_, j) => j !== i));
+    if (i < active) setActive(active - 1);
+  };
 
   if (deck.settings.awards === 'minimal') {
     return (
@@ -288,8 +294,26 @@ export function Awards() {
     );
   }
 
-  const card = (it: Content, i: number, extra?: string) => (
-    <div key={i} className={cls('card award-card', extra, (it.image as ImageElement | undefined)?.src && 'has-img')}>
+  const card = (it: Content, i: number, extra?: string, onPick?: () => void, key: string | number = i) => (
+    <div
+      key={key}
+      className={cls('card award-card', extra, (it.image as ImageElement | undefined)?.src && 'has-img', onPick && 'is-pickable')}
+      {...(onPick && {
+        role: 'button',
+        tabIndex: 0,
+        'aria-label': 'Show this award large',
+        onClick: (e: MouseEvent) => {
+          e.stopPropagation();
+          onPick();
+        },
+        onKeyDown: (e: KeyboardEvent) => {
+          if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+          e.preventDefault();
+          e.stopPropagation();
+          onPick();
+        },
+      })}
+    >
       <div className="award-media">
         <OptImg p={`items.${i}.image`} addLabel="Award image" />
       </div>
@@ -327,15 +351,16 @@ export function Awards() {
   );
 
   if (variant === 'spotlight') {
-    const [first, ...rest] = items;
+    const cur = Math.min(active, Math.max(items.length - 1, 0));
+    const hero = items[cur];
     return (
       <div className="b-awards">
         <T p="title" as="h2" className="display" />
-        <div className={cls('award-spotlight stagger', !rest.length && 'is-single')}>
-          {first && card(first, 0, 'award-hero')}
-          {(rest.length > 0 || editable) && (
+        <div className={cls('award-spotlight stagger', items.length < 2 && 'is-single', anyImg && 'has-any-img')}>
+          {hero && card(hero, cur, 'award-hero', undefined, `hero-${cur}`)}
+          {(items.length > 1 || editable) && (
             <div className="award-others">
-              {rest.map((it, j) => card(it, j + 1, 'award-row'))}
+              {items.map((it, i) => (i === cur ? null : card(it, i, 'award-row', () => setActive(i))))}
               {addBtn}
             </div>
           )}
@@ -347,7 +372,7 @@ export function Awards() {
   return (
     <div className="b-awards">
       <T p="title" as="h2" className="display" />
-      <div className="award-grid stagger">
+      <div className={cls('award-grid stagger', anyImg && 'has-any-img')}>
         {items.map((it, i) => card(it, i, variant === 'list' ? 'award-row' : undefined))}
         {addBtn}
       </div>

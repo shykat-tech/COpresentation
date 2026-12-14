@@ -4791,3 +4791,35 @@ a.present-btn {
   vertical-align: 0.27em;
   background: var(--tc, var(--fg));
 }
+
+/* awards: rows keep an image slot when any award has one, so text lines up */
+.has-any-img .award-row .award-media:empty {
+  display: flex;
+}
+/* spotlight: click a row to show it large */
+.award-row.is-pickable {
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s, transform 0.2s;
+}
+.award-row.is-pickable:hover {
+  border-color: color-mix(in srgb, var(--fg) 35%, transparent);
+  transform: translateX(-0.3cqw);
+}
+.award-row.is-pickable:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.award-spotlight .award-hero {
+  animation: award-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes award-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.2cqh) scale(0.985);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .award-spotlight .award-hero {
+    animation: none;
+  }
+}
