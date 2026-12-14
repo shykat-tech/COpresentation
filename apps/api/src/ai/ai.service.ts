@@ -1,0 +1,127 @@
+import { BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import Anthropic from '@anthropic-ai/sdk';
+import { DeckElement, ICON_NAMES, IconName, LINEART_NAMES, isElement } from '@pm-deck/shared';
+
+export interface EditElementRequest {
+  element: DeckElement;
+  instruction: string;
+  context?: {
+    client?: string;
+    industry?: string;
+    block?: string;
+    slideText?: string;
+  };
+}
+
+const SYSTEM = `You edit one element of a COdesign client pitch deck.
+COdesign is a Dhaka-based design and technology studio. Decks are calm, confident and easy to read.
+You receive the element as JSON, some slide context, and the user's instruction.
+Return ONLY the updated element as a single JSON object with the same "kind". No prose, no code fences.
+Rules:
+- text: keep "role"; change only "value". Keep roughly the original length unless asked otherwise. No markdown.
+- button: change "label" and/or "href".
+- icon: "name" must be one of: ${ICON_NAMES.join(', ')}.
+- lineart: "name" must be one of: ${LINEART_NAMES.join(', ')}.
+- image: you may change "alt", "frame" (browser | laptop | phone | none) and "href". Keep "src" unless the user gives a new image URL.`;
+
+@Injectable()
+export class AiService {
+  private client: Anthropic | null = null;
+
+  get model() {
+    return process.env.CLAUDE_MODEL || 'claude-sonnet-5-5';
+  }
+
+  get configured() {
+    return Boolean(process.env.ANTHROPIC_API_KEY);
+  }
+
+  private get anthropic() {
+    if (!this.configured) {
+      throw new ServiceUnavailableException('Claude API is not connected. Add ANTHROPIC_API_KEY to apps/api/.env.');
+    }
+    this.client ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+    return this.client;
+  }
+
+  async editElement(req: EditElementRequest): Promise<DeckElement> {
+    if (!isElement(req?.element) || !req.instruction?.trim()) {
+      throw new BadRequestException('element and instruction are required');
+    }
+    const original = req.element;
+    // Never ship uploaded image bytes to the model.
+    const forModel =
+      original.kind === 'image' && original.src.startsWith('data:')
+        ? { ...original, src: '[uploaded image]' }
+        : original;
+
+    const msg = await this.anthropic.messages.create({
+      model: this.model,
+      max_tokens: 800,
+      system: SYSTEM,
+      messages: [
+        {
+          role: 'user',
+          content: JSON.stringify({
+            element: forModel,
+            context: req.context ?? {},
+            instruction: req.instruction.trim(),
+          }),
+        },
+      ],
+    });
+
+    const text = msg.content
+      .map((b) => (b.type === 'text' ? b.text : ''))
+      .join('')
+      .trim();
+    return this.validate(original, this.parse(text));
+  }
+
+  private parse(text: string): unknown {
+    const start = text.indexOf('{');
+    const end = text.lastIndexOf('}');
+    if (start < 0 || end < start) throw new BadRequestException('Claude did not return JSON');
+    try {
+      return JSON.parse(text.slice(start, end + 1));
+    } catch {
+      throw new BadRequestException('Claude returned invalid JSON');
+    }
+  }
+
+  /** Accept only safe changes of the same element kind. */
+  private validate(original: DeckElement, raw: unknown): DeckElement {
+    if (!isElement(raw) || raw.kind !== original.kind) {
+      throw new BadRequestException('Claude changed the element type');
+    }
+    const r = raw as unknown as Record<string, unknown>;
+    const str = (v: unknown, fallback: string) => (typeof v === 'string' ? v : fallback);
+    switch (original.kind) {
+      case 'text':
+        return { ...original, value: str(r.value, original.value) };
+      case 'button':
+        return { ...original, label: str(r.label, original.label), href: str(r.href, original.href) };
+      case 'icon':
+        return (ICON_NAMES as readonly string[]).includes(r.name as string)
+          ? { ...original, name: r.name as IconName }
+          : original;
+      case 'lineart':
+        return (LINEART_NAMES as readonly string[]).includes(r.name as string)
+          ? { ...original, name: r.name as (typeof LINEART_NAMES)[number] }
+          : original;
+      case 'image': {
+        const frame = ['browser', 'laptop', 'phone', 'none'].includes(r.frame as string)
+          ? (r.frame as typeof original.frame)
+          : original.frame;
+        const src = typeof r.src === 'string' && /^https?:\/\//.test(r.src) ? r.src : original.src;
+        return {
+          ...original,
+          src,
+          frame,
+          alt: str(r.alt, original.alt),
+          href: typeof r.href === 'string' ? r.href : original.href,
+        };
+      }
+    }
+  }
+}

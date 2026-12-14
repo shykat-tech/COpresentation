@@ -1,0 +1,28 @@
+import { Body, Controller, Get, Param, Post, Put } from '@nestjs/common';
+import type { Deck } from '@pm-deck/shared';
+import { DecksService } from './decks.service';
+
+@Controller('decks')
+export class DecksController {
+  constructor(private readonly decks: DecksService) {}
+
+  @Get()
+  list() {
+    return this.decks.list();
+  }
+
+  @Get(':id')
+  get(@Param('id') id: string) {
+    return this.decks.get(id);
+  }
+
+  @Put(':id')
+  save(@Param('id') id: string, @Body() deck: Deck) {
+    return this.decks.save(id, deck);
+  }
+
+  @Post(':id/reset')
+  reset(@Param('id') id: string) {
+    return this.decks.reset(id);
+  }
+}

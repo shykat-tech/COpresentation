@@ -1,0 +1,243 @@
+/**
+ * Deck schema shared by the web app, the API and (later) the MCP server.
+ *
+ * A deck is a list of slides. Each slide is one "block" (cover, brief, references…)
+ * whose `content` is a JSON tree. Every leaf that a user can click and edit is an
+ * Element ({ kind: 'text' | 'image' | 'button' | 'icon' | 'lineart' }). Editors and
+ * the AI address elements by their path inside `content`, e.g. "cards.1.title".
+ */
+
+export type ThemeBase = 'dark' | 'light';
+export type StyleLayer = 'regular' | 'premium' | 'immersive';
+export type SlideStyle = 'auto' | StyleLayer;
+/** Page background: follow the deck default, force dark/light, the client brand color, or any color. */
+export type SurfaceMode = 'deck' | 'dark' | 'light' | 'brand' | 'custom';
+/** Accent used for highlights, glows and line art. */
+export type AccentMode = 'neutral' | 'brand';
+export type ScenePreset = 'aurora' | 'orbs' | 'silk' | 'mesh';
+
+export interface SceneSettings {
+  preset: ScenePreset;
+  /** Film grain overlay, 0–1. */
+  grain: number;
+  /** Turbulence / distortion of the scene, 0–1. */
+  noise: number;
+  /** Motion speed multiplier, 0–2 (0 = still). */
+  speed: number;
+  /** How strongly scene colors show over the page color, 0–1. */
+  intensity: number;
+}
+
+export const DEFAULT_SCENE: SceneSettings = {
+  preset: 'aurora',
+  grain: 0.3,
+  noise: 0.4,
+  speed: 1,
+  intensity: 0.6,
+};
+
+export type Relationship = 'new' | 'existing' | 'retainer';
+export type IntroMode = 'long' | 'short' | 'custom' | 'off';
+export type ClienteleMode = 'both' | 'local' | 'international' | 'off';
+export type AwardsMode = 'full' | 'minimal' | 'off';
+export type ServiceLine = 'tech' | 'design';
+
+// ---------- Elements (editable leaves) ----------
+
+export type TextRole =
+  | 'eyebrow'
+  | 'title'
+  | 'subtitle'
+  | 'body'
+  | 'label'
+  | 'quote'
+  | 'stat';
+
+/** Per-element text overrides. Anything left undefined follows the slide design. */
+export interface TextStyle {
+  /** Size multiplier on the design size, e.g. 1.2 = 120%. */
+  scale?: number;
+  color?: string;
+  weight?: number;
+  italic?: boolean;
+  upper?: boolean;
+  font?: 'display' | 'body';
+  align?: 'left' | 'center' | 'right';
+  /** true = always gradient, false = never, undefined = follow the style layer. */
+  gradient?: boolean;
+}
+
+export interface TextElement {
+  kind: 'text';
+  role: TextRole;
+  value: string;
+  style?: TextStyle;
+}
+
+export type MockupFrame = 'browser' | 'laptop' | 'phone' | 'none';
+
+export interface ImageElement {
+  kind: 'image';
+  /** Empty string = render a generated placeholder preview. */
+  src: string;
+  alt: string;
+  frame: MockupFrame;
+  href?: string;
+}
+
+export interface ButtonElement {
+  kind: 'button';
+  label: string;
+  href: string;
+}
+
+export interface IconElement {
+  kind: 'icon';
+  name: IconName;
+}
+
+export interface LineArtElement {
+  kind: 'lineart';
+  name: LineArtName;
+}
+
+export type DeckElement =
+  | TextElement
+  | ImageElement
+  | ButtonElement
+  | IconElement
+  | LineArtElement;
+
+export const ICON_NAMES = [
+  'clock',
+  'zap',
+  'trophy',
+  'smartphone',
+  'shield',
+  'layers',
+  'code',
+  'database',
+  'shopping-cart',
+  'globe',
+  'sparkles',
+  'gauge',
+  'layout',
+  'pen-tool',
+  'search',
+  'users',
+] as const;
+export type IconName = (typeof ICON_NAMES)[number];
+
+export const LINEART_NAMES = [
+  'speed',
+  'mobile',
+  'security',
+  'cms',
+  'growth',
+  'commerce',
+  'globe',
+  'layers',
+] as const;
+export type LineArtName = (typeof LINEART_NAMES)[number];
+
+// ---------- Blocks ----------
+
+export type BlockType =
+  | 'cover'
+  | 'brandHero'
+  | 'contents'
+  | 'divider'
+  | 'about'
+  | 'clientele'
+  | 'services'
+  | 'awards'
+  | 'caseStudy'
+  | 'brief'
+  | 'tone'
+  | 'whatWeBuild'
+  | 'features'
+  | 'feature'
+  | 'references'
+  | 'sitemap'
+  | 'workflow'
+  | 'techStack'
+  | 'budget'
+  | 'terms'
+  | 'contact';
+
+/** Content is block specific; leaves are DeckElements. */
+export type Content = { [key: string]: ContentNode };
+export type ContentNode = DeckElement | Content | ContentNode[] | string | number | boolean | null;
+
+export interface Slide {
+  id: string;
+  block: BlockType;
+  /** Which service line this slide belongs to; used by the Tech / Design toggles. */
+  service?: ServiceLine | 'core';
+  /** Name shown in the slide rail. */
+  label: string;
+  hidden?: boolean;
+  style: SlideStyle;
+  surface: SurfaceMode;
+  /** Used when surface === 'custom'. */
+  surfaceColor?: string;
+  accent: AccentMode;
+  scene: SceneSettings;
+  content: Content;
+}
+
+export interface DeckTheme {
+  /** Default page theme for slides whose surface is 'deck'. */
+  base: ThemeBase;
+  /** Enabled visual layers. Regular is always available. */
+  layers: StyleLayer[];
+  /** Layer used by ordinary content slides when slide.style === 'auto'. */
+  defaultLayer: StyleLayer;
+  brand: {
+    primary: string;
+    secondary?: string;
+  };
+}
+
+export interface DeckSettings {
+  relationship: Relationship;
+  intro: IntroMode;
+  clientele: ClienteleMode;
+  awards: AwardsMode;
+  services: ServiceLine[];
+}
+
+export interface DeckClient {
+  name: string;
+  industry: string;
+  website?: string;
+}
+
+export interface Deck {
+  id: string;
+  title: string;
+  client: DeckClient;
+  createdBy: string;
+  createdVia: 'web' | 'mcp';
+  updatedAt: string;
+  theme: DeckTheme;
+  settings: DeckSettings;
+  slides: Slide[];
+}
+
+// ---------- Reference repo (used by the references block) ----------
+
+export type RefTier = 'primary' | 'secondary' | 'tertiary';
+
+export interface ReferenceItem {
+  id: string;
+  url: string;
+  siteName: string;
+  /** Website type, e.g. real estate, e-commerce, portfolio. */
+  siteType: string;
+  /** Section that makes it valuable: hero, about, product listing… */
+  section: string;
+  service: ServiceLine;
+  addedBy: string;
+  rating?: number;
+}
