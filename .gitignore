@@ -5,3 +5,4 @@ dist
 .env.local
 apps/api/data/decks/*.json
 !apps/api/data/decks/.gitkeep
+*.tsbuildinfo

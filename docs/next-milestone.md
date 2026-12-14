@@ -1,9 +1,13 @@
 # Milestone 2 — Supabase, auth & roles, reference library
 
-## Open decisions (ask before building)
-- Supabase project: existing or new? (keys go in `apps/api/.env`, never in chat/commits)
-- Login: Google sign-in restricted to `@co.design`, or email + password?
-- Roles: Admin / PM / Viewer — confirm or adjust.
+## Status (2026-12-14)
+- ✅ Done without auth: Supabase foundation (decks, reference_items, activity, `assets` bucket), deck store
+  on Supabase with JSON import, reference library, pick references into decks, activity feed.
+- ⏭ Remaining: **2. Auth & roles**. Decided: new Supabase project (done), Supabase Auth + Google restricted to
+  `@co.design`, roles Admin / PM / Viewer. Google Cloud OAuth client + Supabase provider setup still to do;
+  redirect URI `https://pbivzwiypksjqfkfxzan.supabase.co/auth/v1/callback`. When adding auth: `profiles` table,
+  user-id columns next to the current name columns (created_by / added_by / actor), role policies, replace
+  the `X-Actor` header with the JWT user.
 
 ## Scope
 1. **Supabase foundation**

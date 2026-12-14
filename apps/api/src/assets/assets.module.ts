@@ -1,0 +1,46 @@
+import { BadRequestException, Body, Controller, Injectable, Module, Post } from '@nestjs/common';
+import { randomUUID } from 'crypto';
+import { SupabaseService } from '../supabase/supabase.service';
+
+const TYPES: Record<string, string> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/svg+xml': 'svg',
+};
+const MAX_BYTES = 20 * 1024 * 1024;
+const FOLDERS = new Set(['uploads', 'decks']);
+
+@Injectable()
+export class AssetsService {
+  constructor(private readonly supabase: SupabaseService) {}
+
+  /** Upload a `data:image/...;base64,` URL; returns its public URL. */
+  async uploadDataUrl(dataUrl: string, folder = 'uploads'): Promise<string> {
+    const m = /^data:([a-z0-9.+/-]+);base64,(.+)$/i.exec(dataUrl ?? '');
+    if (!m) throw new BadRequestException('Expected a base64 image data URL');
+    const type = m[1].toLowerCase();
+    const ext = TYPES[type];
+    if (!ext) throw new BadRequestException(`Unsupported image type ${type}`);
+    const bytes = Buffer.from(m[2], 'base64');
+    if (bytes.length > MAX_BYTES) throw new BadRequestException('Image is larger than 20 MB');
+    const safeFolder = FOLDERS.has(folder) ? folder : 'uploads';
+    const path = await this.supabase.upload(`${safeFolder}/${randomUUID()}.${ext}`, bytes, type);
+    return this.supabase.publicUrl(path)!;
+  }
+}
+
+@Controller('assets')
+export class AssetsController {
+  constructor(private readonly assets: AssetsService) {}
+
+  @Post()
+  async upload(@Body() body: { dataUrl?: string; folder?: string }) {
+    if (typeof body?.dataUrl !== 'string') throw new BadRequestException('dataUrl is required');
+    return { url: await this.assets.uploadDataUrl(body.dataUrl, body.folder) };
+  }
+}
+
+@Module({ controllers: [AssetsController], providers: [AssetsService], exports: [AssetsService] })
+export class AssetsModule {}

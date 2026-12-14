@@ -16,7 +16,12 @@ e-commerce), with **design services** as optional add-ons.
   - `components/deck/theme.ts` — per-slide colors (surface → bg/fg/card/accent, scene colors).
   - `components/deck/ImmersiveBackdrop.tsx` — Three.js scenes: aurora / silk / mesh shaders, orbs 3D.
   - `app/globals.css` — all styling. Slide sizes use container units (cqw/cqh).
-- `apps/api` — NestJS 11. Modules: `decks` (file store for now), `ai` (Claude edit-element), `settings`.
+- `apps/api` — NestJS 11. Modules: `supabase` (global client, secret key), `decks` (Supabase store, JSON-file
+  fallback when Supabase isn't configured; first run imports `data/decks/*.json`), `assets` (image uploads →
+  Storage bucket `assets`), `references` (library CRUD, Playwright screenshots, section pick + crop with sharp),
+  `activity` (dashboard feed), `ai` (Claude edit-element, pickSection), `settings`.
+- `supabase/migrations` — SQL, applied in order by `npm run db:migrate` (needs `SUPABASE_DB_URL`). Newer Supabase
+  projects don't auto-grant table access: every new table needs an explicit `grant ... to service_role`.
 - `packages/shared` — deck schema (`deck.ts`), helpers (`utils.ts`: getAt/setAt, visibleSlides,
   resolveLayer, color utils, `normalizeDeck` migration), sample deck (`sample.ts`).
   The web app imports its **source** (webpack alias); the API uses `dist` (`npm run build:shared`).
@@ -28,7 +33,12 @@ npm install
 npm run dev:api   # :4000/api  (rebuilds shared first)
 npm run dev:web   # :3000
 ```
-Env: `apps/api/.env` (ANTHROPIC_API_KEY, CLAUDE_MODEL, SUPABASE_*), `apps/web/.env.local` (NEXT_PUBLIC_API_URL).
+npm run db:migrate                     # apply supabase/migrations
+npm run browsers -w @pm-deck/api       # one-time: Chromium for reference screenshots
+```
+Env: `apps/api/.env` (ANTHROPIC_API_KEY, CLAUDE_MODEL, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_DB_URL),
+`apps/web/.env.local` (NEXT_PUBLIC_API_URL, NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY).
+```
 Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `POST /api/decks/doreen-corporate/reset`.
 
 ## Core concepts (keep these intact)
@@ -58,13 +68,16 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
 - No new UI libraries without reason; styling lives in `globals.css`.
 - Immersive scenes: cap pixel ratio, pause on hidden tab, reduced-motion still frame, CSS fallback.
 - Don't paste or commit secrets. `.env*` and `apps/api/data/decks/*.json` are gitignored.
-- Push to GitLab feature by feature (one branch / MR per milestone or feature).
+- Push to GitHub `main` for now (`git@github.com:shykat-tech/COpresentation.git`); GitLab branch-per-feature later.
 
 ## Status
 
 - ✅ M1 deck renderer prototype; ✅ M1.1 per-slide themes, scenes + sliders, text styling, logo/award
   images, brand hero (co.design hero style), descender fix.
-- ⏭ Next: see `docs/next-milestone.md` (Supabase + auth/roles + reference library).
+- ✅ M2 (without auth): Supabase decks/storage, reference library (screenshot → section pick → crop),
+  "Add from library" on references slides, activity feed. People are plain names typed once in the browser
+  (`X-Actor` header) — a label, not security. RLS is on with no policies; only the API (secret key) has access.
+- ⏭ Next: auth & roles (Supabase Auth + Google, @co.design, Admin/PM/Viewer) — see `docs/next-milestone.md`.
 - Later: deck builder (client research quick/focused/deep, brief → blocks), MCP server so PMs can
   generate decks from their own Claude (decks appear on the dashboard as "<PM> generated a deck
   for <client> via Claude"), case-study library, more line art / scene presets, model switching

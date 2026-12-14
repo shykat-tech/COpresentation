@@ -229,6 +229,24 @@ export interface Deck {
 
 export type RefTier = 'primary' | 'secondary' | 'tertiary';
 
+/** A rectangle in screenshot pixels (full-page shot, 1440px wide viewport). */
+export interface SectionBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** A block found on the page while screenshotting; the user can pick another one. */
+export interface PageSection {
+  box: SectionBox;
+  tag: string;
+  heading: string;
+  text: string;
+}
+
+export type ShotStatus = 'pending' | 'ready' | 'failed';
+
 export interface ReferenceItem {
   id: string;
   url: string;
@@ -238,6 +256,52 @@ export interface ReferenceItem {
   /** Section that makes it valuable: hero, about, product listing… */
   section: string;
   service: ServiceLine;
+  /** Client industry it suits, used to filter when picking references for a deck. */
+  industry: string;
   addedBy: string;
+  /** 1–5. */
   rating?: number;
+  notes: string;
+  shotStatus: ShotStatus;
+  shotError?: string;
+  /** Full-page screenshot. */
+  screenshotUrl?: string;
+  /** Cropped image of the valuable section: this is what deck slides show. */
+  sectionUrl?: string;
+  sectionBox?: SectionBox;
+  pageSize?: { width: number; height: number };
+  sections?: PageSection[];
+  /** True when the current section box came from the AI / auto pick rather than a person. */
+  autoPicked?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NewReferenceInput {
+  url: string;
+  siteName?: string;
+  siteType?: string;
+  section?: string;
+  service?: ServiceLine;
+  industry?: string;
+  rating?: number;
+  notes?: string;
+}
+
+export type ReferencePatch = Partial<
+  Pick<ReferenceItem, 'siteName' | 'siteType' | 'section' | 'service' | 'industry' | 'rating' | 'notes'>
+>;
+
+// ---------- Activity feed ----------
+
+export type ActivityVerb = 'deck.created' | 'deck.updated' | 'deck.imported' | 'reference.added';
+
+export interface ActivityItem {
+  id: number;
+  actor: string;
+  verb: ActivityVerb;
+  targetType: 'deck' | 'reference';
+  targetId: string;
+  meta: { title?: string; client?: string; via?: 'web' | 'mcp'; siteName?: string };
+  createdAt: string;
 }

@@ -2,15 +2,61 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Bot, Library, Plus, Settings, Sparkles } from 'lucide-react';
-import { sampleDeck } from '@pm-deck/shared';
+import { Bot, FilePen, FilePlus2, Import, Library, Plus } from 'lucide-react';
+import { sampleDeck, type ActivityItem } from '@pm-deck/shared';
 import { api, type DeckSummary } from '@/lib/api';
+import { SideNav } from '@/components/app/SideNav';
 
 const fmtDate = (iso: string) =>
   new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
+function ActivityLine({ a }: { a: ActivityItem }) {
+  const deckLink = (
+    <Link href={`/decks/${a.targetId}`}>
+      <strong>{a.meta.client || a.meta.title || a.targetId}</strong>
+    </Link>
+  );
+  switch (a.verb) {
+    case 'deck.created':
+      return a.meta.via === 'mcp' ? (
+        <>
+          <Bot size={15} /> <strong>{a.actor}</strong> generated a deck for {deckLink} via Claude
+        </>
+      ) : (
+        <>
+          <FilePlus2 size={15} /> <strong>{a.actor}</strong> created a deck for {deckLink}
+        </>
+      );
+    case 'deck.updated':
+      return (
+        <>
+          <FilePen size={15} /> <strong>{a.actor}</strong> edited the deck for {deckLink}
+        </>
+      );
+    case 'deck.imported':
+      return (
+        <>
+          <Import size={15} /> The deck for {deckLink} moved to the database
+        </>
+      );
+    case 'reference.added':
+      return (
+        <>
+          <Library size={15} /> <strong>{a.actor}</strong> added{' '}
+          <Link href={`/library?ref=${a.targetId}`}>
+            <strong>{a.meta.siteName || 'a reference'}</strong>
+          </Link>{' '}
+          to the reference library
+        </>
+      );
+    default:
+      return null;
+  }
+}
+
 export default function Home() {
   const [decks, setDecks] = useState<DeckSummary[] | null>(null);
+  const [activity, setActivity] = useState<ActivityItem[]>([]);
   const [offline, setOffline] = useState(false);
 
   useEffect(() => {
@@ -22,29 +68,15 @@ export default function Home() {
         const { id, title, client, createdBy, createdVia, updatedAt } = sampleDeck;
         setDecks([{ id, title, client, createdBy, createdVia, updatedAt }]);
       });
+    api
+      .activity(8)
+      .then(setActivity)
+      .catch(() => setActivity([]));
   }, []);
 
   return (
     <div className="app">
-      <aside className="sidenav">
-        <div className="brand">
-          <span className="wordmark">
-            <b>CO</b>design
-          </span>
-          <small>PM Deck</small>
-        </div>
-        <nav>
-          <Link href="/" className="on">
-            <Sparkles size={16} /> Decks
-          </Link>
-          <span className="soon" title="Milestone 2">
-            <Library size={16} /> Reference library <em>soon</em>
-          </span>
-          <Link href="/settings">
-            <Settings size={16} /> Settings
-          </Link>
-        </nav>
-      </aside>
+      <SideNav />
 
       <main className="page">
         <header className="page-head">
@@ -63,16 +95,16 @@ export default function Home() {
           </p>
         )}
 
-        <section className="activity">
-          {(decks ?? []).map((d) => (
-            <p key={`a-${d.id}`}>
-              <Bot size={15} /> <strong>{d.createdBy}</strong>{' '}
-              {d.createdVia === 'mcp' ? 'generated a deck via Claude for' : 'created a deck for'}{' '}
-              <strong>{d.client.name}</strong>
-              <time>{fmtDate(d.updatedAt)}</time>
-            </p>
-          ))}
-        </section>
+        {activity.length > 0 && (
+          <section className="activity" aria-label="Recent activity">
+            {activity.map((a) => (
+              <p key={a.id}>
+                <ActivityLine a={a} />
+                <time dateTime={a.createdAt}>{fmtDate(a.createdAt)}</time>
+              </p>
+            ))}
+          </section>
+        )}
 
         <div className="deck-grid">
           {decks === null && <div className="deck-card skeleton" />}

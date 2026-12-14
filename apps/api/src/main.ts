@@ -6,7 +6,7 @@ import { AppModule } from './app.module';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  // Decks can carry uploaded images as data URLs until asset storage moves to Supabase.
+  // Image uploads arrive as base64 data URLs (and older decks still embed them).
   app.use(json({ limit: '25mb' }));
   app.enableCors({ origin: (process.env.WEB_ORIGIN ?? 'http://localhost:3000').split(',') });
   app.setGlobalPrefix('api');

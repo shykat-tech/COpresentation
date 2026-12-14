@@ -10,6 +10,7 @@
     "dev:web": "npm run build:shared && npm run dev -w @pm-deck/web",
     "dev:api": "npm run build:shared && npm run start:dev -w @pm-deck/api",
     "build": "npm run build:shared && npm run build -w @pm-deck/api && npm run build -w @pm-deck/web",
-    "postinstall": "npm run build:shared"
+    "postinstall": "npm run build:shared",
+    "db:migrate": "npm run db:migrate -w @pm-deck/api"
   }
 }

@@ -1,10 +1,20 @@
 import { Controller, Get, Module } from '@nestjs/common';
 import { AiModule } from '../ai/ai.module';
 import { AiService } from '../ai/ai.service';
+import { SupabaseService } from '../supabase/supabase.service';
 
 @Controller('settings')
 export class SettingsController {
-  constructor(private readonly ai: AiService) {}
+  constructor(
+    private readonly ai: AiService,
+    private readonly supabase: SupabaseService,
+  ) {}
+
+  /** Where decks, references and images are stored. */
+  @Get('storage')
+  storage() {
+    return { supabase: this.supabase.configured, store: this.supabase.configured ? 'supabase' : 'files' };
+  }
 
   /**
    * AI provider settings. Changing provider/model is locked for now; it will open

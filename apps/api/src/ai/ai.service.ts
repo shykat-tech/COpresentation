@@ -78,6 +78,48 @@ export class AiService {
     return this.validate(original, this.parse(text));
   }
 
+  /**
+   * Pick the section of a web page that is most useful as a design reference.
+   * Text only: Claude sees the list of blocks found on the page, never the screenshot.
+   */
+  async pickSection(input: {
+    url: string;
+    siteName: string;
+    hint: string;
+    sections: { tag: string; heading: string; text: string; y: number; height: number }[];
+  }): Promise<{ index: number; label: string }> {
+    const msg = await this.anthropic.messages.create({
+      model: this.model,
+      max_tokens: 200,
+      system: `You help COdesign PMs build a library of website design references.
+You get the blocks found on one web page, top to bottom, with their position in pixels on a 1440px-wide page.
+Pick the ONE block that is most valuable to show a client as a reference.
+If "hint" is set, pick the block that best matches it. Otherwise prefer the most distinctive designed section,
+usually the hero (first large block under the navigation) unless something else clearly stands out.
+Never pick cookie banners, navigation bars or footers unless the hint asks for them.
+Return ONLY JSON: {"index": <number>, "label": "<2-5 word section name, e.g. Immersive hero, Product listing grid>"}`,
+      messages: [
+        {
+          role: 'user',
+          content: JSON.stringify({
+            url: input.url,
+            site: input.siteName,
+            hint: input.hint || null,
+            blocks: input.sections.map((s, index) => ({ index, ...s })),
+          }),
+        },
+      ],
+    });
+    const text = msg.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
+    const raw = this.parse(text) as { index?: unknown; label?: unknown };
+    const index = Number(raw.index);
+    if (!Number.isInteger(index) || index < 0 || index >= input.sections.length) {
+      throw new BadRequestException('Claude picked a block that does not exist');
+    }
+    const label = typeof raw.label === 'string' ? raw.label.trim().slice(0, 60) : '';
+    return { index, label };
+  }
+
   private parse(text: string): unknown {
     const start = text.indexOf('{');
     const end = text.lastIndexOf('}');

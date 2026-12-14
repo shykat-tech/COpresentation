@@ -1,8 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { ExternalLink, X } from 'lucide-react';
-import type { Content, RefTier, TextElement } from '@pm-deck/shared';
+import { ExternalLink, LibraryBig, Trash2, X } from 'lucide-react';
+import type { Content, ContentNode, RefTier, ReferenceItem, TextElement } from '@pm-deck/shared';
+import { ReferencePicker } from '@/components/library/ReferencePicker';
 import { useSlide } from '../context';
 import { Art, cls, Ico, Img, T } from '../elements';
 
@@ -149,7 +150,7 @@ export function Feature() {
 const TIERS: RefTier[] = ['primary', 'secondary', 'tertiary'];
 
 function RefCard({ i, compact }: { i: number; compact?: boolean }) {
-  const { get, update, editable } = useSlide();
+  const { get, update, editable, select } = useSlide();
   const ref = get<Content>(`refs.${i}`) as Content | undefined;
   if (!ref) return null;
   const url = String(ref.url ?? '');
@@ -181,6 +182,20 @@ function RefCard({ i, compact }: { i: number; compact?: boolean }) {
                 </option>
               ))}
             </select>
+            <button
+              type="button"
+              className="ref-remove"
+              aria-label="Remove this reference from the slide"
+              title="Remove from slide"
+              onClick={(e) => {
+                e.stopPropagation();
+                select(null);
+                const refs = (get<Content[]>('refs') ?? []) as Content[];
+                update('refs', refs.filter((_, j) => j !== i) as ContentNode);
+              }}
+            >
+              <Trash2 size={13} />
+            </button>
           </div>
         )}
       </div>
@@ -188,9 +203,24 @@ function RefCard({ i, compact }: { i: number; compact?: boolean }) {
   );
 }
 
+/** Slide content for a library reference: its section shot becomes the slide image. */
+function fromLibrary(item: ReferenceItem, tier: RefTier): Content {
+  return {
+    refId: item.id,
+    tier,
+    siteType: item.siteType,
+    url: item.url,
+    addedBy: item.addedBy,
+    site: { kind: 'text', role: 'label', value: item.siteName },
+    section: { kind: 'text', role: 'subtitle', value: item.section || 'Section' },
+    image: { kind: 'image', src: item.sectionUrl ?? '', alt: `${item.siteName}: ${item.section}`, frame: 'browser' },
+  };
+}
+
 export function References() {
-  const { get } = useSlide();
+  const { get, update, editable, deck, slide } = useSlide();
   const [open, setOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
   const refs = (get<Content[]>('refs') ?? []) as Content[];
   const byTier = (tier: RefTier) => refs.map((r, i) => ({ r, i })).filter(({ r }) => r.tier === tier);
   const primary = byTier('primary');
@@ -204,12 +234,36 @@ export function References() {
           <T p="title" as="h2" className="display" />
           <T p="intro" className="lead" />
         </div>
-        {extra.length > 0 && (
-          <button type="button" className="ghost-btn" onClick={() => setOpen(true)}>
-            More references <span className="count">{extra.length}</span>
-          </button>
-        )}
+        <div className="refs-actions">
+          {editable && (
+            <button
+              type="button"
+              className="ghost-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                setPicking(true);
+              }}
+            >
+              <LibraryBig size={15} /> Add from library
+            </button>
+          )}
+          {extra.length > 0 && (
+            <button type="button" className="ghost-btn" onClick={() => setOpen(true)}>
+              More references <span className="count">{extra.length}</span>
+            </button>
+          )}
+        </div>
       </div>
+      {picking && (
+        <ReferencePicker
+          industry={deck.client.industry}
+          service={slide.service === 'tech' || slide.service === 'design' ? slide.service : undefined}
+          used={refs.map((r) => String(r.refId ?? '')).filter(Boolean)}
+          defaultTier={primary.length < 3 ? 'primary' : 'secondary'}
+          onPick={(item, tier) => update('refs', [...refs, fromLibrary(item, tier)] as ContentNode)}
+          onClose={() => setPicking(false)}
+        />
+      )}
       <div className={cls('ref-grid stagger', `n-${Math.min(primary.length, 3)}`)}>
         {primary.map(({ i }) => (
           <RefCard key={i} i={i} />

@@ -1,0 +1,139 @@
+import { ServiceUnavailableException } from '@nestjs/common';
+import { promises as fs } from 'fs';
+import * as path from 'path';
+import type { Deck } from '@pm-deck/shared';
+import type { SupabaseService } from '../supabase/supabase.service';
+
+export type DeckSummary = Pick<Deck, 'id' | 'title' | 'client' | 'createdBy' | 'createdVia' | 'updatedAt'>;
+
+/** Raw storage only: validation, migration and activity live in DecksService. */
+export interface DeckStore {
+  list(): Promise<DeckSummary[]>;
+  /** Returns null when the deck does not exist. */
+  get(id: string): Promise<Deck | null>;
+  put(deck: Deck): Promise<Deck>;
+  count(): Promise<number>;
+}
+
+export const DECKS_DIR = path.resolve(process.cwd(), 'data', 'decks');
+
+/** Milestone 1 store: one JSON file per deck. Used when Supabase is not configured. */
+export class FileDeckStore implements DeckStore {
+  private file(id: string) {
+    return path.join(DECKS_DIR, `${id}.json`);
+  }
+
+  async list() {
+    await fs.mkdir(DECKS_DIR, { recursive: true });
+    const names = (await fs.readdir(DECKS_DIR)).filter((n) => n.endsWith('.json'));
+    const decks = await Promise.all(names.map((n) => this.get(n.replace(/\.json$/, ''))));
+    return decks
+      .filter((d): d is Deck => d !== null)
+      .map(({ id, title, client, createdBy, createdVia, updatedAt }) => ({
+        id,
+        title,
+        client,
+        createdBy,
+        createdVia,
+        updatedAt,
+      }));
+  }
+
+  async get(id: string) {
+    try {
+      return JSON.parse(await fs.readFile(this.file(id), 'utf8')) as Deck;
+    } catch {
+      return null;
+    }
+  }
+
+  async put(deck: Deck) {
+    await fs.mkdir(DECKS_DIR, { recursive: true });
+    await fs.writeFile(this.file(deck.id), JSON.stringify(deck, null, 2));
+    return deck;
+  }
+
+  async count() {
+    return (await this.list()).length;
+  }
+}
+
+interface DeckRow {
+  id: string;
+  title: string;
+  client: Deck['client'];
+  created_by: string;
+  created_via: Deck['createdVia'];
+  theme: Deck['theme'];
+  settings: Deck['settings'];
+  slides: Deck['slides'];
+  updated_at: string;
+}
+
+const fromRow = (r: DeckRow): Deck => ({
+  id: r.id,
+  title: r.title,
+  client: r.client,
+  createdBy: r.created_by,
+  createdVia: r.created_via,
+  updatedAt: r.updated_at,
+  theme: r.theme,
+  settings: r.settings,
+  slides: r.slides,
+});
+
+export class SupabaseDeckStore implements DeckStore {
+  constructor(private readonly supabase: SupabaseService) {}
+
+  private fail(what: string, message: string): never {
+    throw new ServiceUnavailableException(`Could not ${what}: ${message}`);
+  }
+
+  async list() {
+    const { data, error } = await this.supabase.db
+      .from('decks')
+      .select('id, title, client, created_by, created_via, updated_at')
+      .order('updated_at', { ascending: false });
+    if (error) this.fail('list decks', error.message || error.code || 'unknown error');
+    return (data as DeckRow[]).map((r) => ({
+      id: r.id,
+      title: r.title,
+      client: r.client,
+      createdBy: r.created_by,
+      createdVia: r.created_via,
+      updatedAt: r.updated_at,
+    }));
+  }
+
+  async get(id: string) {
+    const { data, error } = await this.supabase.db.from('decks').select('*').eq('id', id).maybeSingle();
+    if (error) this.fail('load deck', error.message || error.code || 'unknown error');
+    return data ? fromRow(data as DeckRow) : null;
+  }
+
+  async put(deck: Deck) {
+    const { data, error } = await this.supabase.db
+      .from('decks')
+      .upsert({
+        id: deck.id,
+        title: deck.title,
+        client: deck.client,
+        created_by: deck.createdBy,
+        created_via: deck.createdVia,
+        theme: deck.theme,
+        settings: deck.settings,
+        slides: deck.slides,
+        updated_at: deck.updatedAt,
+      })
+      .select('*')
+      .single();
+    if (error) this.fail('save deck', error.message || error.code || 'unknown error');
+    return fromRow(data as DeckRow);
+  }
+
+  async count() {
+    const { count, error } = await this.supabase.db.from('decks').select('id', { count: 'exact', head: true });
+    if (error) this.fail('count decks', error.message || error.code || 'unknown error');
+    return count ?? 0;
+  }
+}

@@ -13,6 +13,7 @@ import {
   type TextStyle,
 } from '@pm-deck/shared';
 import { cls } from './elements';
+import { api } from '@/lib/api';
 
 /** Font, size, weight, color, case, alignment and gradient for one text element. */
 function TextControls({ el, onChange }: { el: TextElement; onChange: (el: DeckElement) => void }) {
@@ -155,10 +156,24 @@ export function EditBar({ path, element, dirty, busy, error, onAsk, onChange, on
     setPrompt('');
   };
 
+  const [uploading, setUploading] = useState(false);
   const upload = (file: File | undefined) => {
     if (!file || element?.kind !== 'image') return;
     const reader = new FileReader();
-    reader.onload = () => onChange({ ...element, src: String(reader.result) });
+    reader.onload = async () => {
+      const dataUrl = String(reader.result);
+      setUploading(true);
+      try {
+        // Store the file in Supabase Storage; the deck keeps only its URL.
+        const { url } = await api.uploadImage(dataUrl);
+        onChange({ ...element, src: url });
+      } catch {
+        // No storage (API offline or Supabase not set up): keep the image inline as before.
+        onChange({ ...element, src: dataUrl });
+      } finally {
+        setUploading(false);
+      }
+    };
     reader.readAsDataURL(file);
   };
 
@@ -189,8 +204,14 @@ export function EditBar({ path, element, dirty, busy, error, onAsk, onChange, on
             key={element.src.slice(0, 64)}
             onBlur={(e) => e.target.value !== element.src && e.target.value && onChange({ ...element, src: e.target.value })}
           />
-          <button type="button" className="tool-btn" onClick={() => fileRef.current?.click()} title="Upload image">
-            <ImageUp size={15} /> Upload
+          <button
+            type="button"
+            className="tool-btn"
+            onClick={() => fileRef.current?.click()}
+            title="Upload image"
+            disabled={uploading}
+          >
+            {uploading ? <Loader2 size={15} className="spin" /> : <ImageUp size={15} />} {uploading ? 'Uploading…' : 'Upload'}
           </button>
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} />
           <select

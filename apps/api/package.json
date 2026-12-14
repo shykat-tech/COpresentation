@@ -5,7 +5,9 @@
   "scripts": {
     "build": "nest build",
     "start": "node dist/main.js",
-    "start:dev": "nest start --watch"
+    "start:dev": "nest start --watch",
+    "db:migrate": "node scripts/migrate.mjs",
+    "browsers": "playwright install chromium"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.60.0",
@@ -13,14 +15,19 @@
     "@nestjs/core": "^11.0.0",
     "@nestjs/platform-express": "^11.0.0",
     "@pm-deck/shared": "*",
+    "@supabase/supabase-js": "^2.120.0",
     "dotenv": "^16.4.5",
+    "pg": "^8.23.1",
+    "playwright": "^1.66.0",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.1"
+    "rxjs": "^7.8.1",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@nestjs/cli": "^11.0.0",
     "@types/express": "^5.0.0",
     "@types/node": "^22.0.0",
+    "@types/pg": "^8.23.1",
     "typescript": "^5.6.3"
   }
 }

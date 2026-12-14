@@ -7,10 +7,12 @@ import { api, type AiSettings } from '@/lib/api';
 
 export default function SettingsPage() {
   const [ai, setAi] = useState<AiSettings | null>(null);
+  const [storage, setStorage] = useState<{ supabase: boolean } | null>(null);
   const [error, setError] = useState(false);
 
   useEffect(() => {
     api.aiSettings().then(setAi).catch(() => setError(true));
+    api.storageSettings().then(setStorage).catch(() => setStorage(null));
   }, []);
 
   return (
@@ -65,6 +67,32 @@ export default function SettingsPage() {
             </div>
           </div>
           <p className="fine">{ai?.lockedReason ?? 'Only admins will be able to change the AI provider or model.'}</p>
+        </section>
+
+        <section className="setting-card">
+          <div className="setting-head">
+            <div>
+              <h2>Storage</h2>
+              <p>Where decks, the reference library and uploaded images are kept.</p>
+            </div>
+          </div>
+          <div className="setting-grid">
+            <div className="conn">
+              Status
+              {storage?.supabase ? (
+                <span className="ok">
+                  <CheckCircle2 size={16} /> Supabase connected
+                </span>
+              ) : (
+                <span className="warn">
+                  <CircleAlert size={16} />{' '}
+                  {storage
+                    ? 'Not connected: decks are saved as files and the reference library is off. Add the Supabase keys to apps/api/.env.'
+                    : 'Unknown'}
+                </span>
+              )}
+            </div>
+          </div>
         </section>
       </main>
     </div>

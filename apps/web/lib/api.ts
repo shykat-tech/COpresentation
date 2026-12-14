@@ -1,11 +1,25 @@
-import type { Deck, DeckElement } from '@pm-deck/shared';
+import type {
+  ActivityItem,
+  Deck,
+  DeckElement,
+  NewReferenceInput,
+  ReferenceItem,
+  ReferencePatch,
+  SectionBox,
+} from '@pm-deck/shared';
+import { getMyName } from './me';
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+    headers: {
+      'Content-Type': 'application/json',
+      // Who is acting, for "added by" and the activity feed (no sign-in yet).
+      'X-Actor': encodeURIComponent(getMyName()),
+      ...(init?.headers ?? {}),
+    },
     cache: 'no-store',
   });
   if (!res.ok) {
@@ -21,6 +35,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+const qs = (params: Record<string, string | number | undefined>) => {
+  const s = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') s.set(k, String(v));
+  const str = s.toString();
+  return str ? `?${str}` : '';
+};
+
 export type DeckSummary = Pick<Deck, 'id' | 'title' | 'client' | 'createdBy' | 'createdVia' | 'updatedAt'>;
 
 export interface AiSettings {
@@ -30,6 +51,21 @@ export interface AiSettings {
   connected: boolean;
   locked: boolean;
   lockedReason: string;
+}
+
+export interface ReferenceFilters {
+  q?: string;
+  siteType?: string;
+  section?: string;
+  service?: string;
+  industry?: string;
+  minRating?: number;
+}
+
+export interface ReferenceFacets {
+  siteTypes: string[];
+  sections: string[];
+  industries: string[];
 }
 
 export const api = {
@@ -44,4 +80,22 @@ export const api = {
   }) =>
     request<{ element: DeckElement }>('/ai/edit-element', { method: 'POST', body: JSON.stringify(body) }),
   aiSettings: () => request<AiSettings>('/settings/ai'),
+  storageSettings: () => request<{ supabase: boolean; store: 'supabase' | 'files' }>('/settings/storage'),
+
+  uploadImage: (dataUrl: string) =>
+    request<{ url: string }>('/assets', { method: 'POST', body: JSON.stringify({ dataUrl }) }),
+
+  activity: (limit = 20) => request<ActivityItem[]>(`/activity${qs({ limit })}`),
+
+  listReferences: (f: ReferenceFilters = {}) => request<ReferenceItem[]>(`/references${qs({ ...f })}`),
+  referenceFacets: () => request<ReferenceFacets>('/references/facets'),
+  getReference: (id: string) => request<ReferenceItem>(`/references/${id}`),
+  addReference: (body: NewReferenceInput) =>
+    request<ReferenceItem>('/references', { method: 'POST', body: JSON.stringify(body) }),
+  updateReference: (id: string, patch: ReferencePatch) =>
+    request<ReferenceItem>(`/references/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  setReferenceSection: (id: string, body: { index?: number; box?: SectionBox }) =>
+    request<ReferenceItem>(`/references/${id}/section`, { method: 'PUT', body: JSON.stringify(body) }),
+  recaptureReference: (id: string) => request<ReferenceItem>(`/references/${id}/recapture`, { method: 'POST' }),
+  deleteReference: (id: string) => request<{ ok: true }>(`/references/${id}`, { method: 'DELETE' }),
 };
