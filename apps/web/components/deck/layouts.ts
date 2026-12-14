@@ -20,6 +20,12 @@ export const LAYOUTS: Partial<Record<BlockType, BlockLayouts>> = {
     ],
     art: true,
   },
+  about: {
+    variants: [
+      { value: 'line', label: 'With line', hint: 'A line before the last word of the title' },
+      { value: 'plain', label: 'Plain', hint: 'Title text only' },
+    ],
+  },
   contact: {
     variants: [
       { value: 'split', label: 'Split', hint: 'Details left, line art right' },

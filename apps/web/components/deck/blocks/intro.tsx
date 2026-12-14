@@ -93,13 +93,14 @@ export function Divider() {
 }
 
 export function About() {
-  const { deck, get } = useSlide();
+  const { deck, get, slide } = useSlide();
   const mode = deck.settings.intro === 'custom' ? 'custom' : 'long';
+  const line = layoutOf(slide).variant === 'line';
   const stats = (get<Content[]>(`${mode}.stats`) ?? []) as Content[];
   return (
     <div className={cls('b-about', `about-${mode}`)}>
       <div className="stagger">
-        <T p={`${mode}.title`} as="h2" className="about-title" />
+        <T p={`${mode}.title`} as="h2" className="about-title" lineBeforeLast={line} />
         <T p={`${mode}.body`} className="about-body" />
       </div>
       {stats.length > 0 && (

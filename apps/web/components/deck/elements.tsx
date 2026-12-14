@@ -100,7 +100,37 @@ export function textStyle(st: TextStyle | undefined): { style: CSSProperties; cl
   };
 }
 
-export function T({ p, as, className }: { p: string; as?: ElementType; className?: string }) {
+/**
+ * "We Design For Impact" → "We Design" + a nowrap group "For ——— Impact",
+ * so the line always sits between the last two words on one line.
+ */
+function withLine(value: string): ReactNode {
+  const words = value.trim().split(/\s+/);
+  if (words.length < 2) return value;
+  const last = words.pop()!;
+  const prev = words.pop()!;
+  return (
+    <>
+      {words.length > 0 && `${words.join(' ')} `}
+      <span className="t-line-group">
+        {prev} <span className="t-line" contentEditable={false} aria-hidden /> {last}
+      </span>
+    </>
+  );
+}
+
+export function T({
+  p,
+  as,
+  className,
+  lineBeforeLast,
+}: {
+  p: string;
+  as?: ElementType;
+  className?: string;
+  /** Draw a horizontal line before the last word (decoration only; not part of the text). */
+  lineBeforeLast?: boolean;
+}) {
   const ctx = useSlide();
   const el = ctx.get<TextElement>(p);
   if (!el || el.kind !== 'text') return null;
@@ -111,12 +141,13 @@ export function T({ p, as, className }: { p: string; as?: ElementType; className
   if (!ctx.editable)
     return (
       <Tag className={base} style={custom.style}>
-        {el.value}
+        {lineBeforeLast ? withLine(el.value) : el.value}
       </Tag>
     );
 
   const commit = (node: HTMLElement) => {
-    const value = node.innerText.replace(/ /g, ' ').trim();
+    let value = node.innerText.replace(/\u00a0/g, ' ').trim();
+    if (lineBeforeLast) value = value.replace(/[ \t]{2,}/g, ' ');
     if (value !== el.value) ctx.update(p, { ...el, value });
   };
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
@@ -151,7 +182,7 @@ export function T({ p, as, className }: { p: string; as?: ElementType; className
         document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
       }}
     >
-      {el.value}
+      {lineBeforeLast ? withLine(el.value) : el.value}
     </Tag>
   );
 }

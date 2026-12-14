@@ -4753,3 +4753,22 @@ a.present-btn {
 .block-cover.layout-centered .b-cover {
   position: static;
 }
+
+/* line before the last word of a title ("For ——— Impact") */
+.t-line {
+  display: inline-block;
+  width: 1.5em;
+  height: max(2px, 0.035em);
+  margin: 0 0.12em;
+  vertical-align: 0.3em;
+  background: currentColor;
+  -webkit-text-fill-color: initial;
+}
+.t-grad-on .t-line,
+.lvl-premium .t-line,
+.lvl-immersive .t-line {
+  background: var(--tc, var(--fg));
+}
+.t-line-group {
+  white-space: nowrap;
+}
