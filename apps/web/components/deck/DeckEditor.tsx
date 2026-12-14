@@ -6,7 +6,9 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  Download,
   EyeOff,
+  Loader2,
   Maximize2,
   Minimize2,
   PanelRight,
@@ -15,6 +17,7 @@ import {
 } from 'lucide-react';
 import { normalizeDeck, sampleDeck, visibleSlides, type Content, type Deck, type Slide } from '@pm-deck/shared';
 import { api } from '@/lib/api';
+import { exportDeckHtml } from '@/lib/exportDeck';
 import { ControlPanel } from './ControlPanel';
 import { cls } from './elements';
 import { SlideView } from './SlideView';
@@ -25,6 +28,8 @@ const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
 
 export function DeckEditor({ deckId }: { deckId: string }) {
+  const [exporting, setExporting] = useState(false);
+  const [exportNote, setExportNote] = useState<string | null>(null);
   const [deck, setDeck] = useState<Deck | null>(null);
   const [status, setStatus] = useState<Status>('loading');
   const [mode, setMode] = useState<'edit' | 'present'>('edit');
@@ -161,6 +166,30 @@ export function DeckEditor({ deckId }: { deckId: string }) {
     setCurrentId(slides[Math.min(i, slides.length - 1)].id);
   };
 
+  const download = async () => {
+    if (dirtyRef.current && !window.confirm('This slide has unsaved changes. Download without them?')) return;
+    setExporting(true);
+    setExportNote(null);
+    try {
+      const out = await exportDeckHtml(deck);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(out.blob);
+      a.download = out.fileName;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+      const mb = (out.blob.size / 1048576).toFixed(1);
+      setExportNote(
+        out.missed.length
+          ? `Downloaded ${out.fileName} (${out.slides} slides, ${mb} MB). ${out.missed.length} image(s) could not be packed in and need internet to show.`
+          : `Downloaded ${out.fileName} (${out.slides} slides, ${mb} MB). It opens offline in any browser.`,
+      );
+    } catch (err) {
+      setExportNote(`Download failed: ${(err as Error).message}`);
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const statusText: Record<Status, string> = {
     loading: 'Loading…',
     saved: 'All changes saved',
@@ -237,12 +266,23 @@ export function DeckEditor({ deckId }: { deckId: string }) {
           <button type="button" className={cls('icon-btn', panel && 'on')} onClick={() => setPanel((p) => !p)} aria-label="Toggle controls">
             <PanelRight size={18} />
           </button>
+          <button type="button" className="tool-btn" onClick={download} disabled={exporting} title="One HTML file the client can open offline">
+            {exporting ? <Loader2 size={15} className="spin" /> : <Download size={15} />} {exporting ? 'Packing…' : 'Download for client'}
+          </button>
           <button type="button" className="present-btn" onClick={present}>
             <Play size={15} /> Present
           </button>
         </div>
       </header>
 
+      {exportNote && (
+        <div className="export-note" role="status">
+          <span>{exportNote}</span>
+          <button type="button" className="icon-btn" onClick={() => setExportNote(null)} aria-label="Dismiss">
+            ×
+          </button>
+        </div>
+      )}
       <main className="workspace">
         <div className="stage-col">
           <div className="stage-frame">{stage}</div>

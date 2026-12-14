@@ -16,6 +16,9 @@ e-commerce), with **design services** as optional add-ons.
   - `components/deck/theme.ts` — per-slide colors (surface → bg/fg/card/accent, scene colors).
   - `components/deck/ImmersiveBackdrop.tsx` — Three.js scenes: aurora / silk / mesh shaders, orbs 3D.
   - `app/globals.css` — all styling. Slide sizes use container units (cqw/cqh).
+  - `player/main.tsx` + `app/player/bundle/route.ts` + `lib/exportDeck.ts` — "Download for client": esbuild bundles a
+    present-only player; the export inlines it, the fonts, images and a scrubbed deck (shown slides only, no research,
+    brief or addedBy) into one offline HTML file. The sample deck is stubbed out of that bundle: keep it that way.
 - `apps/api` — NestJS 11. Modules: `supabase` (global client, secret key), `decks` (Supabase store, JSON-file
   fallback when Supabase isn't configured; first run imports `data/decks/*.json`), `assets` (image uploads →
   Storage bucket `assets`), `references` (library CRUD, Playwright screenshots, section pick + crop with sharp),

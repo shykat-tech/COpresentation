@@ -9,6 +9,8 @@ const nextConfig = {
   // Lets a second dev server run side by side (e.g. for tests) without sharing .next.
   distDir: process.env.NEXT_DIST_DIR || '.next',
   transpilePackages: ['@pm-deck/shared'],
+  // esbuild bundles the stand-alone deck player (app/player/bundle) at runtime.
+  serverExternalPackages: ['esbuild'],
   // Use the shared package's TypeScript source directly, so the web app never
   // runs against a stale packages/shared/dist build.
   webpack: (config) => {

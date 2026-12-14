@@ -1,0 +1,54 @@
+import path from 'node:path';
+import { build, type Plugin } from 'esbuild';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+const webRoot = process.cwd();
+const shared = path.resolve(webRoot, '../../packages/shared/src/index.ts');
+let cached: { js: string; css: string } | null = null;
+
+/**
+ * The shared package also exports the sample deck (another client's content). The player never uses it,
+ * and it must never end up in a file sent to a client, so it is replaced with an empty stub.
+ */
+const noSampleDeck: Plugin = {
+  name: 'no-sample-deck',
+  setup(b) {
+    b.onResolve({ filter: /^\.\/sample$/ }, (args) =>
+      args.importer.includes(`${path.sep}packages${path.sep}shared${path.sep}`) ? { path: 'sample-stub', namespace: 'stub' } : undefined,
+    );
+    b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export const sampleDeck = undefined;', loader: 'js' }));
+  },
+};
+
+/**
+ * The deck player (JS + CSS, fonts inlined) for "Download for client".
+ * Built on request with esbuild so it always matches the current renderer; cached outside dev.
+ */
+export async function GET() {
+  if (!cached || process.env.NODE_ENV === 'development') {
+    const out = await build({
+      entryPoints: [path.join(webRoot, 'player/main.tsx')],
+      bundle: true,
+      minify: true,
+      write: false,
+      outdir: 'out',
+      format: 'iife',
+      target: ['es2020'],
+      jsx: 'automatic',
+      loader: { '.woff2': 'dataurl', '.woff': 'dataurl' },
+      alias: { '@pm-deck/shared': shared, '@': webRoot },
+      nodePaths: [path.resolve(webRoot, '../../node_modules'), path.join(webRoot, 'node_modules')],
+      define: {
+        'process.env.NODE_ENV': '"production"',
+        'process.env.NEXT_PUBLIC_API_URL': '""',
+      },
+      plugins: [noSampleDeck],
+      logLevel: 'silent',
+    });
+    const file = (ext: string) => out.outputFiles.find((f) => f.path.endsWith(ext))?.text ?? '';
+    cached = { js: file('.js'), css: file('.css') };
+  }
+  return Response.json(cached, { headers: { 'cache-control': 'no-store' } });
+}

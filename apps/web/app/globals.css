@@ -4576,3 +4576,21 @@ a.present-btn {
   padding-bottom: 14px;
   margin-bottom: -14px;
 }
+
+/* ---------- download for client ---------- */
+.export-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 16px 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-panel);
+  color: var(--ui-muted);
+  font-size: 13px;
+}
+.player .present-controls button:disabled {
+  opacity: 0.3;
+}
