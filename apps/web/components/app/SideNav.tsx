@@ -3,12 +3,13 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { FormEvent, useState } from 'react';
-import { Library, Settings, Sparkles, UserRound } from 'lucide-react';
+import { History, Library, Settings, Sparkles, UserRound } from 'lucide-react';
 import { setMyName, useMyName } from '@/lib/me';
 
 const LINKS = [
   { href: '/', label: 'Decks', icon: Sparkles },
   { href: '/library', label: 'Reference library', icon: Library },
+  { href: '/activity', label: 'Activity', icon: History },
   { href: '/settings', label: 'Settings', icon: Settings },
 ];
 

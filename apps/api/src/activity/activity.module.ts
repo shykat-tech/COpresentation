@@ -66,13 +66,17 @@ export class ActivityService {
     }
   }
 
-  async list(limit = 20): Promise<ActivityItem[]> {
+  /** Newest first; `before` (an ISO time) pages back through older entries. */
+  async list(limit = 20, before?: string): Promise<ActivityItem[]> {
     if (!this.supabase.configured) return [];
-    const { data, error } = await this.supabase.db
+    let q = this.supabase.db
       .from('activity')
       .select('*')
       .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
       .limit(Math.min(Math.max(limit, 1), 100));
+    if (before && !Number.isNaN(Date.parse(before))) q = q.lt('created_at', before); // keep microseconds
+    const { data, error } = await q;
     if (error) throw new Error(error.message);
     return (data as Row[]).map(toItem);
   }
@@ -83,8 +87,8 @@ export class ActivityController {
   constructor(private readonly activity: ActivityService) {}
 
   @Get()
-  list(@Query('limit') limit?: string) {
-    return this.activity.list(Number(limit) || 20);
+  list(@Query('limit') limit?: string, @Query('before') before?: string) {
+    return this.activity.list(Number(limit) || 20, before);
   }
 }
 

@@ -100,7 +100,7 @@ export const api = {
     request<BuildJob>('/builder/generate', { method: 'POST', body: JSON.stringify({ input, research }) }),
   job: (id: string) => request<BuildJob>(`/builder/jobs/${id}`),
 
-  activity: (limit = 20) => request<ActivityItem[]>(`/activity${qs({ limit })}`),
+  activity: (limit = 20, before?: string) => request<ActivityItem[]>(`/activity${qs({ limit, before })}`),
 
   listReferences: (f: ReferenceFilters = {}) => request<ReferenceItem[]>(`/references${qs({ ...f })}`),
   referenceFacets: () => request<ReferenceFacets>('/references/facets'),

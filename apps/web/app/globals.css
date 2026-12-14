@@ -3654,3 +3654,44 @@ a.present-btn {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- activity page + latest change on the Decks page ---------- */
+
+.activity.latest .see-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  margin-left: 14px;
+  font-size: 12.5px;
+  color: var(--ui-fg);
+  text-decoration: none;
+}
+.activity.latest .see-all:hover {
+  text-decoration: underline;
+}
+.activity.latest time {
+  margin-left: auto;
+}
+.activity-day h2 {
+  margin: 24px 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ui-muted);
+}
+.activity-day:first-of-type h2 {
+  margin-top: 0;
+}
+.activity-day .activity {
+  margin-bottom: 0;
+}
+.activity-skeleton {
+  height: 160px;
+  border-radius: 10px;
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-line);
+}
+.load-more {
+  margin-top: 18px;
+}
