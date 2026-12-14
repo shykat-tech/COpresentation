@@ -94,6 +94,8 @@ export interface ButtonElement {
 export interface IconElement {
   kind: 'icon';
   name: IconName;
+  /** Uploaded logo or icon image; replaces the built-in icon when set. */
+  src?: string;
 }
 
 export interface LineArtElement {
@@ -183,7 +185,16 @@ export interface Slide {
   surfaceColor?: string;
   accent: AccentMode;
   scene: SceneSettings;
+  /** Template choices for blocks that offer them (awards, clientele, references…). */
+  layout?: SlideLayout;
   content: Content;
+}
+
+export interface SlideLayout {
+  /** Block-specific template, e.g. awards: grid | pair | spotlight | list. Unknown values fall back to the default. */
+  variant?: string;
+  /** Show card / tile borders (default true). */
+  borders?: boolean;
 }
 
 export interface DeckTheme {
@@ -211,6 +222,8 @@ export interface DeckClient {
   name: string;
   industry: string;
   website?: string;
+  /** Client logo URL (uploaded to storage); shown on the cover and the dashboard card. */
+  logo?: string;
 }
 
 export interface Deck {

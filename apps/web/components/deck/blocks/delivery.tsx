@@ -1,10 +1,12 @@
 'use client';
 
-import { Mail, MapPin, Phone } from 'lucide-react';
-import type { Content, TextElement } from '@pm-deck/shared';
+import { useState, type FormEvent } from 'react';
+import { Loader2, Mail, MapPin, Phone, Sparkles, X } from 'lucide-react';
+import type { BudgetSuggestion, Content, TextElement } from '@pm-deck/shared';
+import { api } from '@/lib/api';
 import { useSlide } from '../context';
 import { Art, Btn, Ico, T } from '../elements';
-import { Wordmark } from './intro';
+import { CoverMark } from './intro';
 
 export function Sitemap() {
   const { get } = useSlide();
@@ -61,8 +63,17 @@ export function Workflow() {
 }
 
 export function TechStack() {
-  const { get } = useSlide();
+  const { get, update, editable } = useSlide();
   const items = (get<Content[]>('items') ?? []) as Content[];
+  const add = () =>
+    update('items', [
+      ...items,
+      {
+        icon: { kind: 'icon', name: 'code' },
+        name: { kind: 'text', role: 'subtitle', value: 'Technology' },
+        desc: { kind: 'text', role: 'body', value: 'What it does for this project.' },
+      },
+    ]);
   return (
     <div className="b-tech">
       <div className="stagger tech-copy">
@@ -80,8 +91,33 @@ export function TechStack() {
               <T p={`items.${i}.name`} as="h3" className="card-title" />
               <T p={`items.${i}.desc`} />
             </div>
+            {editable && (
+              <button
+                type="button"
+                className="tile-x card-x"
+                aria-label="Remove item"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  update('items', items.filter((_, j) => j !== i));
+                }}
+              >
+                <X size={12} />
+              </button>
+            )}
           </div>
         ))}
+        {editable && (
+          <button
+            type="button"
+            className="add-tile tech-add"
+            onClick={(e) => {
+              e.stopPropagation();
+              add();
+            }}
+          >
+            + Add item
+          </button>
+        )}
       </div>
     </div>
   );
@@ -93,8 +129,67 @@ const num = (el: unknown) => {
 };
 const fmt = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 0 });
 
+/** Asks Claude for budget rows priced from COdesign's rate card; they land in the draft for the PM to edit. */
+function BudgetAI({ onRows }: { onRows: (rows: BudgetSuggestion['rows'], note: string) => void }) {
+  const { deck } = useSlide();
+  const [open, setOpen] = useState(false);
+  const [dayRate, setDayRate] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const rate = Number(dayRate.replace(/[^\d.]/g, ''));
+      const out = await api.suggestBudget(deck.id, { dayRate: rate > 0 ? rate : undefined, note: note.trim() || undefined });
+      onRows(out.rows, out.note);
+      setOpen(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not get a budget. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="budget-ai" onClick={(e) => e.stopPropagation()}>
+      <button type="button" className="ghost-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        <Sparkles size={15} /> Suggest budget with AI
+      </button>
+      {open && (
+        <form className="budget-ai-pop" onSubmit={run}>
+          <p>
+            Claude sizes the work from this deck's brief and scope, and prices it with COdesign's rate card. You can edit
+            every row before saving.
+          </p>
+          <label>
+            Day rate (BDT, optional)
+            <input className="field" inputMode="numeric" value={dayRate} onChange={(e) => setDayRate(e.target.value)} placeholder="Use the rate card" />
+          </label>
+          <label>
+            Instructions (optional)
+            <input className="field" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. keep it under 30 lakh, include a mobile app" />
+          </label>
+          {error && <span className="budget-ai-error">{error}</span>}
+          <button type="submit" className="save-btn" disabled={busy}>
+            {busy ? (
+              <>
+                <Loader2 size={14} className="spin" /> Working it out…
+              </>
+            ) : (
+              'Fill the table'
+            )}
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}
+
 export function Budget() {
-  const { get } = useSlide();
+  const { get, update, editable } = useSlide();
+  const [aiNote, setAiNote] = useState<string | null>(null);
   const rows = (get<Content[]>('rows') ?? []) as Content[];
   const vat = Number(get<number>('vat') ?? 0);
   const currency = String(get<string>('currency') ?? 'BDT');
@@ -102,7 +197,27 @@ export function Budget() {
   const total = Math.round(subtotal * (1 + vat / 100));
   return (
     <div className="b-budget">
-      <T p="title" as="h2" className="display" />
+      <div className="budget-head">
+        <T p="title" as="h2" className="display" />
+        {editable && (
+          <BudgetAI
+            onRows={(list, note) => {
+              const text = (value: string) => ({ kind: 'text' as const, role: 'body' as const, value });
+              update(
+                'rows',
+                list.map((r) => ({ item: text(r.item), days: text(String(r.days)), cost: text(fmt(r.cost)) })),
+              );
+              update('totalDays', text(String(list.reduce((s, r) => s + r.days, 0))));
+              setAiNote(note);
+            }}
+          />
+        )}
+      </div>
+      {editable && aiNote && (
+        <p className="budget-ai-note" onClick={(e) => e.stopPropagation()}>
+          <Sparkles size={13} /> AI suggestion: {aiNote} Review the rows, then Save changes.
+        </p>
+      )}
       <table className="budget">
         <thead>
           <tr>
@@ -186,7 +301,7 @@ export function Contact() {
       <div className="contact-art">
         <Art p="art" />
       </div>
-      <Wordmark className="cover-mark" />
+      <CoverMark />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import type {
+  BudgetSuggestion,
   ActivityItem,
   BuilderInput,
   BuildJob,
@@ -92,6 +93,8 @@ export const api = {
   uploadImage: (dataUrl: string) =>
     request<{ url: string }>('/assets', { method: 'POST', body: JSON.stringify({ dataUrl }) }),
 
+  suggestBudget: (deckId: string, opts: { dayRate?: number; note?: string } = {}) =>
+    request<BudgetSuggestion>('/builder/budget', { method: 'POST', body: JSON.stringify({ deckId, ...opts }) }),
   inspectSite: (website: string) =>
     request<SiteInspection>('/builder/inspect', { method: 'POST', body: JSON.stringify({ website }) }),
   startResearch: (client: BuilderInput['client'], depth: ResearchDepth) =>

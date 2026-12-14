@@ -144,6 +144,22 @@ export function DeckEditor({ deckId }: { deckId: string }) {
   const patchSlide = (patch: Partial<Slide>) =>
     persist({ ...deck, slides: deck.slides.map((s) => (s.id === current.id ? { ...s, ...patch } : s)) });
   const patchAll = (patch: Partial<Slide>) => persist({ ...deck, slides: deck.slides.map((s) => ({ ...s, ...patch })) });
+  const duplicateSlide = () => {
+    if (dirtyRef.current && !window.confirm('Duplicate without your unsaved changes on this slide?')) return;
+    dirtyRef.current = false;
+    const copy: Slide = { ...structuredClone(current), id: `${current.id}-${Math.random().toString(36).slice(2, 7)}`, label: `${current.label} (copy)` };
+    const i = deck.slides.findIndex((s) => s.id === current.id);
+    persist({ ...deck, slides: [...deck.slides.slice(0, i + 1), copy, ...deck.slides.slice(i + 1)] });
+    setCurrentId(copy.id);
+  };
+  const deleteSlide = () => {
+    if (deck.slides.length < 2 || !window.confirm(`Delete the slide “${current.label}”? Hiding it keeps it for later.`)) return;
+    dirtyRef.current = false;
+    const i = deck.slides.findIndex((s) => s.id === current.id);
+    const slides = deck.slides.filter((s) => s.id !== current.id);
+    persist({ ...deck, slides });
+    setCurrentId(slides[Math.min(i, slides.length - 1)].id);
+  };
 
   const statusText: Record<Status, string> = {
     loading: 'Loading…',
@@ -264,7 +280,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
           </div>
         </div>
         {panel && (
-          <ControlPanel deck={deck} slide={current} tab={tab} onTab={setTab} onDeck={persist} onSlide={patchSlide} onAllSlides={patchAll} />
+          <ControlPanel deck={deck} slide={current} tab={tab} onTab={setTab} onDeck={persist} onSlide={patchSlide} onAllSlides={patchAll} onDuplicate={duplicateSlide} onDelete={deleteSlide} />
         )}
       </main>
     </div>

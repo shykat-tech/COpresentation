@@ -4,6 +4,7 @@ import type { Content, ContentNode, ImageElement, TextElement } from '@pm-deck/s
 import { useSlide } from '../context';
 import { X } from 'lucide-react';
 import { Art, cls, Img, OptImg, T } from '../elements';
+import { layoutOf } from '../layouts';
 
 const textOf = (c: Content, key: string) => ((c[key] as TextElement | undefined)?.value ?? '');
 
@@ -12,6 +13,27 @@ export function Wordmark({ className }: { className?: string }) {
     <span className={cls('wordmark', className)}>
       <b>CO</b>design
     </span>
+  );
+}
+
+/** Top-corner mark: "client logo × COdesign" when the deck has a client logo, else just COdesign. */
+export function CoverMark() {
+  const { deck } = useSlide();
+  return (
+    <div className="cover-mark">
+      {deck.client.logo && (
+        <>
+          <span className="client-logo-plate">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={deck.client.logo} alt={`${deck.client.name} logo`} />
+          </span>
+          <span className="mark-x" aria-hidden>
+            ×
+          </span>
+        </>
+      )}
+      <Wordmark />
+    </div>
   );
 }
 
@@ -27,7 +49,7 @@ export function Cover() {
       <div className="cover-art">
         <Art p="art" />
       </div>
-      <Wordmark className="cover-mark" />
+      <CoverMark />
     </div>
   );
 }
@@ -231,8 +253,9 @@ export function Services() {
 }
 
 export function Awards() {
-  const { deck, get, update, editable } = useSlide();
+  const { deck, get, update, editable, slide } = useSlide();
   const items = (get<Content[]>('items') ?? []) as Content[];
+  const { variant } = layoutOf(slide);
   const add = () =>
     update('items', [
       ...items,
@@ -261,45 +284,69 @@ export function Awards() {
       </div>
     );
   }
+
+  const card = (it: Content, i: number, extra?: string) => (
+    <div key={i} className={cls('card award-card', extra, (it.image as ImageElement | undefined)?.src && 'has-img')}>
+      <div className="award-media">
+        <OptImg p={`items.${i}.image`} addLabel="Award image" />
+      </div>
+      <div className="award-text">
+        <T p={`items.${i}.org`} className="award-org" />
+        <T p={`items.${i}.year`} className="award-year" />
+        <T p={`items.${i}.title`} className="award-title" />
+      </div>
+      {editable && (
+        <button
+          type="button"
+          className="tile-x card-x"
+          aria-label="Remove award"
+          onClick={(e) => {
+            e.stopPropagation();
+            remove(i);
+          }}
+        >
+          <X size={12} />
+        </button>
+      )}
+    </div>
+  );
+  const addBtn = editable && (
+    <button
+      type="button"
+      className="card add-tile"
+      onClick={(e) => {
+        e.stopPropagation();
+        add();
+      }}
+    >
+      + Add award
+    </button>
+  );
+
+  if (variant === 'spotlight') {
+    const [first, ...rest] = items;
+    return (
+      <div className="b-awards">
+        <T p="title" as="h2" className="display" />
+        <div className={cls('award-spotlight stagger', !rest.length && 'is-single')}>
+          {first && card(first, 0, 'award-hero')}
+          {(rest.length > 0 || editable) && (
+            <div className="award-others">
+              {rest.map((it, j) => card(it, j + 1, 'award-row'))}
+              {addBtn}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="b-awards">
       <T p="title" as="h2" className="display" />
       <div className="award-grid stagger">
-        {items.map((it, i) => (
-          <div key={i} className={cls('card award-card', (it.image as ImageElement | undefined)?.src && 'has-img')}>
-            <div className="award-media">
-              <OptImg p={`items.${i}.image`} addLabel="Award image" />
-            </div>
-            <T p={`items.${i}.org`} className="award-org" />
-            <T p={`items.${i}.year`} className="award-year" />
-            <T p={`items.${i}.title`} className="award-title" />
-            {editable && (
-              <button
-                type="button"
-                className="tile-x card-x"
-                aria-label="Remove award"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  remove(i);
-                }}
-              >
-                <X size={12} />
-              </button>
-            )}
-          </div>
-        ))}
-        {editable && (
-          <button
-            type="button"
-            className="card add-tile"
-            onClick={(e) => {
-              e.stopPropagation();
-              add();
-            }}
-          >
-            + Add award
-          </button>
-        )}
+        {items.map((it, i) => card(it, i, variant === 'list' ? 'award-row' : undefined))}
+        {addBtn}
       </div>
     </div>
   );

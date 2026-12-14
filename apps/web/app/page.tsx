@@ -101,7 +101,12 @@ export default function Home() {
             <div key={d.id} className="deck-card-wrap">
             <Link href={`/decks/${d.id}`} className="deck-card">
               <div className="deck-thumb">
-                <span>{d.client.name}</span>
+                {d.client.logo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={d.client.logo} alt={`${d.client.name} logo`} className="deck-thumb-logo" />
+                ) : (
+                  <span>{d.client.name}</span>
+                )}
               </div>
               <div className="deck-info">
                 <strong>{d.title}</strong>

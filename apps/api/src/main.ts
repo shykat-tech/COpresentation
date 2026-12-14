@@ -12,6 +12,6 @@ async function bootstrap() {
   app.setGlobalPrefix('api');
   const port = Number(process.env.PORT ?? 4000);
   await app.listen(port);
-  console.log(`PM Deck API on http://localhost:${port}/api`);
+  console.log(`COpresentation API on http://localhost:${port}/api`);
 }
 bootstrap();

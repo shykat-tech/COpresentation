@@ -158,7 +158,7 @@ export function EditBar({ path, element, dirty, busy, error, onAsk, onChange, on
 
   const [uploading, setUploading] = useState(false);
   const upload = (file: File | undefined) => {
-    if (!file || element?.kind !== 'image') return;
+    if (!file || (element?.kind !== 'image' && element?.kind !== 'icon')) return;
     const reader = new FileReader();
     reader.onload = async () => {
       const dataUrl = String(reader.result);
@@ -254,7 +254,23 @@ export function EditBar({ path, element, dirty, busy, error, onAsk, onChange, on
 
       {element?.kind === 'icon' && (
         <div className="editbar-controls">
+          <button
+            type="button"
+            className="tool-btn"
+            onClick={() => fileRef.current?.click()}
+            title="Upload a logo or icon (SVG or PNG)"
+            disabled={uploading}
+          >
+            {uploading ? <Loader2 size={15} className="spin" /> : <ImageUp size={15} />} {uploading ? 'Uploading…' : 'Upload logo'}
+          </button>
+          <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} />
+          {element.src ? (
+            <button type="button" className="tool-btn" onClick={() => onChange({ ...element, src: undefined })} title="Use a built-in icon instead">
+              <Trash2 size={14} /> Use icon
+            </button>
+          ) : null}
           <select
+            disabled={!!element.src}
             className="field"
             value={element.name}
             onChange={(e) => onChange({ ...element, name: e.target.value as IconName })}

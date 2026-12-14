@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, CircleAlert, Loader2, Search, Sparkles, Wand2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CircleAlert, ImageUp, Loader2, Search, Sparkles, Trash2, Wand2 } from 'lucide-react';
 import type { BuilderInput, ClientResearch, Relationship, ResearchDepth, ServiceLine } from '@pm-deck/shared';
 import { api, type ReferenceFacets } from '@/lib/api';
 import { merged, STARTER } from '@/components/library/parts';
@@ -98,6 +98,26 @@ export function Wizard() {
   // ---------- brand colour from the website ----------
   const [detecting, setDetecting] = useState(false);
   const [detected, setDetected] = useState<string | null>(null);
+  const [siteLogo, setSiteLogo] = useState<string | null>(null);
+  const logoRef = useRef<HTMLInputElement>(null);
+  const [logoBusy, setLogoBusy] = useState(false);
+  const uploadLogo = (file: File | undefined) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      setLogoBusy(true);
+      try {
+        const { url } = await api.uploadImage(String(reader.result));
+        setClient({ logo: url });
+        setSiteLogo(null);
+      } catch (err) {
+        setError(`Logo upload failed: ${(err as Error).message}`);
+      } finally {
+        setLogoBusy(false);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
   const detect = async () => {
     const website = s.input.client.website?.trim();
     if (!website || detecting) return;
@@ -106,6 +126,7 @@ export function Wizard() {
     try {
       const info = await api.inspectSite(website);
       if (info.brandColor) setInput({ brandColor: info.brandColor });
+      setSiteLogo(info.logoUrl && info.logoUrl !== s.input.client.logo ? info.logoUrl : null);
       setDetected(info.brandColor ? `Found ${info.brandColor} on ${info.title || website}` : 'No clear brand colour on the site');
     } catch (err) {
       setDetected((err as Error).message);
@@ -258,6 +279,44 @@ export function Wizard() {
                 </button>
               </div>
               {detected && <p className="fine-note">{detected}</p>}
+            </div>
+            <div>
+              <span className="field-label">
+                Client logo <em>optional · shown on the cover and the dashboard</em>
+              </span>
+              <div className="logo-pick">
+                {s.input.client.logo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={s.input.client.logo} alt={`${s.input.client.name || 'Client'} logo`} className="logo-preview" />
+                ) : (
+                  <span className="logo-preview is-empty">No logo</span>
+                )}
+                <button type="button" className="tool-btn" onClick={() => logoRef.current?.click()} disabled={logoBusy}>
+                  {logoBusy ? <Loader2 size={14} className="spin" /> : <ImageUp size={14} />} {s.input.client.logo ? 'Replace' : 'Upload'}
+                </button>
+                {s.input.client.logo && (
+                  <button type="button" className="tool-btn" onClick={() => setClient({ logo: undefined })} aria-label="Remove logo">
+                    <Trash2 size={14} />
+                  </button>
+                )}
+                <input ref={logoRef} type="file" accept="image/*" hidden onChange={(e) => uploadLogo(e.target.files?.[0])} />
+              </div>
+              {siteLogo && (
+                <p className="fine-note logo-suggest">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={siteLogo} alt="" /> Found an image that may be the logo on their site.
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={() => {
+                      setClient({ logo: siteLogo });
+                      setSiteLogo(null);
+                    }}
+                  >
+                    Use it
+                  </button>
+                </p>
+              )}
             </div>
           </div>
           <footer className="wizard-foot">

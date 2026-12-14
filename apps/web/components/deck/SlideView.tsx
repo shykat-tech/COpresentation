@@ -20,6 +20,7 @@ import { EditBar } from './EditBar';
 import { cls } from './elements';
 import { ImmersiveBackdrop } from './ImmersiveBackdrop';
 import { slideTheme } from './theme';
+import { layoutOf } from './layouts';
 
 export interface SlideViewProps {
   deck: Deck;
@@ -153,6 +154,8 @@ export function SlideView({ deck, slide, visible, editable, number, onCommit, on
             `tone-${theme.tone}`,
             theme.accentBrand && 'accent-brand',
             `block-${slide.block}`,
+            `layout-${layoutOf(slide).variant}`,
+            !layoutOf(slide).borders && 'no-borders',
             editable && 'is-editing',
           )}
           style={theme.vars}

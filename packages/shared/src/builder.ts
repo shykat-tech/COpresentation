@@ -63,3 +63,10 @@ export interface BuildJob {
   deckId?: string;
   startedAt: string;
 }
+
+/** AI-suggested budget rows for the Timeline & budget slide; the PM reviews and edits them. */
+export interface BudgetSuggestion {
+  rows: { item: string; days: number; cost: number }[];
+  /** One or two sentences on the assumptions behind the numbers. */
+  note: string;
+}

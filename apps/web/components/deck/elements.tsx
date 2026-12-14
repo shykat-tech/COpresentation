@@ -220,8 +220,13 @@ export function Ico({ p, className, size = 28 }: { p: string; className?: string
   if (!el || el.kind !== 'icon') return null;
   const Icon = ICONS[el.name] ?? Sparkles;
   return (
-    <Selectable p={p} className={cls('el-icon', className)}>
-      <Icon size={size} strokeWidth={1.4} aria-hidden />
+    <Selectable p={p} className={cls('el-icon', el.src && 'has-src', className)}>
+      {el.src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={el.src} alt="" className="icon-img" style={{ maxWidth: size * 1.6, maxHeight: size * 1.6 }} />
+      ) : (
+        <Icon size={size} strokeWidth={1.4} aria-hidden />
+      )}
     </Selectable>
   );
 }

@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import {
+  BudgetSuggestion,
   BuilderInput,
   BuildJob,
   ClientResearch,
@@ -300,6 +301,67 @@ websiteIssues and opportunities are about the client's current website and digit
 
   // ---------- generation ----------
 
+  /**
+   * Suggested budget rows for a deck, priced from COdesign's reference rate card (the sample deck's budget).
+   * Only runs when a PM asks for it; the result goes into the slide draft for them to review.
+   */
+  async suggestBudget(deckId: string, opts: { dayRate?: number; note?: string }): Promise<BudgetSuggestion> {
+    const deck = await this.decks.get(deckId);
+    const rateCard = sampleDeck.slides.find((s) => s.block === 'budget');
+    const rateRows = ((rateCard?.content.rows as Content[] | undefined) ?? []).map((r) => {
+      const v = (k: string) => String((r[k] as { value?: string } | undefined)?.value ?? '');
+      return `- ${v('item')}: ${v('days')} days, ${v('cost')} BDT`;
+    });
+    const scope = deck.slides
+      .filter((s) => !s.hidden && ['brief', 'whatWeBuild', 'features', 'feature', 'sitemap', 'techStack', 'workflow', 'budget'].includes(s.block))
+      .map((s) => `### ${s.label}\n${slideText(s.content).slice(0, 2500)}`)
+      .join('\n\n');
+    const research = deck.research
+      ? JSON.stringify({ summary: deck.research.summary, businessLines: deck.research.businessLines, opportunities: deck.research.opportunities })
+      : '';
+    const out = await this.ai.json<BudgetSuggestion>({
+      system: `You estimate timelines and budgets for COdesign, a web, app and design agency in Bangladesh. Prices are in BDT, excluding VAT.
+Price with COdesign's own rate card below (a past proposal): work out the day rate each kind of work implies and use the same rates.${
+        opts.dayRate ? ` The PM set a blended day rate of ${opts.dayRate} BDT: use it for every row.` : ''
+      }
+Size the work to this project's scope. 5 to 9 rows, in delivery order. Days are working days. Costs are whole numbers.
+In the note, state the main assumptions in one or two plain sentences.
+
+## COdesign rate card (past proposal)
+${rateRows.join('\n')}`,
+      content: `## Client\n${deck.client.name} (${deck.client.industry || 'industry unknown'})${
+        deck.brief ? `\n\n## Brief\n${deck.brief.slice(0, 6000)}` : ''
+      }${research ? `\n\n## Research\n${research.slice(0, 4000)}` : ''}${scope ? `\n\n## Deck scope\n${scope}` : ''}${
+        opts.note ? `\n\n## PM instructions\n${opts.note.slice(0, 1000)}` : ''
+      }`,
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['rows', 'note'],
+        properties: {
+          rows: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['item', 'days', 'cost'],
+              properties: { item: { type: 'string' }, days: { type: 'integer' }, cost: { type: 'integer' } },
+            },
+          },
+          note: { type: 'string' },
+        },
+      },
+      effort: 'medium',
+      maxTokens: 8000,
+    });
+    const rows = (out.rows ?? [])
+      .filter((r) => r.item?.trim() && r.days > 0 && r.cost >= 0)
+      .slice(0, 12)
+      .map((r) => ({ item: r.item.trim(), days: Math.round(r.days), cost: Math.round(r.cost) }));
+    if (!rows.length) throw new BadRequestException('Claude did not return a usable budget. Try again.');
+    return { rows, note: out.note ?? '' };
+  }
+
   startGenerate(body: { input: BuilderInput; research?: ClientResearch | null }, actor: string): BuildJob {
     this.requireAi();
     const input = cleanInput(body?.input);
@@ -470,7 +532,13 @@ function cleanClient(raw: unknown): BuilderInput['client'] {
   const name = str(c.name, 120);
   if (!name) throw new BadRequestException('Client name is required');
   const website = str(c.website, 500);
-  return { name, industry: str(c.industry, 80), ...(website ? { website: normalizeUrl(website) } : {}) };
+  const logo = str(c.logo, 1000);
+  return {
+    name,
+    industry: str(c.industry, 80),
+    ...(website ? { website: normalizeUrl(website) } : {}),
+    ...(/^https:\/\//.test(logo) ? { logo } : {}),
+  };
 }
 
 function cleanInput(raw: unknown): BuilderInput {
@@ -526,6 +594,16 @@ function buildContext(input: BuilderInput, research?: ClientResearch): string {
     parts.push(`## Research\n${JSON.stringify(rest, null, 2)}`);
   }
   return parts.join('\n\n');
+}
+
+/** All text values in a slide, one per line, for AI context. */
+function slideText(node: unknown): string {
+  if (!node || typeof node !== 'object') return '';
+  if (Array.isArray(node)) return node.map(slideText).filter(Boolean).join('\n');
+  const n = node as Record<string, unknown>;
+  if (n.kind === 'text') return String(n.value ?? '');
+  if (n.kind) return '';
+  return Object.values(n).map(slideText).filter(Boolean).join('\n');
 }
 
 /** Costs are always left for the PM; working days are summed. */

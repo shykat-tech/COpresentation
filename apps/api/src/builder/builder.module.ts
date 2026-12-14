@@ -27,6 +27,17 @@ export class BuilderController {
     return this.builder.startGenerate(body, actor);
   }
 
+  /** AI-suggested budget rows for a deck (the PM reviews them before saving). */
+  @Post('budget')
+  budget(@Body() body: { deckId?: string; dayRate?: number; note?: string }) {
+    if (typeof body?.deckId !== 'string' || !body.deckId) throw new BadRequestException('deckId is required');
+    const dayRate = Number(body.dayRate);
+    return this.builder.suggestBudget(body.deckId, {
+      dayRate: Number.isFinite(dayRate) && dayRate > 0 ? dayRate : undefined,
+      note: typeof body.note === 'string' ? body.note : undefined,
+    });
+  }
+
   @Get('jobs/:id')
   job(@Param('id') id: string) {
     return this.builder.getJob(id);

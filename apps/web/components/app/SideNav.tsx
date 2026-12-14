@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { FormEvent, useState } from 'react';
 import { History, Library, Settings, Sparkles, UserRound } from 'lucide-react';
 import { setMyName, useMyName } from '@/lib/me';
+import { CodesignMark } from './CodesignMark';
 
 const LINKS = [
   { href: '/', label: 'Decks', icon: Sparkles },
@@ -77,10 +78,11 @@ export function SideNav() {
   return (
     <aside className="sidenav">
       <div className="brand">
+        <CodesignMark size={22} className="brand-mark" />
         <span className="wordmark">
-          <b>CO</b>design
+          <b>CO</b>presentation
         </span>
-        <small>PM Deck</small>
+        <small>by COdesign</small>
       </div>
       <nav>
         {LINKS.map(({ href, label, icon: Icon }) => {

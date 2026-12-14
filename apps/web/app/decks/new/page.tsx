@@ -1,7 +1,7 @@
 import { SideNav } from '@/components/app/SideNav';
 import { Wizard } from '@/components/builder/Wizard';
 
-export const metadata = { title: 'New deck · PM Deck' };
+export const metadata = { title: 'New deck · COpresentation' };
 
 export default function NewDeckPage() {
   return (

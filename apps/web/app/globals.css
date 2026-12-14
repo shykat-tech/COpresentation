@@ -1,5 +1,5 @@
 /* =========================================================================
-   PM Deck — app chrome + deck renderer
+   COpresentation — app chrome + deck renderer
    Slides size everything with container units (cqw/cqh) so the same slide
    works in the editor stage, full-screen presenting and on phones.
    ========================================================================= */
@@ -3793,4 +3793,560 @@ a.present-btn {
 .rich-text-body em {
   font-style: italic;
   opacity: 1;
+}
+
+/* =========================================================================
+   SLIDE LAYOUTS (This slide → Layout / Borders)
+   ========================================================================= */
+
+/* Tall content scrolls from the top instead of being cut off above the slide. */
+.slide-inner {
+  justify-content: safe center;
+}
+/* Native controls (selects, dropdowns) follow the slide's theme. */
+.tone-dark {
+  color-scheme: dark;
+}
+.tone-light {
+  color-scheme: light;
+}
+
+/* ---------- awards ---------- */
+.b-awards {
+  --aw-img: 14cqh;
+}
+.award-card {
+  min-width: 0;
+}
+.award-media {
+  height: var(--aw-img);
+  margin-bottom: 1.6cqh;
+  display: flex;
+  align-items: flex-end;
+}
+.award-card:not(.has-img) .award-media {
+  height: auto;
+}
+.award-media .el-image,
+.award-media .mock {
+  height: 100%;
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+}
+.award-media .mock-screen {
+  height: 100%;
+}
+.award-media .mock-img {
+  height: 100%;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  object-position: left bottom;
+}
+.award-media .mock-browser,
+.award-media .mock-laptop,
+.award-media .mock-phone {
+  aspect-ratio: auto;
+}
+.award-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4cqh;
+}
+.layout-pair .b-awards {
+  --aw-img: 22cqh;
+}
+.layout-pair .award-grid {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 2cqw;
+}
+.layout-pair .award-org {
+  --fs: clamp(18px, 1.9cqw, 36px);
+}
+/* list: one row per award */
+.layout-list .award-grid {
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+.award-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 2.4cqw;
+}
+.award-row .award-media {
+  --aw-img: 7cqh;
+  height: var(--aw-img);
+  width: 8cqw;
+  flex: none;
+  margin: 0;
+  justify-content: center;
+}
+.award-row:not(.has-img) .award-media {
+  height: auto;
+}
+.award-row .award-media .mock-img {
+  object-position: center;
+}
+.award-row .award-text {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1.2fr 0.5fr 1.6fr;
+  align-items: baseline;
+  gap: 2cqw;
+}
+.award-row .award-title {
+  margin-top: 0 !important;
+}
+.layout-list .award-row {
+  border-radius: 0;
+  border-width: 0 0 1px;
+  background: none;
+  backdrop-filter: none;
+  padding: 2cqh 0.5cqw;
+}
+.layout-list .award-row:first-child {
+  border-top-width: 1px;
+}
+.layout-list .add-tile {
+  margin-top: 1.4cqh;
+}
+/* spotlight: one award large, any others beside it */
+.award-spotlight {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 2cqw;
+  margin-top: 3cqh;
+  align-items: stretch;
+}
+.award-spotlight.is-single {
+  grid-template-columns: minmax(0, 60%);
+  justify-content: center;
+}
+.award-hero {
+  --aw-img: 38cqh;
+  justify-content: flex-end;
+}
+.award-hero .award-media {
+  height: var(--aw-img);
+}
+.award-hero .award-org {
+  --fs: clamp(22px, 2.6cqw, 52px);
+}
+.award-hero .award-year {
+  --fs: clamp(12px, 1.1cqw, 21px);
+}
+.award-others {
+  display: grid;
+  gap: 1.2cqw;
+  align-content: start;
+}
+.award-others .award-row .award-text {
+  grid-template-columns: 1fr;
+  gap: 0.3cqh;
+}
+.award-others .award-row .award-title {
+  margin-top: 0.4cqh !important;
+}
+.award-card:hover .card-x,
+.award-card:focus-within .card-x {
+  opacity: 1;
+}
+
+/* ---------- clientele ---------- */
+.layout-cards .logo-wall {
+  gap: 1cqw;
+  border: 0;
+}
+.layout-cards .logo-tile {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+}
+.layout-open .logo-wall {
+  border: 0;
+  gap: 2cqh 3cqw;
+  grid-template-columns: repeat(auto-fill, minmax(13cqw, 1fr));
+}
+.layout-open .logo-tile {
+  border: 0;
+  min-height: 7cqh;
+}
+.layout-open .client-group + .client-group {
+  margin-top: 3cqh;
+}
+.no-borders .logo-wall,
+.no-borders .logo-tile {
+  border-color: transparent !important;
+}
+.no-borders.layout-grid .logo-tile:not(.add-tile) {
+  border: 0;
+}
+
+/* ---------- section divider number ---------- */
+.divider-num {
+  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--fg) 85%, transparent);
+}
+.tone-light .divider-num {
+  -webkit-text-stroke-color: color-mix(in srgb, var(--fg) 75%, transparent);
+}
+.layout-solid .divider-num {
+  color: var(--fg);
+  -webkit-text-stroke: 0;
+}
+.layout-accent .divider-num {
+  color: var(--accent);
+  -webkit-text-stroke: 0;
+}
+
+/* ---------- references ---------- */
+.ref-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ref-card .el-image {
+  max-height: none;
+}
+.ref-card .mock-screen {
+  max-height: 40cqh;
+}
+.ref-showcase .ref-card:first-child .mock-screen {
+  max-height: 52cqh;
+}
+.ref-card .mock-phone {
+  max-height: none;
+}
+.ref-card .mock-phone .mock-screen {
+  max-height: 40cqh;
+  aspect-ratio: auto;
+  height: 40cqh;
+}
+.ref-meta {
+  min-width: 0;
+}
+.ref-section {
+  overflow-wrap: anywhere;
+}
+.ref-internal select {
+  background: var(--bg);
+  color: var(--fg);
+}
+.ref-internal select option {
+  background: var(--bg);
+  color: var(--fg);
+}
+.ref-showcase {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 2.4cqw;
+  margin-top: 3cqh;
+  align-items: start;
+}
+.ref-showcase-side {
+  display: grid;
+  gap: 2.4cqh;
+}
+.ref-showcase-side .mock-screen {
+  max-height: 18cqh;
+}
+.layout-list .ref-grid {
+  grid-template-columns: 1fr !important;
+  gap: 2.4cqh;
+}
+.layout-list .ref-card {
+  display: grid;
+  grid-template-columns: minmax(0, 34%) 1fr;
+  gap: 2.4cqw;
+  align-items: center;
+}
+.layout-list .ref-card .mock-screen {
+  max-height: 22cqh;
+}
+.layout-list .ref-meta {
+  margin-top: 0;
+}
+/* borders on: each reference sits on a card */
+.block-references:not(.no-borders) .ref-card {
+  padding: 1.2cqw;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--soft);
+}
+.no-borders .ref-card .mock-browser {
+  border: 0;
+}
+
+/* ---------- tech stack ---------- */
+.tech-item {
+  position: relative;
+}
+.tech-item:hover .card-x,
+.tech-item:focus-within .card-x {
+  opacity: 1;
+}
+.tech-add {
+  min-height: 6cqh;
+  border-radius: 8px;
+}
+.icon-img {
+  display: block;
+  object-fit: contain;
+}
+.el-icon.has-src {
+  color: inherit;
+}
+.tech-icon:has(.has-src) {
+  background: #fff;
+}
+.no-borders .tech-icon {
+  border: 0;
+}
+.layout-grid.block-techStack .b-tech {
+  grid-template-columns: 1fr;
+  gap: 4cqh;
+}
+.layout-grid .tech-list {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.4cqw;
+}
+.layout-grid .tech-item {
+  padding: 2.2cqw;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+}
+.layout-grid.no-borders .tech-item {
+  border-color: transparent;
+}
+
+/* ---------- budget: AI suggestion ---------- */
+.budget-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 2cqw;
+}
+.budget-ai {
+  position: relative;
+  flex: none;
+}
+.budget-ai-pop {
+  position: absolute;
+  z-index: 8;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 340px;
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-panel, #141416);
+  color: var(--ui-fg);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.7);
+}
+.budget-ai-pop p {
+  margin: 0;
+  color: var(--ui-muted);
+  line-height: 1.5;
+}
+.budget-ai-pop label {
+  display: grid;
+  gap: 5px;
+  color: var(--ui-muted);
+}
+.budget-ai-pop .save-btn {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.budget-ai-error {
+  color: #ff9a8b;
+}
+.budget-ai-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 1cqh 0 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px dashed var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.block-awards.no-borders .award-card:not(.add-tile) {
+  border-color: transparent;
+  background: none;
+  backdrop-filter: none;
+  padding-left: 0;
+  padding-right: 0;
+}
+.block-awards.no-borders.layout-list .award-row {
+  border-color: transparent;
+}
+
+/* ---------- client logo: cover lockup, wizard, dashboard ---------- */
+.cover-mark {
+  display: flex;
+  align-items: center;
+  gap: 1cqw;
+}
+.client-logo-plate {
+  display: grid;
+  place-items: center;
+  height: 5.2cqh;
+  min-height: 30px;
+  padding: 0.7cqh 0.9cqw;
+  border-radius: 8px;
+  background: #fff;
+}
+.client-logo-plate img {
+  display: block;
+  height: 100%;
+  max-width: 12cqw;
+  object-fit: contain;
+}
+.tone-light .client-logo-plate {
+  background: transparent;
+  padding: 0;
+}
+.mark-x {
+  color: var(--muted);
+}
+.logo-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.logo-preview {
+  width: 120px;
+  height: 38px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #fff;
+  object-fit: contain;
+}
+.logo-preview.is-empty {
+  display: grid;
+  place-items: center;
+  background: var(--ui-bg);
+  border: 1px dashed var(--ui-line);
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.logo-suggest {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.logo-suggest img {
+  height: 24px;
+  max-width: 80px;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 4px;
+  padding: 2px 4px;
+}
+.deck-thumb .deck-thumb-logo {
+  max-width: 46%;
+  max-height: 34%;
+  object-fit: contain;
+  padding: 12px 18px;
+  border-radius: 10px;
+  background: #fff;
+}
+.brand-mark {
+  display: block;
+  margin-bottom: 12px;
+  color: var(--ui-fg);
+}
+
+/* fixes after review */
+.client-logo-plate {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+}
+.client-logo-plate img {
+  height: auto;
+  max-height: 100%;
+  width: auto;
+}
+.b-awards {
+  --aw-img: 11cqh;
+}
+.award-grid .award-card {
+  padding: 2cqh 1.8cqw;
+}
+.award-spotlight {
+  align-items: start;
+}
+.award-hero {
+  --aw-img: 34cqh;
+}
+.award-others .award-row {
+  padding: 1.2cqh 1.4cqw;
+  gap: 1.4cqw;
+}
+.award-others .award-row .award-media {
+  width: 6cqw;
+  height: 6cqh;
+}
+.award-others .award-row:not(.has-img) .award-media {
+  height: auto;
+}
+.award-others .award-org {
+  --fs: clamp(13px, 1.15cqw, 22px);
+}
+.award-others .add-tile {
+  min-height: 6cqh;
+}
+/* uploaded logos with no frame get a height limit, so tiles stay even */
+.logo-img .mock-none .mock-img {
+  max-height: 7cqh;
+  width: auto;
+  max-width: 100%;
+  margin: 0 auto;
+}
+.layout-open .logo-img .mock-none .mock-img {
+  max-height: 6cqh;
+}
+.slide-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.tool-btn.danger:hover {
+  color: #ff9a8b;
+  border-color: #ff9a8b;
+}
+/* references: limit width (not height) so frames keep their 16:10 shape */
+.ref-card .mock-screen,
+.ref-showcase .ref-card:first-child .mock-screen,
+.ref-showcase-side .mock-screen,
+.layout-list .ref-card .mock-screen {
+  max-height: none;
+}
+.ref-card .mock-browser,
+.ref-card .mock-laptop {
+  max-width: 64cqh;
+}
+.ref-showcase .ref-card:first-child .mock-browser,
+.ref-showcase .ref-card:first-child .mock-laptop {
+  max-width: 84cqh;
+}
+.ref-showcase-side .mock-browser,
+.ref-showcase-side .mock-laptop {
+  max-width: 30cqh;
+}
+.layout-list .ref-card .mock-browser,
+.layout-list .ref-card .mock-laptop {
+  max-width: 36cqh;
+}
+.layout-list .ref-card {
+  grid-template-columns: auto 1fr;
 }

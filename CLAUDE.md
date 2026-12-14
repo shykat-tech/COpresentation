@@ -1,6 +1,6 @@
-# PM Deck — project guide for Claude Code
+# COpresentation — project guide for Claude Code
 
-COdesign's in-house pitch deck system (replaces Canva). PMs build client pitch decks
+COpresentation is COdesign's in-house pitch deck system (replaces Canva; repo and packages still use the old name `pm-deck`). PMs build client pitch decks
 from brand templates, a curated **reference library** and AI research; decks are
 responsive HTML presented from a link. Primary focus: **tech pitches** (web, apps,
 e-commerce), with **design services** as optional add-ons.

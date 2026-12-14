@@ -1,6 +1,8 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
+import { Copy, ImageUp, Loader2, Trash2 } from 'lucide-react';
+import { api } from '@/lib/api';
 import {
   DEFAULT_SCENE,
   RELATIONSHIP_PRESETS,
@@ -20,6 +22,7 @@ import {
   type SurfaceMode,
 } from '@pm-deck/shared';
 import { cls } from './elements';
+import { LAYOUTS, layoutOf } from './layouts';
 
 function Seg<T extends string>({
   value,
@@ -70,6 +73,8 @@ export function ControlPanel({
   onDeck,
   onSlide,
   onAllSlides,
+  onDuplicate,
+  onDelete,
 }: {
   deck: Deck;
   slide: Slide | undefined;
@@ -78,6 +83,8 @@ export function ControlPanel({
   onDeck: (next: Deck) => void;
   onSlide: (patch: Partial<Slide>) => void;
   onAllSlides: (patch: Partial<Slide>) => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
 }) {
   const setTheme = (patch: Partial<Deck['theme']>) => onDeck({ ...deck, theme: { ...deck.theme, ...patch } });
   const setSettings = (patch: Partial<Deck['settings']>) =>
@@ -112,6 +119,10 @@ export function ControlPanel({
 
       {tab === 'deck' && (
         <div className="panel-body">
+          <h4>Client</h4>
+          <Row label="Client logo" hint="Shown on the cover, the contact slide and the dashboard.">
+            <ClientLogo deck={deck} onDeck={onDeck} />
+          </Row>
           <h4>Look</h4>
           <Row label="Default page theme" hint="Slides set to “Deck” follow this. Change any slide in This slide.">
             <Seg
@@ -229,7 +240,7 @@ export function ControlPanel({
       )}
 
       {tab === 'slide' && slide && (
-        <SlideTab deck={deck} slide={{ ...slide, scene: { ...DEFAULT_SCENE, ...(typeof slide.scene === 'object' ? slide.scene : {}) } }} onSlide={onSlide} onAllSlides={onAllSlides} />
+        <SlideTab deck={deck} slide={{ ...slide, scene: { ...DEFAULT_SCENE, ...(typeof slide.scene === 'object' ? slide.scene : {}) } }} onSlide={onSlide} onAllSlides={onAllSlides} onDuplicate={onDuplicate} onDelete={onDelete} />
       )}
     </aside>
   );
@@ -240,17 +251,22 @@ function SlideTab({
   slide,
   onSlide,
   onAllSlides,
+  onDuplicate,
+  onDelete,
 }: {
   deck: Deck;
   slide: Slide;
   onSlide: (patch: Partial<Slide>) => void;
   onAllSlides: (patch: Partial<Slide>) => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
 }) {
   return (
     <>
       {(
         <div className="panel-body">
           <h4>{slide.label}</h4>
+          <LayoutRows slide={slide} onSlide={onSlide} />
           <Row label="Page theme" hint="Text and cards switch color automatically to keep contrast.">
             <Seg<SurfaceMode>
               value={slide.surface}
@@ -351,8 +367,93 @@ function SlideTab({
               Show this slide in the deck
             </label>
           </Row>
+          <div className="slide-actions">
+            <button type="button" className="tool-btn" onClick={onDuplicate}>
+              <Copy size={14} /> Duplicate slide
+            </button>
+            <button type="button" className="tool-btn danger" onClick={onDelete}>
+              <Trash2 size={14} /> Delete slide
+            </button>
+          </div>
         </div>
       )}
+    </>
+  );
+}
+
+/** Template and borders for blocks that offer them. */
+function LayoutRows({ slide, onSlide }: { slide: Slide; onSlide: (patch: Partial<Slide>) => void }) {
+  const opts = LAYOUTS[slide.block];
+  if (!opts) return null;
+  const cur = layoutOf(slide);
+  const hint = opts.variants.find((v) => v.value === cur.variant)?.hint;
+  return (
+    <>
+      <Row label="Layout" hint={hint}>
+        <Seg<string>
+          value={cur.variant}
+          options={opts.variants}
+          onChange={(variant) => onSlide({ layout: { ...slide.layout, variant } })}
+        />
+      </Row>
+      {opts.borders && (
+        <Row label="Borders">
+          <Seg<'on' | 'off'>
+            value={cur.borders ? 'on' : 'off'}
+            options={[
+              { value: 'on', label: 'Show' },
+              { value: 'off', label: 'Hide' },
+            ]}
+            onChange={(v) => onSlide({ layout: { ...slide.layout, borders: v === 'on' } })}
+          />
+        </Row>
+      )}
+    </>
+  );
+}
+
+function ClientLogo({ deck, onDeck }: { deck: Deck; onDeck: (next: Deck) => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const setLogo = (logo: string | undefined) => onDeck({ ...deck, client: { ...deck.client, logo } });
+  const upload = (file: File | undefined) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      setBusy(true);
+      setError(null);
+      try {
+        const { url } = await api.uploadImage(String(reader.result));
+        setLogo(url);
+      } catch (err) {
+        setError((err as Error).message);
+      } finally {
+        setBusy(false);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+  return (
+    <>
+      <div className="logo-pick">
+        {deck.client.logo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={deck.client.logo} alt={`${deck.client.name} logo`} className="logo-preview" />
+        ) : (
+          <span className="logo-preview is-empty">No logo</span>
+        )}
+        <button type="button" className="tool-btn" onClick={() => ref.current?.click()} disabled={busy}>
+          {busy ? <Loader2 size={14} className="spin" /> : <ImageUp size={14} />} {deck.client.logo ? 'Replace' : 'Upload'}
+        </button>
+        {deck.client.logo && (
+          <button type="button" className="tool-btn" onClick={() => setLogo(undefined)} aria-label="Remove client logo">
+            <Trash2 size={14} />
+          </button>
+        )}
+        <input ref={ref} type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} />
+      </div>
+      {error && <small className="editbar-error">{error}</small>}
     </>
   );
 }

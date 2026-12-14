@@ -8,7 +8,7 @@ import '@fontsource-variable/inter-tight';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'PM Deck · COdesign',
+  title: 'COpresentation · COdesign',
   description: 'Pitch decks with COdesign’s brand, references and voice.',
 };
 

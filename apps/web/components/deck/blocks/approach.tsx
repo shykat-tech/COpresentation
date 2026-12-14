@@ -6,6 +6,7 @@ import type { Content, ContentNode, RefTier, ReferenceItem, TextElement } from '
 import { ReferencePicker } from '@/components/library/ReferencePicker';
 import { useSlide } from '../context';
 import { Art, cls, Ico, Img, T } from '../elements';
+import { layoutOf } from '../layouts';
 
 export function Brief() {
   const { get } = useSlide();
@@ -219,6 +220,7 @@ function fromLibrary(item: ReferenceItem, tier: RefTier): Content {
 
 export function References() {
   const { get, update, editable, deck, slide } = useSlide();
+  const { variant } = layoutOf(slide);
   const [open, setOpen] = useState(false);
   const [picking, setPicking] = useState(false);
   const refs = (get<Content[]>('refs') ?? []) as Content[];
@@ -264,11 +266,22 @@ export function References() {
           onClose={() => setPicking(false)}
         />
       )}
-      <div className={cls('ref-grid stagger', `n-${Math.min(primary.length, 3)}`)}>
-        {primary.map(({ i }) => (
-          <RefCard key={i} i={i} />
-        ))}
-      </div>
+      {variant === 'showcase' && primary.length > 1 ? (
+        <div className="ref-showcase stagger">
+          <RefCard i={primary[0].i} />
+          <div className="ref-showcase-side">
+            {primary.slice(1).map(({ i }) => (
+              <RefCard key={i} i={i} compact />
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className={cls('ref-grid stagger', `n-${Math.min(primary.length, 3)}`)}>
+          {primary.map(({ i }) => (
+            <RefCard key={i} i={i} />
+          ))}
+        </div>
+      )}
 
       {open && (
         <div className="ref-drawer" role="dialog" aria-label="More references">
