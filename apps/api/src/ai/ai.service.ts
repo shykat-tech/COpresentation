@@ -10,6 +10,8 @@ export interface EditElementRequest {
     industry?: string;
     block?: string;
     slideText?: string;
+    research?: string;
+    brief?: string;
   };
 }
 
@@ -64,7 +66,11 @@ export class AiService {
           role: 'user',
           content: JSON.stringify({
             element: forModel,
-            context: req.context ?? {},
+            context: Object.fromEntries(
+              Object.entries(req.context ?? {})
+                .filter(([, v]) => typeof v === 'string' && v)
+                .map(([k, v]) => [k, (v as string).slice(0, 4000)]),
+            ),
             instruction: req.instruction.trim(),
           }),
         },
@@ -118,6 +124,81 @@ Return ONLY JSON: {"index": <number>, "label": "<2-5 word section name, e.g. Imm
     }
     const label = typeof raw.label === 'string' ? raw.label.trim().slice(0, 60) : '';
     return { index, label };
+  }
+
+  /**
+   * One request with a JSON-schema response (structured outputs). Refusals fall back to
+   * another model server-side (`fallbacks: "default"`), so a false-positive decline doesn't
+   * fail a whole deck.
+   */
+  async json<T>(opts: {
+    system: string;
+    content: string | Anthropic.Beta.BetaContentBlockParam[];
+    schema: Record<string, unknown>;
+    effort?: 'low' | 'medium' | 'high';
+    maxTokens?: number;
+  }): Promise<T> {
+    const msg = await this.anthropic.beta.messages
+      .stream({
+        model: this.model,
+        max_tokens: opts.maxTokens ?? 16000,
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        system: opts.system,
+        output_config: { effort: opts.effort ?? 'medium', format: { type: 'json_schema', schema: opts.schema } },
+        messages: [{ role: 'user', content: opts.content }],
+      })
+      .finalMessage();
+    if (msg.stop_reason === 'refusal') throw new BadRequestException('Claude declined this request');
+    if (msg.stop_reason === 'max_tokens') throw new BadRequestException('Claude ran out of room for the answer');
+    const text = msg.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      return this.parse(text) as T;
+    }
+  }
+
+  /**
+   * Free-text research, optionally with web search. Continues paused turns (long
+   * server-side search runs) and returns the notes plus every page the searches found.
+   */
+  async research(opts: {
+    system: string;
+    content: string;
+    maxSearches: number;
+    effort?: 'low' | 'medium' | 'high';
+  }): Promise<{ notes: string; sources: { title: string; url: string }[] }> {
+    const tools: Anthropic.Beta.BetaToolUnion[] =
+      opts.maxSearches > 0 ? [{ type: 'web_search_20260318', name: 'web_search', max_uses: opts.maxSearches }] : [];
+    const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: opts.content }];
+    const sources = new Map<string, string>();
+    let notes = '';
+    for (let turn = 0; turn < 6; turn++) {
+      const msg = await this.anthropic.beta.messages
+        .stream({
+          model: this.model,
+          max_tokens: 32000,
+          betas: ['server-side-fallback-2026-07-01'],
+          fallbacks: 'default',
+          system: opts.system,
+          output_config: { effort: opts.effort ?? 'medium' },
+          tools,
+          messages,
+        })
+        .finalMessage();
+      if (msg.stop_reason === 'refusal') throw new BadRequestException('Claude declined this research request');
+      for (const block of msg.content) {
+        if (block.type === 'text') notes += block.text;
+        // A search error arrives as an object instead of a list of results; skip it.
+        if (block.type === 'web_search_tool_result' && Array.isArray(block.content)) {
+          for (const r of block.content) if (!sources.has(r.url)) sources.set(r.url, r.title || r.url);
+        }
+      }
+      if (msg.stop_reason !== 'pause_turn') break;
+      messages.push({ role: 'assistant', content: msg.content });
+    }
+    return { notes: notes.trim(), sources: [...sources].map(([url, title]) => ({ url, title })) };
   }
 
   private parse(text: string): unknown {

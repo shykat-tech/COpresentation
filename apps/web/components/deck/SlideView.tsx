@@ -110,6 +110,9 @@ export function SlideView({ deck, slide, visible, editable, number, onCommit, on
           industry: deck.client.industry,
           block: slide.block,
           slideText: slideText(content).join(' | ').slice(0, 2000),
+          // From the deck builder, so edits stay grounded in what we know about the client.
+          research: deck.research?.summary,
+          brief: deck.brief?.slice(0, 3000),
         },
       });
       update(selected, res.element);

@@ -83,7 +83,7 @@ export function SideNav() {
       </div>
       <nav>
         {LINKS.map(({ href, label, icon: Icon }) => {
-          const on = href === '/' ? pathname === '/' : pathname.startsWith(href);
+          const on = href === '/' ? pathname === '/' || pathname.startsWith('/decks') : pathname.startsWith(href);
           return (
             <Link key={href} href={href} className={on ? 'on' : undefined} aria-current={on ? 'page' : undefined}>
               <Icon size={16} /> {label}

@@ -6,3 +6,5 @@ dist
 apps/api/data/decks/*.json
 !apps/api/data/decks/.gitkeep
 *.tsbuildinfo
+apps/api/.test-dist
+.next-test

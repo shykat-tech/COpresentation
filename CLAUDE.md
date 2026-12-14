@@ -19,7 +19,8 @@ e-commerce), with **design services** as optional add-ons.
 - `apps/api` — NestJS 11. Modules: `supabase` (global client, secret key), `decks` (Supabase store, JSON-file
   fallback when Supabase isn't configured; first run imports `data/decks/*.json`), `assets` (image uploads →
   Storage bucket `assets`), `references` (library CRUD, Playwright screenshots, section pick + crop with sharp),
-  `activity` (dashboard feed), `ai` (Claude edit-element, pickSection), `settings`.
+  `activity` (dashboard feed), `ai` (Claude: edit-element, pickSection, `json()` structured outputs,
+  `research()` with web search), `builder` (deck builder: site inspect, research jobs, generate jobs), `settings`.
 - `supabase/migrations` — SQL, applied in order by `npm run db:migrate` (needs `SUPABASE_DB_URL`). Newer Supabase
   projects don't auto-grant table access: every new table needs an explicit `grant ... to service_role`.
 - `packages/shared` — deck schema (`deck.ts`), helpers (`utils.ts`: getAt/setAt, visibleSlides,
@@ -77,8 +78,15 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
 - ✅ M2 (without auth): Supabase decks/storage, reference library (screenshot → section pick → crop),
   "Add from library" on references slides, activity feed. People are plain names typed once in the browser
   (`X-Actor` header) — a label, not security. RLS is on with no policies; only the API (secret key) has access.
+- ✅ M3 deck builder: `/decks/new` wizard (client → research quick/focused/deep → brief → generate).
+  Generation starts from the sample deck as COdesign's template: COdesign slides are kept, `SLIDE_SPECS` in
+  `builder.service.ts` lists the client-specific slides Claude rewrites. `builder/fill.ts` turns a template slide
+  into a JSON schema (text only) and merges the answer back, so Claude never touches layout/images/settings.
+  Budget costs are never generated (always "—", PM fills them). Failed slides are hidden, never left with another
+  client's text. References come from the library (industry + service, by rating). Jobs live in memory and are
+  polled (`GET /builder/jobs/:id`). Research + brief are saved on the deck and fed to "Ask AI". Duplicate/delete decks.
 - ⏭ Next: auth & roles (Supabase Auth + Google, @co.design, Admin/PM/Viewer) — see `docs/next-milestone.md`.
-- Later: deck builder (client research quick/focused/deep, brief → blocks), MCP server so PMs can
+- Later: MCP server so PMs can
   generate decks from their own Claude (decks appear on the dashboard as "<PM> generated a deck
   for <client> via Claude"), case-study library, more line art / scene presets, model switching
   in settings (admin-only, currently locked).

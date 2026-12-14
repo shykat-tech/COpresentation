@@ -1,0 +1,421 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { FormEvent, useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, CircleAlert, Loader2, Search, Sparkles, Wand2 } from 'lucide-react';
+import type { BuilderInput, ClientResearch, Relationship, ResearchDepth, ServiceLine } from '@pm-deck/shared';
+import { api, type ReferenceFacets } from '@/lib/api';
+import { merged, STARTER } from '@/components/library/parts';
+import { JobSteps, ResearchEditor } from './parts';
+import { useJob } from './useJob';
+
+const STEPS = ['Client', 'Research', 'Brief', 'Generate'] as const;
+
+const DEPTHS: { id: ResearchDepth; name: string; time: string; desc: string }[] = [
+  { id: 'quick', name: 'Quick', time: '~30 s', desc: 'Reads the client’s website (home and about pages).' },
+  { id: 'focused', name: 'Focused', time: '~1–2 min', desc: 'Also searches the web for the company and its competitors.' },
+  { id: 'deep', name: 'Deep', time: '~3–5 min', desc: 'More searches, competitors’ websites and the wider industry.' },
+];
+
+const RELATIONSHIPS: { id: Relationship; name: string; desc: string }[] = [
+  { id: 'new', name: 'New client', desc: 'Full COdesign intro, clientele and awards' },
+  { id: 'existing', name: 'Existing client', desc: 'Short intro' },
+  { id: 'retainer', name: 'Retainer', desc: 'Straight to the work' },
+];
+
+interface State {
+  step: number;
+  input: BuilderInput;
+  depth: ResearchDepth;
+  research: ClientResearch | null;
+  researchJob: string | null;
+  generateJob: string | null;
+}
+
+const EMPTY: State = {
+  step: 0,
+  input: {
+    client: { name: '', industry: '', website: '' },
+    relationship: 'new',
+    services: ['tech'],
+    brandColor: '',
+    brief: '',
+    notes: '',
+  },
+  depth: 'focused',
+  research: null,
+  researchJob: null,
+  generateJob: null,
+};
+
+const KEY = 'pmdeck.builder';
+
+export function Wizard() {
+  const router = useRouter();
+  const [s, setS] = useState<State>(EMPTY);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [facets, setFacets] = useState<ReferenceFacets | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const set = (patch: Partial<State>) => setS((x) => ({ ...x, ...patch }));
+  const setInput = (patch: Partial<BuilderInput>) => setS((x) => ({ ...x, input: { ...x.input, ...patch } }));
+  const setClient = (patch: Partial<BuilderInput['client']>) =>
+    setS((x) => ({ ...x, input: { ...x.input, client: { ...x.input.client, ...patch } } }));
+
+  // Keep progress in this tab, so a refresh doesn't lose the research.
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem(KEY);
+      if (saved) setS({ ...EMPTY, ...(JSON.parse(saved) as State) });
+    } catch {
+      /* ignore */
+    }
+    setLoaded(true);
+    api.referenceFacets().then(setFacets).catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    if (loaded) sessionStorage.setItem(KEY, JSON.stringify(s));
+  }, [s, loaded]);
+  useEffect(() => {
+    if (loaded) headingRef.current?.focus();
+  }, [s.step, loaded]);
+
+  const research = useJob(s.researchJob);
+  const generate = useJob(s.generateJob);
+
+  useEffect(() => {
+    if (research.job?.status === 'done' && research.job.research && !s.research) set({ research: research.job.research });
+  }, [research.job, s.research]);
+  useEffect(() => {
+    if (generate.job?.status === 'done' && generate.job.deckId) {
+      sessionStorage.removeItem(KEY);
+      router.push(`/decks/${generate.job.deckId}`);
+    }
+  }, [generate.job, router]);
+
+  // ---------- brand colour from the website ----------
+  const [detecting, setDetecting] = useState(false);
+  const [detected, setDetected] = useState<string | null>(null);
+  const detect = async () => {
+    const website = s.input.client.website?.trim();
+    if (!website || detecting) return;
+    setDetecting(true);
+    setDetected(null);
+    try {
+      const info = await api.inspectSite(website);
+      if (info.brandColor) setInput({ brandColor: info.brandColor });
+      setDetected(info.brandColor ? `Found ${info.brandColor} on ${info.title || website}` : 'No clear brand colour on the site');
+    } catch (err) {
+      setDetected((err as Error).message);
+    } finally {
+      setDetecting(false);
+    }
+  };
+
+  const toggleService = (svc: ServiceLine) => {
+    const has = s.input.services.includes(svc);
+    const next = has ? s.input.services.filter((x) => x !== svc) : [...s.input.services, svc];
+    if (next.length) setInput({ services: next });
+  };
+
+  const runResearch = async () => {
+    setError(null);
+    set({ research: null, researchJob: null });
+    try {
+      const job = await api.startResearch(s.input.client, s.depth);
+      set({ researchJob: job.id });
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  const runGenerate = async () => {
+    setError(null);
+    try {
+      const job = await api.startGenerate(
+        { ...s.input, brandColor: s.input.brandColor || undefined },
+        s.research,
+      );
+      set({ generateJob: job.id });
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  const next = (e?: FormEvent) => {
+    e?.preventDefault();
+    setError(null);
+    set({ step: Math.min(s.step + 1, STEPS.length - 1) });
+  };
+  const back = () => set({ step: Math.max(s.step - 1, 0) });
+  const startOver = () => {
+    sessionStorage.removeItem(KEY);
+    setS(EMPTY);
+    setDetected(null);
+  };
+
+  if (!loaded) return <div className="loading">Loading…</div>;
+
+  const researching = research.job?.status === 'running';
+  const generating = generate.job?.status === 'running' || (s.generateJob && !generate.job && !generate.error);
+  const industries = merged(facets?.industries, STARTER.industries);
+
+  return (
+    <div className="wizard">
+      <ol className="wizard-steps" aria-label="Steps">
+        {STEPS.map((label, i) => (
+          <li key={label} className={i === s.step ? 'on' : i < s.step ? 'done' : undefined} aria-current={i === s.step ? 'step' : undefined}>
+            <span>{i + 1}</span> {label}
+          </li>
+        ))}
+      </ol>
+
+      {error && (
+        <p className="form-error" role="alert">
+          <CircleAlert size={14} /> {error}
+        </p>
+      )}
+
+      {s.step === 0 && (
+        <form className="wizard-card" onSubmit={next}>
+          <h2 ref={headingRef} tabIndex={-1}>
+            Who is the deck for?
+          </h2>
+          <div className="wizard-grid">
+            <label>
+              Client name
+              <input className="field" required value={s.input.client.name} onChange={(e) => setClient({ name: e.target.value })} placeholder="e.g. Doreen Group" autoFocus />
+            </label>
+            <label>
+              Industry
+              <input className="field" list="builder-industries" value={s.input.client.industry} onChange={(e) => setClient({ industry: e.target.value })} placeholder="e.g. Real estate" />
+              <datalist id="builder-industries">
+                {industries.map((v) => (
+                  <option key={v} value={v} />
+                ))}
+              </datalist>
+            </label>
+            <label className="wide">
+              Website <em>optional, but research is much better with it</em>
+              <input
+                className="field"
+                inputMode="url"
+                value={s.input.client.website ?? ''}
+                onChange={(e) => setClient({ website: e.target.value })}
+                onBlur={() => !s.input.brandColor && detect()}
+                placeholder="example.com"
+              />
+            </label>
+            <div className="wide">
+              <span className="field-label">Relationship</span>
+              <div className="choice-row" role="radiogroup" aria-label="Relationship">
+                {RELATIONSHIPS.map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={s.input.relationship === r.id}
+                    className={s.input.relationship === r.id ? 'choice on' : 'choice'}
+                    onClick={() => setInput({ relationship: r.id })}
+                  >
+                    <strong>{r.name}</strong>
+                    <span>{r.desc}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <span className="field-label">Services in this pitch</span>
+              <div className="check-row">
+                {(['tech', 'design'] as ServiceLine[]).map((svc) => (
+                  <label key={svc} className="check">
+                    <input type="checkbox" checked={s.input.services.includes(svc)} onChange={() => toggleService(svc)} />
+                    {svc === 'tech' ? 'Tech (web, apps, e-commerce)' : 'Design (brand, art direction)'}
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div>
+              <span className="field-label">Brand colour</span>
+              <div className="color-pick">
+                <input
+                  type="color"
+                  value={s.input.brandColor || '#2f6bff'}
+                  onChange={(e) => setInput({ brandColor: e.target.value })}
+                  aria-label="Brand colour"
+                />
+                <input
+                  className="field"
+                  value={s.input.brandColor ?? ''}
+                  onChange={(e) => setInput({ brandColor: e.target.value })}
+                  placeholder="#2f6bff"
+                  aria-label="Brand colour hex"
+                />
+                <button type="button" className="tool-btn" onClick={detect} disabled={!s.input.client.website || detecting}>
+                  {detecting ? <Loader2 size={14} className="spin" /> : <Wand2 size={14} />} From website
+                </button>
+              </div>
+              {detected && <p className="fine-note">{detected}</p>}
+            </div>
+          </div>
+          <footer className="wizard-foot">
+            <Link href="/" className="tool-btn">
+              Cancel
+            </Link>
+            <button type="submit" className="save-btn" disabled={!s.input.client.name.trim()}>
+              Next <ArrowRight size={15} />
+            </button>
+          </footer>
+        </form>
+      )}
+
+      {s.step === 1 && (
+        <section className="wizard-card">
+          <h2 ref={headingRef} tabIndex={-1}>
+            Research {s.input.client.name}
+          </h2>
+          <div className="choice-row three" role="radiogroup" aria-label="Research depth">
+            {DEPTHS.map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                role="radio"
+                aria-checked={s.depth === d.id}
+                className={s.depth === d.id ? 'choice on' : 'choice'}
+                onClick={() => set({ depth: d.id })}
+                disabled={researching}
+              >
+                <strong>
+                  {d.name} <em>{d.time}</em>
+                </strong>
+                <span>{d.desc}</span>
+              </button>
+            ))}
+          </div>
+          {!s.input.client.website && <p className="fine-note">No website given: research uses web search only.</p>}
+          <div className="wizard-actions">
+            <button type="button" className="save-btn" onClick={runResearch} disabled={researching || (!s.input.client.website && s.depth === 'quick')}>
+              {researching ? <Loader2 size={15} className="spin" /> : <Search size={15} />}{' '}
+              {s.research ? 'Research again' : 'Run research'}
+            </button>
+          </div>
+
+          {research.job && research.job.status !== 'done' && <JobSteps job={research.job} />}
+          {research.job?.status === 'failed' && <p className="form-error">{research.job.error}</p>}
+          {research.error && <p className="form-error">{research.error}</p>}
+
+          {s.research && (
+            <>
+              <h3 className="wizard-sub">Research summary · edit anything before the deck is written</h3>
+              <ResearchEditor research={s.research} onChange={(research) => set({ research })} />
+            </>
+          )}
+
+          <footer className="wizard-foot">
+            <button type="button" className="tool-btn" onClick={back}>
+              <ArrowLeft size={15} /> Back
+            </button>
+            <button type="button" className="save-btn" onClick={() => next()} disabled={researching}>
+              {s.research ? 'Next' : 'Skip research'} <ArrowRight size={15} />
+            </button>
+          </footer>
+        </section>
+      )}
+
+      {s.step === 2 && (
+        <form className="wizard-card" onSubmit={next}>
+          <h2 ref={headingRef} tabIndex={-1}>
+            The brief
+          </h2>
+          <div className="wizard-grid">
+            <label className="wide">
+              From the client <em>paste their email, RFP or requirements (optional)</em>
+              <textarea
+                className="field"
+                rows={9}
+                value={s.input.brief}
+                onChange={(e) => setInput({ brief: e.target.value })}
+                placeholder="We want a new corporate website that…"
+              />
+            </label>
+            <label className="wide">
+              Your notes <em>deadline, budget range, things to stress or avoid</em>
+              <textarea
+                className="field"
+                rows={4}
+                value={s.input.notes}
+                onChange={(e) => setInput({ notes: e.target.value })}
+                placeholder="Launch before Eid. They liked our work for Bata."
+              />
+            </label>
+          </div>
+          <footer className="wizard-foot">
+            <button type="button" className="tool-btn" onClick={back}>
+              <ArrowLeft size={15} /> Back
+            </button>
+            <button type="submit" className="save-btn">
+              Next <ArrowRight size={15} />
+            </button>
+          </footer>
+        </form>
+      )}
+
+      {s.step === 3 && (
+        <section className="wizard-card">
+          <h2 ref={headingRef} tabIndex={-1}>
+            Generate the deck
+          </h2>
+          <dl className="wizard-summary">
+            <div>
+              <dt>Client</dt>
+              <dd>
+                {s.input.client.name}
+                {s.input.client.industry && ` · ${s.input.client.industry}`}
+              </dd>
+            </div>
+            <div>
+              <dt>Pitch</dt>
+              <dd>
+                {RELATIONSHIPS.find((r) => r.id === s.input.relationship)?.name} ·{' '}
+                {s.input.services.map((x) => (x === 'tech' ? 'Tech' : 'Design')).join(' + ')}
+              </dd>
+            </div>
+            <div>
+              <dt>Research</dt>
+              <dd>{s.research ? `${DEPTHS.find((d) => d.id === s.research!.depth)?.name} · ${s.research.sources.length} sources` : 'None'}</dd>
+            </div>
+            <div>
+              <dt>Brief</dt>
+              <dd>{s.input.brief ? `${s.input.brief.slice(0, 90)}${s.input.brief.length > 90 ? '…' : ''}` : 'None'}</dd>
+            </div>
+          </dl>
+          <p className="fine-note">
+            <Sparkles size={13} /> Claude writes the client-specific slides. COdesign’s own slides stay as they are, references come
+            from the library, and budget amounts are left for you to fill in.
+          </p>
+
+          {generate.job && <JobSteps job={generate.job} />}
+          {generate.job?.status === 'failed' && <p className="form-error">{generate.job.error}</p>}
+          {generate.error && <p className="form-error">{generate.error}</p>}
+
+          <footer className="wizard-foot">
+            <button type="button" className="tool-btn" onClick={back} disabled={Boolean(generating)}>
+              <ArrowLeft size={15} /> Back
+            </button>
+            <button type="button" className="save-btn" onClick={runGenerate} disabled={Boolean(generating)}>
+              {generating ? <Loader2 size={15} className="spin" /> : <Sparkles size={15} />}{' '}
+              {generating ? 'Writing the deck…' : 'Generate deck'}
+            </button>
+          </footer>
+        </section>
+      )}
+
+      {s.step > 0 && !generating && (
+        <button type="button" className="link-btn start-over" onClick={startOver}>
+          Start over
+        </button>
+      )}
+    </div>
+  );
+}

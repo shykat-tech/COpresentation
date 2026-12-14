@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, Logger, OnModuleDestroy, ServiceUnavailableException } from '@nestjs/common';
 import { promises as dns } from 'dns';
 import { isIP } from 'net';
-import type { Browser } from 'playwright';
+import type { Browser, Page } from 'playwright';
 import type { PageSection } from '@pm-deck/shared';
 
 export const VIEWPORT = { width: 1440, height: 900 };
@@ -150,7 +150,8 @@ export class ScreenshotService implements OnModuleDestroy {
     }
   }
 
-  capture(rawUrl: string): Promise<Capture> {
+  /** Open a public URL in a fresh browser context (redirects re-checked) and run `fn` on the page. */
+  private withPage<T>(rawUrl: string, fn: (page: Page) => Promise<T>): Promise<T> {
     return this.slot(async () => {
       const url = await assertPublicUrl(rawUrl);
       const browser = await this.getBrowser();
@@ -174,38 +175,147 @@ export class ScreenshotService implements OnModuleDestroy {
           }
           return route.continue();
         });
-        await page.goto(url.toString(), { waitUntil: 'domcontentloaded', timeout: 30000 });
+        try {
+          await page.goto(url.toString(), { waitUntil: 'domcontentloaded', timeout: 30000 });
+        } catch (err) {
+          // Slow sites: carry on with whatever has loaded; otherwise explain what went wrong.
+          const loaded = await page
+            .evaluate(() => (document.body?.innerText ?? '').trim().length)
+            .catch(() => 0);
+          if (!(err instanceof Error && err.name === 'TimeoutError' && loaded > 200)) throw friendlyNavError(err, url);
+        }
         await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => undefined);
-        // Scroll through once so lazy-loaded images and scroll animations render.
-        await page.evaluate(async (max) => {
-          const step = window.innerHeight * 0.8;
-          for (let y = 0; y < Math.min(document.documentElement.scrollHeight, max); y += step) {
-            window.scrollTo(0, y);
-            await new Promise((r) => setTimeout(r, 120));
-          }
-          window.scrollTo(0, 0);
-        }, MAX_PAGE_HEIGHT);
-        await page.waitForTimeout(700);
-
-        const fullHeight = await page.evaluate(() => document.documentElement.scrollHeight);
-        const height = Math.max(VIEWPORT.height, Math.min(fullHeight, MAX_PAGE_HEIGHT));
-        const sections = await page.evaluate(findSections, height);
-        const image = await page.screenshot({
-          type: 'jpeg',
-          quality: 80,
-          fullPage: true,
-          clip: { x: 0, y: 0, width: VIEWPORT.width, height },
-        });
-        return {
-          title: (await page.title()).trim(),
-          finalUrl: page.url(),
-          image,
-          pageSize: { width: VIEWPORT.width, height },
-          sections,
-        };
+        return await fn(page);
       } finally {
         await context.close().catch(() => undefined);
       }
     });
   }
+
+  capture(rawUrl: string): Promise<Capture> {
+    return this.withPage(rawUrl, async (page) => {
+      // Scroll through once so lazy-loaded images and scroll animations render.
+      await page.evaluate(async (max) => {
+        const step = window.innerHeight * 0.8;
+        for (let y = 0; y < Math.min(document.documentElement.scrollHeight, max); y += step) {
+          window.scrollTo(0, y);
+          await new Promise((r) => setTimeout(r, 120));
+        }
+        window.scrollTo(0, 0);
+      }, MAX_PAGE_HEIGHT);
+      await page.waitForTimeout(700);
+
+      const fullHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+      const height = Math.max(VIEWPORT.height, Math.min(fullHeight, MAX_PAGE_HEIGHT));
+      const sections = await page.evaluate(findSections, height);
+      const image = await page.screenshot({
+        type: 'jpeg',
+        quality: 80,
+        fullPage: true,
+        clip: { x: 0, y: 0, width: VIEWPORT.width, height },
+      });
+      return {
+        title: (await page.title()).trim(),
+        finalUrl: page.url(),
+        image,
+        pageSize: { width: VIEWPORT.width, height },
+        sections,
+      };
+    });
+  }
+
+  /** Read a page for research: visible text, description, brand colour, logo and an "about" link. */
+  read(rawUrl: string): Promise<PageRead> {
+    return this.withPage(rawUrl, async (page) => {
+      await page.waitForTimeout(500);
+      const data = await page.evaluate(readPage, MAX_TEXT);
+      return { ...data, url: page.url() };
+    });
+  }
+}
+
+function friendlyNavError(err: unknown, url: URL): BadRequestException {
+  const msg = err instanceof Error ? err.message : String(err);
+  const host = url.hostname;
+  if (/Timeout/i.test(msg)) return new BadRequestException(`${host} didn’t respond in time. Try again in a minute.`);
+  if (/ERR_NAME_NOT_RESOLVED/.test(msg)) return new BadRequestException(`Could not find ${host}. Check the link.`);
+  if (/ERR_CONNECTION|ERR_SSL|ERR_CERT/.test(msg)) return new BadRequestException(`Could not connect to ${host}.`);
+  if (/blockedbyclient/i.test(msg)) return new BadRequestException('That link redirects to a private address.');
+  return new BadRequestException(`Could not open ${host}: ${msg.split('\n')[0].slice(0, 160)}`);
+}
+
+export interface PageRead {
+  url: string;
+  title: string;
+  description: string;
+  text: string;
+  brandColor?: string;
+  logoUrl?: string;
+  aboutUrl?: string;
+}
+
+const MAX_TEXT = 12000;
+
+/** Runs in the page. */
+function readPage(maxText: number) {
+  const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
+  const meta = (sel: string) => clean(document.querySelector<HTMLMetaElement>(sel)?.content);
+
+  // Brand colour: the most-used saturated colour on buttons, links, headings and the header.
+  const toRgb = (c: string) => {
+    const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(c);
+    if (!m || (m[4] !== undefined && Number(m[4]) < 0.6)) return null;
+    return [Number(m[1]), Number(m[2]), Number(m[3])];
+  };
+  const hsl = ([r, g, b]: number[]) => {
+    const [R, G, B] = [r / 255, g / 255, b / 255];
+    const max = Math.max(R, G, B);
+    const min = Math.min(R, G, B);
+    const l = (max + min) / 2;
+    const s = max === min ? 0 : l > 0.5 ? (max - min) / (2 - max - min) : (max - min) / (max + min);
+    return { s, l };
+  };
+  const score = new Map<string, number>();
+  const add = (c: string, weight: number) => {
+    const rgb = toRgb(c);
+    if (!rgb) return;
+    const { s, l } = hsl(rgb);
+    if (s < 0.3 || l < 0.12 || l > 0.88) return;
+    const key = '#' + rgb.map((v) => Math.min(255, Math.round(v / 8) * 8).toString(16).padStart(2, '0').slice(-2)).join('');
+    score.set(key, (score.get(key) ?? 0) + weight);
+  };
+  const els = Array.from(
+    document.querySelectorAll('a, button, [class*="btn"], [class*="button"], header, nav, h1, h2, h3'),
+  ).slice(0, 600);
+  for (const el of els) {
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    add(cs.backgroundColor, Math.min(r.width * r.height, 30000) / 300);
+    add(cs.color, 4);
+    add(cs.borderTopColor, 1);
+  }
+  const theme = meta('meta[name="theme-color"]');
+  const ranked = [...score.entries()].sort((a, b) => b[1] - a[1]);
+  const brandColor = ranked[0]?.[0] ?? (/^#[0-9a-f]{6}$/i.test(theme) ? theme : undefined);
+
+  // Logo: an image in the header/nav that looks like a logo.
+  const imgs = Array.from(document.querySelectorAll<HTMLImageElement>('header img, nav img, [class*="logo"] img, img[class*="logo"], img[alt*="logo" i], img[src*="logo" i]'));
+  const logo = imgs.find((i) => /logo/i.test(`${i.className} ${i.alt} ${i.src} ${i.parentElement?.className ?? ''}`)) ?? imgs[0];
+
+  const about = Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href]')).find(
+    (a) =>
+      a.hostname === location.hostname &&
+      /about|who-we-are|company|profile|our-story/i.test(`${a.pathname} ${a.textContent ?? ''}`) &&
+      a.pathname !== location.pathname,
+  );
+
+  return {
+    title: clean(document.title),
+    description: meta('meta[name="description"]') || meta('meta[property="og:description"]'),
+    text: clean(document.body?.innerText).slice(0, maxText),
+    brandColor,
+    logoUrl: [logo?.currentSrc, logo?.src].find((u) => u && /^https?:\/\//.test(u) && u.length < 2000),
+    aboutUrl: about?.href,
+  };
 }

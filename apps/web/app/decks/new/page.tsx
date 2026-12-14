@@ -1,0 +1,21 @@
+import { SideNav } from '@/components/app/SideNav';
+import { Wizard } from '@/components/builder/Wizard';
+
+export const metadata = { title: 'New deck · PM Deck' };
+
+export default function NewDeckPage() {
+  return (
+    <div className="app">
+      <SideNav />
+      <main className="page">
+        <header className="page-head">
+          <div>
+            <h1>New deck</h1>
+            <p>Tell us about the client, research them, add the brief, and Claude writes the first draft.</p>
+          </div>
+        </header>
+        <Wizard />
+      </main>
+    </div>
+  );
+}

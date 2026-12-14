@@ -12,6 +12,7 @@ export interface DeckStore {
   /** Returns null when the deck does not exist. */
   get(id: string): Promise<Deck | null>;
   put(deck: Deck): Promise<Deck>;
+  remove(id: string): Promise<void>;
   count(): Promise<number>;
 }
 
@@ -53,6 +54,10 @@ export class FileDeckStore implements DeckStore {
     return deck;
   }
 
+  async remove(id: string) {
+    await fs.rm(this.file(id), { force: true });
+  }
+
   async count() {
     return (await this.list()).length;
   }
@@ -67,6 +72,8 @@ interface DeckRow {
   theme: Deck['theme'];
   settings: Deck['settings'];
   slides: Deck['slides'];
+  research: Deck['research'] | null;
+  brief: string | null;
   updated_at: string;
 }
 
@@ -80,6 +87,8 @@ const fromRow = (r: DeckRow): Deck => ({
   theme: r.theme,
   settings: r.settings,
   slides: r.slides,
+  ...(r.research ? { research: r.research } : {}),
+  ...(r.brief ? { brief: r.brief } : {}),
 });
 
 export class SupabaseDeckStore implements DeckStore {
@@ -123,12 +132,19 @@ export class SupabaseDeckStore implements DeckStore {
         theme: deck.theme,
         settings: deck.settings,
         slides: deck.slides,
+        research: deck.research ?? null,
+        brief: deck.brief ?? null,
         updated_at: deck.updatedAt,
       })
       .select('*')
       .single();
     if (error) this.fail('save deck', error.message || error.code || 'unknown error');
     return fromRow(data as DeckRow);
+  }
+
+  async remove(id: string) {
+    const { error } = await this.supabase.db.from('decks').delete().eq('id', id);
+    if (error) this.fail('delete deck', error.message || error.code || 'unknown error');
   }
 
   async count() {

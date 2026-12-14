@@ -9,6 +9,17 @@ import { DECKS_DIR, DeckStore, DeckSummary, FileDeckStore, SupabaseDeckStore } f
 
 const validId = (id: string) => /^[a-z0-9-]+$/i.test(id);
 
+/** e.g. "Doreen Group" → "doreen-group-k3x9". */
+export function newDeckId(clientName: string): string {
+  const slug = clientName
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+  return `${slug || 'deck'}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
 /**
  * Decks live in Supabase when it is configured, otherwise in JSON files (milestone 1).
  * The first time Supabase is used with an empty `decks` table, every JSON deck in
@@ -57,6 +68,43 @@ export class DecksService {
       via: saved.createdVia,
     });
     return saved;
+  }
+
+  /** Save a brand-new deck (deck builder, duplicate). Fails if the id is taken. */
+  async create(deck: Deck, actor: string, from: 'builder' | 'duplicate'): Promise<Deck> {
+    if (!validId(deck.id)) throw new BadRequestException('Invalid deck id');
+    await this.ensureSeed();
+    if (await this.store.get(deck.id)) throw new BadRequestException(`Deck ${deck.id} already exists`);
+    const saved = await this.write({ ...deck, createdBy: deck.createdBy || actor });
+    await this.activity.record(actor, 'deck.created', 'deck', saved.id, {
+      title: saved.title,
+      client: saved.client?.name,
+      via: saved.createdVia,
+      from,
+    });
+    return saved;
+  }
+
+  async duplicate(id: string, actor: string): Promise<Deck> {
+    const source = await this.get(id);
+    return this.create(
+      {
+        ...source,
+        id: newDeckId(source.client.name),
+        title: `${source.title} (copy)`,
+        createdBy: actor,
+        createdVia: 'web',
+      },
+      actor,
+      'duplicate',
+    );
+  }
+
+  async remove(id: string, actor: string): Promise<{ ok: true }> {
+    const deck = await this.get(id);
+    await this.store.remove(id);
+    await this.activity.record(actor, 'deck.deleted', 'deck', id, { title: deck.title, client: deck.client?.name });
+    return { ok: true };
   }
 
   async reset(id: string): Promise<Deck> {

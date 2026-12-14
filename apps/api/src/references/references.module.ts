@@ -62,5 +62,6 @@ export class ReferencesController {
   imports: [AiModule, ActivityModule],
   controllers: [ReferencesController],
   providers: [ReferencesService, ScreenshotService],
+  exports: [ReferencesService, ScreenshotService],
 })
 export class ReferencesModule {}

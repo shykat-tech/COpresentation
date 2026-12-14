@@ -1,5 +1,10 @@
 import type {
   ActivityItem,
+  BuilderInput,
+  BuildJob,
+  ClientResearch,
+  ResearchDepth,
+  SiteInspection,
   Deck,
   DeckElement,
   NewReferenceInput,
@@ -72,6 +77,8 @@ export const api = {
   listDecks: () => request<DeckSummary[]>('/decks'),
   getDeck: (id: string) => request<Deck>(`/decks/${id}`),
   saveDeck: (deck: Deck) => request<Deck>(`/decks/${deck.id}`, { method: 'PUT', body: JSON.stringify(deck) }),
+  duplicateDeck: (id: string) => request<Deck>(`/decks/${id}/duplicate`, { method: 'POST' }),
+  deleteDeck: (id: string) => request<{ ok: true }>(`/decks/${id}`, { method: 'DELETE' }),
   resetDeck: (id: string) => request<Deck>(`/decks/${id}/reset`, { method: 'POST' }),
   editElement: (body: {
     element: DeckElement;
@@ -84,6 +91,14 @@ export const api = {
 
   uploadImage: (dataUrl: string) =>
     request<{ url: string }>('/assets', { method: 'POST', body: JSON.stringify({ dataUrl }) }),
+
+  inspectSite: (website: string) =>
+    request<SiteInspection>('/builder/inspect', { method: 'POST', body: JSON.stringify({ website }) }),
+  startResearch: (client: BuilderInput['client'], depth: ResearchDepth) =>
+    request<BuildJob>('/builder/research', { method: 'POST', body: JSON.stringify({ client, depth }) }),
+  startGenerate: (input: BuilderInput, research: ClientResearch | null) =>
+    request<BuildJob>('/builder/generate', { method: 'POST', body: JSON.stringify({ input, research }) }),
+  job: (id: string) => request<BuildJob>(`/builder/jobs/${id}`),
 
   activity: (limit = 20) => request<ActivityItem[]>(`/activity${qs({ limit })}`),
 

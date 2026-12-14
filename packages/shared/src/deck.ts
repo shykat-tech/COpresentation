@@ -223,6 +223,10 @@ export interface Deck {
   theme: DeckTheme;
   settings: DeckSettings;
   slides: Slide[];
+  /** Client research from the deck builder; used as context for later AI edits. */
+  research?: import('./builder').ClientResearch;
+  /** The client's brief and the PM's notes the deck was generated from. */
+  brief?: string;
 }
 
 // ---------- Reference repo (used by the references block) ----------
@@ -294,7 +298,7 @@ export type ReferencePatch = Partial<
 
 // ---------- Activity feed ----------
 
-export type ActivityVerb = 'deck.created' | 'deck.updated' | 'deck.imported' | 'reference.added';
+export type ActivityVerb = 'deck.created' | 'deck.updated' | 'deck.imported' | 'deck.deleted' | 'reference.added';
 
 export interface ActivityItem {
   id: number;
@@ -302,6 +306,6 @@ export interface ActivityItem {
   verb: ActivityVerb;
   targetType: 'deck' | 'reference';
   targetId: string;
-  meta: { title?: string; client?: string; via?: 'web' | 'mcp'; siteName?: string };
+  meta: { title?: string; client?: string; via?: 'web' | 'mcp'; siteName?: string; from?: 'builder' | 'duplicate' };
   createdAt: string;
 }

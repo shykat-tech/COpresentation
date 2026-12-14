@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put } from '@nestjs/common';
 import type { Deck } from '@pm-deck/shared';
 import { Actor } from '../common/actor';
 import { DecksService } from './decks.service';
@@ -20,6 +20,16 @@ export class DecksController {
   @Put(':id')
   save(@Param('id') id: string, @Body() deck: Deck, @Actor() actor: string) {
     return this.decks.save(id, deck, actor);
+  }
+
+  @Post(':id/duplicate')
+  duplicate(@Param('id') id: string, @Actor() actor: string) {
+    return this.decks.duplicate(id, actor);
+  }
+
+  @Delete(':id')
+  remove(@Param('id') id: string, @Actor() actor: string) {
+    return this.decks.remove(id, actor);
   }
 
   @Post(':id/reset')

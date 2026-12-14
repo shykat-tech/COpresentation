@@ -6,8 +6,9 @@ import { SettingsModule } from './settings/settings.module';
 import { AssetsModule } from './assets/assets.module';
 import { ActivityModule } from './activity/activity.module';
 import { ReferencesModule } from './references/references.module';
+import { BuilderModule } from './builder/builder.module';
 
 @Module({
-  imports: [SupabaseModule, DecksModule, AiModule, SettingsModule, AssetsModule, ActivityModule, ReferencesModule],
+  imports: [SupabaseModule, DecksModule, AiModule, SettingsModule, AssetsModule, ActivityModule, ReferencesModule, BuilderModule],
 })
 export class AppModule {}

@@ -132,12 +132,12 @@ export function Budget() {
             <td>
               <T p="totalDays" as="span" />
             </td>
-            <td>{fmt(subtotal)}</td>
+            <td>{subtotal ? fmt(subtotal) : 'To be confirmed'}</td>
           </tr>
           <tr className="total">
             <td>Total (with {vat}% VAT)</td>
             <td>–</td>
-            <td>{fmt(total)}</td>
+            <td>{subtotal ? fmt(total) : 'To be confirmed'}</td>
           </tr>
         </tfoot>
       </table>
