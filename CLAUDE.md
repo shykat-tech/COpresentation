@@ -26,6 +26,9 @@ e-commerce), with **design services** as optional add-ons.
     slide transitions (cut/fade/push/zoom; dissolve/liquid/pixels/sort are canvas-drawn CSS masks) and the continuous
     background (scenes drawn behind the slides; the same scene keeps running and blends its colors).
   - `components/controls.tsx` — Switch, CheckCard, Slider (shared UI controls).
+  - `app/page.tsx` — Decks dashboard: cards show each deck's real cover slide (`DeckCard` → `Thumb`, rendered when
+    near the screen; `GET /decks` returns `DeckSummary` with theme, settings and the first visible slide), All / Mine
+    (by `createdById`), search, sort (remembered in the browser).
   - `app/globals.css` — all styling. Slide sizes use container units (cqw/cqh).
   - `player/main.tsx` + `app/player/bundle/route.ts` + `lib/exportDeck.ts` — "Download for client": esbuild bundles a
     present-only player; the export inlines it, the fonts, images and a scrubbed deck (shown slides only, no research,

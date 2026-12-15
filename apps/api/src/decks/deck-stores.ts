@@ -1,13 +1,10 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import { promises as fs } from 'fs';
 import * as path from 'path';
-import type { Deck } from '@pm-deck/shared';
+import { deckSummary, type Deck, type DeckSummary } from '@pm-deck/shared';
 import type { SupabaseService } from '../supabase/supabase.service';
 
-export type DeckSummary = Pick<
-  Deck,
-  'id' | 'title' | 'client' | 'createdBy' | 'createdById' | 'createdVia' | 'updatedAt'
->;
+export type { DeckSummary };
 
 /** Raw storage only: validation, migration and activity live in DecksService. */
 export interface DeckStore {
@@ -31,17 +28,7 @@ export class FileDeckStore implements DeckStore {
     await fs.mkdir(DECKS_DIR, { recursive: true });
     const names = (await fs.readdir(DECKS_DIR)).filter((n) => n.endsWith('.json'));
     const decks = await Promise.all(names.map((n) => this.get(n.replace(/\.json$/, ''))));
-    return decks
-      .filter((d): d is Deck => d !== null)
-      .map(({ id, title, client, createdBy, createdById, createdVia, updatedAt }) => ({
-        id,
-        title,
-        client,
-        createdBy,
-        ...(createdById ? { createdById } : {}),
-        createdVia,
-        updatedAt,
-      }));
+    return decks.filter((d): d is Deck => d !== null).map(deckSummary);
   }
 
   async get(id: string) {
@@ -105,20 +92,13 @@ export class SupabaseDeckStore implements DeckStore {
   }
 
   async list() {
+    // Settings and slides too: the dashboard card shows the deck's cover slide.
     const { data, error } = await this.supabase.db
       .from('decks')
-      .select('id, title, client, created_by, created_by_id, created_via, updated_at')
+      .select('id, title, client, created_by, created_by_id, created_via, updated_at, theme, settings, slides')
       .order('updated_at', { ascending: false });
     if (error) this.fail('list decks', error.message || error.code || 'unknown error');
-    return (data as DeckRow[]).map((r) => ({
-      id: r.id,
-      title: r.title,
-      client: r.client,
-      createdBy: r.created_by,
-      ...(r.created_by_id ? { createdById: r.created_by_id } : {}),
-      createdVia: r.created_via,
-      updatedAt: r.updated_at,
-    }));
+    return (data as DeckRow[]).map((r) => deckSummary(fromRow({ ...r, research: null, brief: null })));
   }
 
   async get(id: string) {

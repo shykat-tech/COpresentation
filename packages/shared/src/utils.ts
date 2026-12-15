@@ -3,6 +3,7 @@ import type {
   ContentNode,
   Deck,
   DeckElement,
+  DeckSummary,
   DeckSettings,
   ElementBox,
   Relationship,
@@ -272,5 +273,24 @@ export function normalizeDeck(input: Deck): Deck {
     ...input,
     theme: { ...input.theme, transition: { ...DEFAULT_TRANSITION, ...input.theme.transition } },
     slides,
+  };
+}
+
+/** The dashboard's view of a deck (see DeckSummary). */
+export function deckSummary(input: Deck): DeckSummary {
+  const deck = normalizeDeck(input);
+  const shown = visibleSlides(deck);
+  return {
+    id: deck.id,
+    title: deck.title,
+    client: deck.client,
+    createdBy: deck.createdBy,
+    ...(deck.createdById ? { createdById: deck.createdById } : {}),
+    createdVia: deck.createdVia,
+    updatedAt: deck.updatedAt,
+    theme: deck.theme,
+    settings: deck.settings,
+    ...(shown[0] ? { cover: shown[0] } : {}),
+    slideCount: shown.length,
   };
 }

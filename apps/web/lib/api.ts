@@ -7,6 +7,7 @@ import type {
   ResearchDepth,
   SiteInspection,
   Deck,
+  DeckSummary,
   DeckElement,
   DeckVersion,
   NewReferenceInput,
@@ -55,7 +56,7 @@ const qs = (params: Record<string, string | number | undefined>) => {
   return str ? `?${str}` : '';
 };
 
-export type DeckSummary = Pick<Deck, 'id' | 'title' | 'client' | 'createdBy' | 'createdVia' | 'updatedAt'>;
+export type { DeckSummary };
 
 export interface AiSettings {
   provider: string;

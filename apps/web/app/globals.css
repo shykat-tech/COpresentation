@@ -4024,6 +4024,182 @@ a.present-btn {
 .activity.latest time {
   margin-left: auto;
 }
+.activity.latest .latest-line {
+  flex: 1;
+  min-width: 0;
+}
+.activity.latest .latest-line svg {
+  vertical-align: -3px;
+  margin-right: 6px;
+}
+
+/* ---------- Decks page: cover thumbnails, owner / search / sort ---------- */
+
+.present-btn {
+  white-space: nowrap;
+}
+.deck-thumb {
+  position: relative;
+  overflow: hidden;
+}
+/* The deck's real cover slide, filling the card's picture area. */
+.deck-thumb > .thumb {
+  position: absolute;
+  inset: 0;
+  border-radius: 0;
+  transition: transform 0.5s var(--ease);
+}
+.deck-card:hover .deck-thumb > .thumb {
+  transform: scale(1.025);
+}
+.deck-thumb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 -1px 0 var(--ui-line);
+  pointer-events: none;
+}
+.deck-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.deck-owner {
+  flex: none;
+  width: 230px;
+}
+.deck-owner button {
+  height: 28px;
+  font-size: 13px;
+}
+.deck-owner em {
+  margin-left: 4px;
+  font-style: normal;
+  font-weight: 400;
+  color: var(--ui-muted);
+}
+.deck-search {
+  flex: 1 1 240px;
+}
+.deck-search .icon-btn {
+  width: 24px;
+  height: 24px;
+}
+.deck-sort {
+  flex: none;
+  width: 150px;
+  height: 34px;
+}
+.deck-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 48px 20px;
+  border: 1px dashed var(--ui-line-strong);
+  border-radius: 14px;
+  color: var(--ui-muted);
+  text-align: center;
+}
+.deck-empty p {
+  margin: 0;
+}
+.deck-count {
+  margin: 16px 0 0;
+  font-size: 12.5px;
+  color: var(--ui-muted);
+}
+
+/* ---------- phones: compact top bar, tidy header and toolbar ---------- */
+@media (max-width: 760px) {
+  .sidenav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px 8px;
+  }
+  .sidenav .brand {
+    flex-direction: row;
+    align-items: center;
+    gap: 9px;
+    padding: 0;
+  }
+  .sidenav .brand .brand-mark {
+    margin: 0;
+  }
+  .sidenav .brand .wordmark {
+    font-size: 17px;
+  }
+  .sidenav .brand small {
+    display: none;
+  }
+  .sidenav .whoami {
+    margin: 0 0 0 auto;
+    padding: 0;
+    gap: 6px;
+    border: 0;
+    background: transparent;
+  }
+  .sidenav .whoami-text {
+    display: none;
+  }
+  .sidenav .whoami-avatar {
+    width: 28px;
+    height: 28px;
+  }
+  .sidenav nav {
+    order: 3;
+    flex-basis: 100%;
+    display: flex;
+    gap: 2px;
+    margin: 0 -14px;
+    padding: 2px 14px 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .sidenav nav::-webkit-scrollbar {
+    display: none;
+  }
+  .sidenav nav a {
+    flex: none;
+    height: 32px;
+    font-size: 13px;
+    gap: 7px;
+  }
+  .page-head {
+    align-items: flex-start;
+  }
+  .page-head p {
+    font-size: 14px;
+  }
+  .activity.latest p {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .activity.latest .latest-line {
+    flex-basis: 100%;
+  }
+  .activity.latest time {
+    margin-left: 0;
+  }
+  .activity.latest .see-all {
+    margin-left: auto;
+  }
+  .deck-owner {
+    flex: 1 1 auto;
+    width: auto;
+  }
+  .deck-search {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .deck-sort {
+    width: 140px;
+  }
+}
 .activity-day h2 {
   margin: 24px 0 8px;
   font-size: 13px;

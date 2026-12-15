@@ -394,3 +394,13 @@ export interface DeckVersion {
   /** Number of slides in the snapshot, for the list. */
   slides: number;
 }
+
+/** One deck in the dashboard list: its details plus what the card needs to show its cover slide. */
+export type DeckSummary = Pick<Deck, 'id' | 'title' | 'client' | 'createdBy' | 'createdById' | 'createdVia' | 'updatedAt'> & {
+  theme?: Deck['theme'];
+  settings?: Deck['settings'];
+  /** The first slide shown when presenting. */
+  cover?: Slide;
+  /** Slides shown when presenting. */
+  slideCount?: number;
+};
