@@ -1,12 +1,27 @@
 'use client';
 
 import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from 'react';
-import { ArrowLeft, ArrowRight, Copy, Eye, EyeOff, MoreHorizontal, Plus, Trash2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  ClipboardCopy,
+  ClipboardPaste,
+  Copy,
+  Eye,
+  EyeOff,
+  LayoutTemplate,
+  MoreHorizontal,
+  Plus,
+  Square,
+  Trash2,
+} from 'lucide-react';
 import { settingHiding, type Deck, type Slide } from '@pm-deck/shared';
 import { cls } from './elements';
 import { Thumb } from './Thumb';
 
 const THUMB_W = 148;
+/** A copied slide (filmstrip menu), kept while moving between decks. */
+let slideClip: Slide | null = null;
 const MIME = 'application/x-deck-slide';
 
 export interface SlideStripProps {
@@ -21,6 +36,10 @@ export interface SlideStripProps {
   onSetShown: (id: string, shown: boolean) => void;
   onDelete: (id: string) => void;
   onAdd: () => void;
+  /** Paste a copied slide after the slide at index `after` in deck.slides. */
+  onPaste?: (after: number, slide: Slide) => void;
+  /** Hover + between two slides: a blank slide, or the template picker, at index `at` in deck.slides. */
+  onInsert?: (at: number, kind: 'blank' | 'template') => void;
   /** View only (Viewer role): open slides, nothing else. */
   readOnly?: boolean;
 }
@@ -36,9 +55,13 @@ export function SlideStrip({
   onSetShown,
   onDelete,
   onAdd,
+  onInsert,
+  onPaste,
   readOnly = false,
 }: SlideStripProps) {
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  /** The + between two slides was clicked: where the new slide goes. */
+  const [gap, setGap] = useState<{ at: number; x: number; y: number } | null>(null);
   const [drag, setDrag] = useState<number | null>(null);
   const [drop, setDrop] = useState<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -51,8 +74,11 @@ export function SlideStrip({
   }, [currentId]);
 
   useEffect(() => {
-    if (!menu) return;
-    const close = () => setMenu(null);
+    if (!menu && !gap) return;
+    const close = () => {
+      setMenu(null);
+      setGap(null);
+    };
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
     window.addEventListener('pointerdown', close);
     window.addEventListener('keydown', onKey);
@@ -62,7 +88,7 @@ export function SlideStrip({
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', close);
     };
-  }, [menu]);
+  }, [menu, gap]);
 
   const openMenu = (id: string, e: MouseEvent) => {
     e.preventDefault();
@@ -134,6 +160,28 @@ export function SlideStrip({
               }}
               onContextMenu={(e) => !readOnly && openMenu(s.id, e)}
             >
+              {!readOnly && onInsert && drag === null && (
+                <button
+                  type="button"
+                  className={cls('strip-insert', gap?.at === i && 'on')}
+                  draggable={false}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const r = e.currentTarget.getBoundingClientRect();
+                    setMenu(null);
+                    setGap({ at: i, x: r.left + r.width / 2, y: r.top });
+                  }}
+                  aria-label={
+                    i === 0
+                      ? 'Add a slide at the start'
+                      : `Add a slide between ${deck.slides[i - 1].label} and ${s.label}`
+                  }
+                  title="Add a slide here"
+                >
+                  <Plus size={13} />
+                </button>
+              )}
               {/* A div, not a button: slides contain buttons of their own. */}
               <div
                 role="button"
@@ -191,6 +239,22 @@ export function SlideStrip({
         )}
       </div>
 
+      {gap && onInsert && (
+        <div
+          className="menu strip-gap-menu"
+          role="menu"
+          style={{ left: gap.x, top: gap.y }}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <button type="button" role="menuitem" onClick={() => (onInsert(gap.at, 'blank'), setGap(null))}>
+            <Square size={14} /> Blank slide
+          </button>
+          <button type="button" role="menuitem" onClick={() => (onInsert(gap.at, 'template'), setGap(null))}>
+            <LayoutTemplate size={14} /> From a template…
+          </button>
+        </div>
+      )}
+
       {menu && menuSlide && (
         <div
           className="menu"
@@ -201,6 +265,36 @@ export function SlideStrip({
           <button type="button" role="menuitem" onClick={() => (onDuplicate(menu.id), setMenu(null))}>
             <Copy size={14} /> Duplicate
           </button>
+          {onPaste && (
+            <>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  slideClip = structuredClone(menuSlide);
+                  setMenu(null);
+                }}
+              >
+                <ClipboardCopy size={14} /> Copy slide
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!slideClip}
+                onClick={() => {
+                  if (slideClip) onPaste(menuIndex, structuredClone(slideClip));
+                  setMenu(null);
+                }}
+                title={
+                  slideClip
+                    ? `Paste “${slideClip.label}” after this slide`
+                    : 'Copy a slide first (this or another deck)'
+                }
+              >
+                <ClipboardPaste size={14} /> Paste slide after
+              </button>
+            </>
+          )}
           <button type="button" role="menuitem" onClick={() => (onSetShown(menu.id, !menuShown), setMenu(null))}>
             {menuShown ? <EyeOff size={14} /> : <Eye size={14} />} {menuShown ? 'Hide from deck' : 'Show in deck'}
           </button>

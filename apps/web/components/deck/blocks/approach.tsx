@@ -1,6 +1,7 @@
 'use client';
 
 import type { Content, TextElement } from '@pm-deck/shared';
+import { cardProps } from '../cards';
 import { useSlide } from '../context';
 import { Art, cls, Ico, Img, T } from '../elements';
 import { layoutOf } from '../layouts';
@@ -17,7 +18,7 @@ export function Brief() {
       </div>
       <div className="cards-3 stagger">
         {cards.map((_, i) => (
-          <article key={i} className="card brief-card">
+          <article key={i} className="card brief-card" {...cardProps(cards[i], `cards.${i}`)}>
             <T p={`cards.${i}.name`} as="h3" className="card-title" />
             <span className="eyebrow">They ask</span>
             <T p={`cards.${i}.ask`} />
@@ -43,7 +44,7 @@ export function Tone() {
       </div>
       <div className="cards-2 stagger">
         {options.map((_, i) => (
-          <article key={i} className="card tone-card">
+          <article key={i} className="card tone-card" {...cardProps(options[i], `options.${i}`)}>
             <T p={`options.${i}.label`} className="eyebrow" />
             <T p={`options.${i}.desc`} className="card-title" />
             <T p={`options.${i}.quote`} className="tone-quote" />
@@ -70,7 +71,11 @@ export function WhatWeBuild() {
       </div>
       <div className="cards-3 stagger">
         {options.map((o, i) => (
-          <article key={i} className={cls('card build-card', o.chosen ? 'is-chosen' : 'is-dim')}>
+          <article
+            key={i}
+            className={cls('card build-card', o.chosen ? 'is-chosen' : 'is-dim')}
+            {...cardProps(o, `options.${i}`)}
+          >
             <Ico p={`options.${i}.icon`} size={30} />
             <T p={`options.${i}.name`} as="h3" className="card-title" />
             <T p={`options.${i}.desc`} />
@@ -108,7 +113,7 @@ export function Features() {
       </div>
       <div className="cards-3 stagger">
         {cards.map((_, i) => (
-          <article key={i} className="card feature-card">
+          <article key={i} className="card feature-card" {...cardProps(cards[i], `cards.${i}`)}>
             <Ico p={`cards.${i}.icon`} size={40} />
             <T p={`cards.${i}.value`} className="feature-value" />
             <T p={`cards.${i}.desc`} />

@@ -10,7 +10,7 @@ export const BOX_MIN_WIDTH = 720;
 const SNAP_PX = 6;
 const DRAG_THRESHOLD = 3;
 
-type Handle = 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
+type Handle = 'e' | 'w' | 'n' | 's' | 'ne' | 'nw' | 'se' | 'sw';
 export type GestureKind = 'move' | 'rotate' | Handle;
 
 /** Geometry of an element relative to the slide, in px. w/h are the unrotated size; l/t/r/b the on-screen bounds. */
@@ -152,6 +152,13 @@ export interface TransformerProps {
   /** Selected path and element (frame shows when set). */
   path: string | null;
   element: DeckElement | null;
+  /** Other selected elements (Shift-click): they move along with the dragged one. */
+  group?: string[];
+  /** The selected element is locked: no frame handles, no moving. */
+  locked?: boolean;
+  /** The selection is a whole card: clicks pass through the frame to what is in it. */
+  isItem?: boolean;
+  isAdmin?: boolean;
   typing: boolean;
   getEl: (path: string) => DeckElement | null;
   /** Gesture began (after the drag threshold): take an undo snapshot. */
@@ -160,10 +167,17 @@ export interface TransformerProps {
   onLive: (path: string, el: DeckElement) => void;
   select: (path: string) => void;
   onTypeAt: (path: string, point: { x: number; y: number }) => void;
+  /** A picture was dropped onto a shape: offer to clip it into the shape. Point in client px. */
+  onDropOnShape?: (imagePath: string, shapePath: string, point: { x: number; y: number }) => void;
+  /** Ruler guides (% of the slide): moving snaps to them. */
+  rulerGuides?: { v: number[]; h: number[] };
 }
 
 const HANDLES_W: Handle[] = ['nw', 'ne', 'se', 'sw', 'e', 'w'];
 const HANDLES_S: Handle[] = ['nw', 'ne', 'se', 'sw'];
+const HANDLES_SHAPE: Handle[] = ['nw', 'ne', 'se', 'sw', 'e', 'w', 'n', 's'];
+
+const isLocked = (el: DeckElement, isAdmin: boolean) => !!el.lock && !(el.lock === 'admin' && isAdmin);
 
 /** Selection frame drawn over the selected element: move, resize, rotate, with snap guides. */
 export function Transformer({
@@ -171,12 +185,18 @@ export function Transformer({
   slideRef,
   path,
   element,
+  group = [],
+  locked,
+  isItem,
+  isAdmin = false,
   typing,
   getEl,
   onStart,
   onLive,
   select,
   onTypeAt,
+  onDropOnShape,
+  rulerGuides,
 }: TransformerProps) {
   const [geo, setGeo] = useState<Geo | null>(null);
   const [guides, setGuides] = useState<{ v: number[]; h: number[] }>({
@@ -184,8 +204,9 @@ export function Transformer({
     h: [],
   });
   const [active, setActive] = useState<GestureKind | null>(null);
-  const latest = useRef({ getEl, onStart, onLive, select });
-  latest.current = { getEl, onStart, onLive, select };
+  const latest = useRef({ getEl, onStart, onLive, select, path, group, isAdmin, onDropOnShape, rulerGuides });
+  latest.current = { getEl, onStart, onLive, select, path, group, isAdmin, onDropOnShape, rulerGuides };
+  const [members, setMembers] = useState<Geo[]>([]);
 
   // Follow the element every frame: layout, fonts, scrolling and animations all move it.
   useEffect(() => {
@@ -198,6 +219,10 @@ export function Transformer({
       const s = slideRef.current;
       const g = s ? measure(s, path, latest.current.getEl(path)?.box) : null;
       setGeo((prev) => (same(prev, g) ? prev : g));
+      const ms = s
+        ? latest.current.group.map((p) => measure(s, p, latest.current.getEl(p)?.box)).filter((x): x is Geo => !!x)
+        : [];
+      setMembers((prev) => (prev.length === ms.length && prev.every((x, i) => same(x, ms[i])) ? prev : ms));
       id = requestAnimationFrame(tick);
     };
     tick();
@@ -216,6 +241,19 @@ export function Transformer({
       const g0 = measure(slide, p, el0.box);
       // Narrow slides use the reflowed layout, where boxes don't apply: click still selects.
       if (!g0 || g0.W < BOX_MIN_WIDTH) return;
+      // Locked: the click selects, nothing moves.
+      if (isLocked(el0, latest.current.isAdmin)) return;
+      // Dragging one of several selected elements moves them all.
+      const { path: main, group: extra } = latest.current;
+      const inGroup = !!main && extra.length > 0 && (p === main || extra.includes(p));
+      const mates =
+        kind === 'move' && inGroup
+          ? [main!, ...extra]
+              .filter((q) => q !== p)
+              .map((q) => ({ q, el: latest.current.getEl(q) }))
+              .filter((m): m is { q: string; el: DeckElement } => !!m.el && !isLocked(m.el, latest.current.isAdmin))
+          : [];
+      const mateNodes = mates.map((m) => findNode(slide, m.q)).filter(Boolean) as HTMLElement[];
       // Gallery tiles etc. have their own drag & drop for unselected images.
       if (kind === 'move' && (e.target as HTMLElement).closest('[draggable="true"]')) return;
       e.preventDefault();
@@ -243,11 +281,29 @@ export function Transformer({
         kind === 'move'
           ? Array.from(slide.querySelectorAll('[data-path]'))
               .filter((n) => n !== node && !n.contains(node) && !node.contains(n))
+              .filter((n) => !mateNodes.some((m) => m === n || m.contains(n) || n.contains(m)))
               .map((n) => relRect(n, s0))
               .filter((o) => o.r - o.l > 2 && o.b - o.t > 2)
           : [];
-      const tx = [0, W * 0.07, W / 2, W * 0.93, W, ...others.flatMap((o) => [o.l, (o.l + o.r) / 2, o.r])];
-      const ty = [0, H * 0.07, H / 2, H * 0.9, H, ...others.flatMap((o) => [o.t, (o.t + o.b) / 2, o.b])];
+      const gd = latest.current.rulerGuides;
+      const tx = [
+        0,
+        W * 0.07,
+        W / 2,
+        W * 0.93,
+        W,
+        ...others.flatMap((o) => [o.l, (o.l + o.r) / 2, o.r]),
+        ...(gd?.v ?? []).map((v) => (v / 100) * W),
+      ];
+      const ty = [
+        0,
+        H * 0.07,
+        H / 2,
+        H * 0.9,
+        H,
+        ...others.flatMap((o) => [o.t, (o.t + o.b) / 2, o.b]),
+        ...(gd?.h ?? []).map((v) => (v / 100) * H),
+      ];
       const gx = Array.from({ length: GRID_COLS + 1 }, (_, i) => (i * W) / GRID_COLS);
       const gy = Array.from({ length: GRID_ROWS + 1 }, (_, i) => (i * H) / GRID_ROWS);
       const startRect: Rect = { l: g0.l, t: g0.t, r: g0.r, b: g0.b };
@@ -255,6 +311,22 @@ export function Transformer({
       const obstacles = others.filter((o) => !overlaps(startRect, o) && (o.r - o.l) * (o.b - o.t) < 0.4 * W * H);
       let lastBox: ElementBox = b0;
       let free = false;
+      // A picture (with a source) dragged alone over a shape: the shape lights up; dropping offers to clip.
+      const canClip = kind === 'move' && el0.kind === 'image' && !!el0.src && !mates.length;
+      let target: HTMLElement | null = null;
+      let lastPt = { x: e.clientX, y: e.clientY };
+      const shapeAt = (x: number, y: number) =>
+        (document
+          .elementsFromPoint(x, y)
+          .map((n) => (n as HTMLElement).closest<HTMLElement>('.el-shape[data-path]'))
+          .find((n) => n && n !== node && !node.contains(n) && !n.classList.contains('shape-line')) as HTMLElement | undefined) ??
+        null;
+      const setTarget = (n: HTMLElement | null) => {
+        if (n === target) return;
+        target?.classList.remove('is-drop-target');
+        target = n;
+        target?.classList.add('is-drop-target');
+      };
 
       const onMove = (ev: PointerEvent) => {
         const dx = ev.clientX - px0;
@@ -263,11 +335,15 @@ export function Transformer({
           if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
           started = true;
           latest.current.onStart();
-          latest.current.select(p);
+          if (!inGroup) latest.current.select(p);
           setActive(kind);
         }
 
         if (kind === 'move') {
+          if (canClip) {
+            lastPt = { x: ev.clientX, y: ev.clientY };
+            setTarget(shapeAt(ev.clientX, ev.clientY));
+          }
           let sx = dx;
           let sy = dy;
           let v: number[] = [];
@@ -293,6 +369,14 @@ export function Transformer({
           setGuides({ v, h });
           lastBox = { ...b0, x: x0 + (sx / W) * 100, y: y0 + (sy / H) * 100 };
           live(withBox(el0, lastBox));
+          const ddx = (sx / W) * 100;
+          const ddy = (sy / H) * 100;
+          for (const m of mates) {
+            const mb = m.el.box ?? {};
+            flushSync(() =>
+              latest.current.onLive(m.q, withBox(m.el, { ...mb, x: (mb.x ?? 0) + ddx, y: (mb.y ?? 0) + ddy })),
+            );
+          }
           return;
         }
 
@@ -309,13 +393,18 @@ export function Transformer({
         }
 
         // Resize: work in the element's own (rotated) axes.
-        const hx = kind.includes('e') ? 1 : -1;
+        const hx = kind.includes('e') ? 1 : kind.includes('w') ? -1 : 0;
         const hy = kind.startsWith('n') ? -1 : kind.startsWith('s') ? 1 : 0;
         const ldx = dx * cos + dy * sin;
+        const ldy = -dx * sin + dy * cos;
         const nw = Math.max(W * 0.02, g0.w + hx * ldx);
         const f = nw / g0.w;
         let el1: DeckElement;
-        if (el0.kind === 'icon' || el0.kind === 'button') {
+        if (el0.kind === 'shape') {
+          // Shapes: sides change one dimension, corners both.
+          const nh = Math.max(2, g0.h + hy * ldy);
+          el1 = withBox(el0, { ...b0, w: (nw / W) * 100, h: (nh / H) * 100 });
+        } else if (el0.kind === 'icon' || el0.kind === 'button') {
           el1 = withBox(el0, {
             ...b0,
             scale: clamp((b0.scale ?? 1) * f, 0.2, 6),
@@ -359,8 +448,23 @@ export function Transformer({
         if (!started) return;
         setActive(null);
         setGuides({ v: [], h: [] });
+        const dropShape = target?.getAttribute('data-path');
+        setTarget(null);
+        if (dropShape) {
+          latest.current.onDropOnShape?.(p, dropShape, lastPt);
+          // The picture stays where it was dropped; the click that ends the drag is eaten below.
+        }
         // Dropped on top of another element: slide into the nearest free space (hold Alt to overlap on purpose).
-        if (kind === 'move' && !free && obstacles.length) {
+        // Inserted elements (shapes behind cards, labels on pictures) overlap on purpose: never pushed.
+        // Whole cards too: a resized card overlaps its neighbours on purpose.
+        if (
+          kind === 'move' &&
+          !dropShape &&
+          !free &&
+          obstacles.length &&
+          !p.startsWith('_free.') &&
+          !node.hasAttribute('data-item')
+        ) {
           const spot = freeSpot(relRect(node, slide.getBoundingClientRect()), obstacles, W, H, W * 0.012);
           if (spot && (spot[0] || spot[1])) {
             node.classList.add('is-settling');
@@ -390,9 +494,14 @@ export function Transformer({
   };
 
   if (!path || !element || !geo) return null;
-  const wide = geo.W >= BOX_MIN_WIDTH;
+  const wide = geo.W >= BOX_MIN_WIDTH && !locked;
   const rot = element.box?.rotate ?? 0;
-  const handles = element.kind === 'icon' || element.kind === 'button' ? HANDLES_S : HANDLES_W;
+  const handles =
+    element.kind === 'shape'
+      ? HANDLES_SHAPE
+      : element.kind === 'icon' || element.kind === 'button'
+        ? HANDLES_S
+        : HANDLES_W;
   const start = (kind: GestureKind) => (e: RPointerEvent<HTMLElement>) => startRef.current(kind, e, path);
 
   return (
@@ -400,10 +509,19 @@ export function Transformer({
       className={cls(
         'xf',
         typing && 'is-typing',
+        locked && 'is-locked',
+        isItem && 'is-item',
         active && `is-${active === 'move' || active === 'rotate' ? active : 'resize'}`,
       )}
       aria-hidden
     >
+      {members.map((m, i) => (
+        <span
+          key={`m${i}`}
+          className="xf-member"
+          style={{ left: m.cx - m.w / 2, top: m.cy - m.h / 2, width: m.w, height: m.h }}
+        />
+      ))}
       {guides.v.map((x) => (
         <span key={`v${x}`} className="xf-guide v" style={{ left: x }} />
       ))}
@@ -423,7 +541,11 @@ export function Transformer({
         onClick={(e) => e.stopPropagation()}
         onDoubleClick={(e) => {
           e.stopPropagation();
+          if (locked) return;
           if (element.kind === 'text') onTypeAt(path, { x: e.clientX, y: e.clientY });
+          // A shape takes text: double-click types into it.
+          else if (element.kind === 'shape' && element.shape !== 'line')
+            onTypeAt(`${path}.text`, { x: e.clientX, y: e.clientY });
         }}
       >
         {wide && !typing && (

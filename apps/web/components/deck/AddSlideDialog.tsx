@@ -40,7 +40,10 @@ export function AddSlideDialog({
         <header className="modal-head">
           <div>
             <h2 id="add-slide-title">Add a slide</h2>
-            <p>It goes after the slide you have open. Client-specific slides start with placeholder text.</p>
+            <p>
+              It goes after the slide you have open, or where you clicked +. Client-specific slides start with
+              placeholder text.
+            </p>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
             <X size={18} />

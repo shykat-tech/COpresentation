@@ -1,29 +1,54 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import {
+  CARD_KEY,
+  DEFAULT_SCENE,
+  FREE_KEY,
+  ITEM_BOX_KEY,
+  duplicateItem,
   getAt,
   isElement,
+  itemLevels,
+  keepMeta,
+  cleanBox,
+  moveItem,
+  removeItem,
   resolveLayer,
+  retarget,
   setAt,
+  slideSteps,
+  styleAllText,
+  appendItem,
   withBox,
+  type CardStyle,
   type Content,
   type ContentNode,
   type Deck,
   type DeckElement,
+  type ElementBox,
+  type ElementLock,
+  type ImageElement,
+  type ShapeElement,
+  type SceneSettings,
   type Slide,
   type TextElement,
+  type TextStyle,
 } from '@pm-deck/shared';
 import { api } from '@/lib/api';
 import { BLOCKS } from './blocks';
 import { SlideContext, type SlideCtx } from './context';
 import { EditBar } from './EditBar';
-import { cls } from './elements';
+import { cls, FreeLayer } from './elements';
+import { cardVars } from './cards';
+import { newFreeElement, type InsertKind } from './insert';
 import { ImmersiveBackdrop } from './ImmersiveBackdrop';
 import { backdropProps, slideTheme } from './theme';
 import { CropOverlay } from './CropOverlay';
 import { layoutOf } from './layouts';
 import { BOX_MIN_WIDTH, findNode, Transformer, type TransformerApi } from './Transformer';
+import { Rulers, useRulers } from './Rulers';
 
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
@@ -76,6 +101,113 @@ export interface SlideViewProps {
   still?: boolean;
   /** Presenting: the live background is drawn by the stage behind the slide (one that keeps running). */
   sceneOutside?: boolean;
+  /** Presenting with animations: click steps revealed so far (unset = no animations, everything shown). */
+  step?: number;
+  /** The person editing is an admin (may set and change brand locks). */
+  isAdmin?: boolean;
+  /** "Apply to all in the deck": the editor runs this over every slide's content. */
+  onApplyDeck?: (fn: (content: Content) => Content) => void;
+  /** Background selected and moved, resized or recolored on the slide: saves the slide's scene. */
+  onScene?: (scene: SceneSettings) => void;
+}
+
+/** What the edit bar shows while the slide's background scene is selected. */
+export interface BackgroundActions {
+  zoom: number;
+  moved: boolean;
+  color?: string;
+  setZoom: (zoom: number) => void;
+  reset: () => void;
+  setColor: (color: string | undefined) => void;
+}
+
+const ZOOM_MIN = 0.3;
+const ZOOM_MAX = 3;
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/** A whole card / item (an object in a content array, drawn by the block with `cardProps`). */
+function isItemPath(content: Content, path: string | null): path is string {
+  if (!path) return false;
+  const n = getAt(content, path);
+  return (
+    !!n && typeof n === 'object' && !Array.isArray(n) && !isElement(n) && itemLevels(content, path)[0]?.path === path
+  );
+}
+/** A card framed like a shape (corner and side handles: width and height), its box kept on the item. */
+const itemTarget = (item: Content): DeckElement =>
+  ({ kind: 'shape', shape: 'rect', fill: '', box: item[ITEM_BOX_KEY] as ElementBox | undefined }) as DeckElement;
+/** The card container under a pointer, when the pointer is on the card itself (not on a text or picture in it). */
+const itemUnder = (t: EventTarget | null) => {
+  const n = t instanceof Element ? t.closest('[data-path]') : null;
+  return n?.hasAttribute('data-item') ? n.getAttribute('data-path') : null;
+};
+
+/** A click that landed on the slide itself, not on one of its elements or the editing chrome. */
+const onEmpty = (t: EventTarget | null) =>
+  t instanceof Element && !t.closest('[data-path], .xf, .crop-overlay, .el-link, button, input, select, textarea, a');
+
+/** Copied style (Ctrl+Alt+C), kept while moving between slides. */
+let styleClip:
+  | { kind: 'text'; style?: TextStyle }
+  | { kind: 'image'; fx?: import('@pm-deck/shared').ImageFx }
+  | { kind: 'shape'; fill: string; stroke?: string; strokeW?: number; radius?: number }
+  | null = null;
+
+/**
+ * Copied elements or card (Ctrl+C / Ctrl+X), kept while moving between slides and decks. Elements paste as free
+ * elements where they were on their slide; a card pastes into a slide with the same kind of cards.
+ */
+type ElementClip =
+  | {
+      kind: 'elements';
+      items: { el: DeckElement; box: ElementBox }[];
+      from: string;
+      text: string;
+      /** Pastes so far per slide, so each next copy shows a little lower right. */
+      pasted: Record<string, number>;
+    }
+  | { kind: 'item'; array: string; item: Content; from: string; text: string };
+let elementClip: ElementClip | null = null;
+const CLIP_MIME = 'application/x-copresentation';
+/** Plain text of copied things, for pasting outside the app. */
+function clipText(nodes: ContentNode[]): string {
+  return nodes.flatMap((n) => slideText(n)).join('\n');
+}
+
+export type AlignKind = 'left' | 'hcenter' | 'right' | 'top' | 'vcenter' | 'bottom';
+
+/** Everything the edit bar can do beyond changing the selected element itself. */
+export interface EditActions {
+  /** Arrays the element sits in (cards, steps…), innermost first. */
+  items: ReturnType<typeof itemLevels>;
+  item: (level: number, op: 'duplicate' | 'remove' | 'up' | 'down') => void;
+  /** The item's own card look (when the slide draws that item as a card). */
+  card: { path: string; style?: CardStyle } | null;
+  setCard: (style: CardStyle | undefined) => void;
+  /** The selection is a free element (Insert menu). */
+  free: boolean;
+  duplicateFree: () => void;
+  removeFree: () => void;
+  insert: (kind: InsertKind) => void;
+  setHidden: (hidden: boolean) => void;
+  setLock: (lock: ElementLock | undefined) => void;
+  isAdmin: boolean;
+  multi: string[];
+  align: (kind: AlignKind) => void;
+  distribute: (axis: 'h' | 'v') => void;
+  copyStyle: () => void;
+  pasteStyle: (() => void) | null;
+  applySlide: (() => void) | null;
+  applyDeck: (() => void) | null;
+  slideIds: { id: string; label: string; n: number }[];
+  /** Click number a new "on click" animation gets. */
+  nextStep: number;
+  /** Copy / cut the selection, paste what was copied (on this or any other slide). */
+  copy: () => void;
+  cut: () => void;
+  paste: (() => void) | null;
+  /** The selected shape holds a picture: take it out as its own picture, on top of the shape. */
+  unclip?: () => void;
 }
 
 /** Edits are saved this long after the last change. */
@@ -102,6 +234,10 @@ export function SlideView({
   goTo,
   still,
   sceneOutside,
+  step,
+  isAdmin = false,
+  onApplyDeck,
+  onScene,
 }: SlideViewProps) {
   // The editable slide keeps a local working copy (fast while dragging) that autosaves into the deck.
   const [draft, setDraft] = useState<Content>(slide.content);
@@ -112,6 +248,9 @@ export function SlideView({
   const onCommitRef = useRef(onCommit);
   onCommitRef.current = onCommit;
   const [selected, setSelected] = useState<string | null>(null);
+  /** Shift-selected elements besides `selected`. */
+  const [multi, setMulti] = useState<string[]>([]);
+  const [, setClipTick] = useState(0);
   const [editingPath, setEditingPath] = useState<string | null>(null);
   /** Image being cropped (crop mode). */
   const [cropping, setCropping] = useState<string | null>(null);
@@ -123,11 +262,34 @@ export function SlideView({
   const future = useRef<Content[]>([]);
   const [, setHistoryTick] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  /** Rulers + guides (Shift+R), per deck, remembered in this browser. */
+  const rulers = useRulers(deck.id);
+  const showRulers = editable && rulers.on;
+  useEffect(() => {
+    if (!editable) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.key.toLowerCase() !== 'r') return;
+      if (isTyping(e.target) || isTyping(document.activeElement)) return;
+      e.preventDefault();
+      rulers.toggle();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [editable, rulers.toggle]);
 
   const content = editable ? draft : slide.content;
   const layer = resolveLayer(deck, slide);
   const theme = useMemo(() => slideTheme(deck, slide), [deck, slide]);
-  const scene = useMemo(() => backdropProps(deck, slide, theme), [deck, slide, theme]);
+  const sceneBase = useMemo(() => backdropProps(deck, slide, theme), [deck, slide, theme]);
+  /** The background scene is selected (click on an empty part of an Immersive slide). */
+  const [bgSel, setBgSel] = useState(false);
+  /** Scene placement while it is being dragged (saved on release). */
+  const [liveScene, setLiveScene] = useState<{ x: number; y: number } | null>(null);
+  const scene = sceneBase && liveScene ? { ...sceneBase, ...liveScene } : sceneBase;
+  const sceneSettings: SceneSettings = { ...DEFAULT_SCENE, ...(typeof slide.scene === 'object' ? slide.scene : {}) };
+  const sceneRef = useRef(sceneSettings);
+  sceneRef.current = sceneSettings;
+  const canBg = editable && !!sceneBase && !!onScene;
 
   const flush = useCallback(() => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -188,6 +350,18 @@ export function SlideView({
     [snapshot],
   );
 
+  /** Replace the whole working copy (item and free-element operations) as one undo step. */
+  const replace = useCallback(
+    (next: Content) => {
+      if (next === draftRef.current) return;
+      snapshot();
+      draftRef.current = next;
+      setDraft(next);
+      setError(null);
+    },
+    [snapshot],
+  );
+
   const travel = useCallback((from: typeof past, to: typeof past) => {
     if (!from.current.length) return;
     to.current.push(draftRef.current);
@@ -201,9 +375,21 @@ export function SlideView({
   const redo = useCallback(() => travel(future, past), [travel]);
 
   const startTyping = useCallback((path: string | null, point?: { x: number; y: number }) => {
+    // Typing into a shape: its text is made on the first double-click, the shape stays selected.
+    const owner = path?.endsWith('.text') ? path.slice(0, -5) : null;
+    const shape = owner ? getAt(draftRef.current, owner) : null;
+    const inShape = isElement(shape) && shape.kind === 'shape';
+    if (path && inShape && !shape.text) {
+      past.current.push(draftRef.current);
+      future.current = [];
+      const next = setAt(draftRef.current, path, { kind: 'text', role: 'body', value: '' });
+      draftRef.current = next;
+      setDraft(next);
+    }
     setEditingPath(path);
     if (!path) return;
-    setSelected(path);
+    setSelected(inShape ? owner : path);
+    setBgSel(false);
     requestAnimationFrame(() => {
       const node = slideRef.current && findNode(slideRef.current, path);
       if (node) placeCaret(node, point);
@@ -218,11 +404,27 @@ export function SlideView({
     editable,
     visible,
     selectedPath: editable ? selected : null,
-    select: (path) => {
+    multi: editable ? multi : [],
+    select: (path, additive) => {
+      if (additive && path && selected && path !== selected) {
+        setMulti((m) => (m.includes(path) ? m.filter((x) => x !== path) : [...m, path]));
+        setEditingPath(null);
+        return;
+      }
+      if (additive && path && path === selected && multi.length) {
+        // Shift-click the main one again: drop it, the next one leads.
+        setSelected(multi[0]);
+        setMulti(multi.slice(1));
+        return;
+      }
       setSelected(path);
+      if (path) setBgSel(false);
+      if (!path || !multi.includes(path)) setMulti([]);
       if (path !== editingPath) setEditingPath(null);
       setError(null);
     },
+    animate: !editable && !still && step !== undefined,
+    step: step ?? Number.POSITIVE_INFINITY,
     update,
     editingPath: editable ? editingPath : null,
     setEditing: startTyping,
@@ -233,8 +435,26 @@ export function SlideView({
 
   const selectedEl = selected ? (getAt(content, selected) as ContentNode) : null;
   const element = isElement(selectedEl) ? selectedEl : null;
+  /** A whole card is selected (moved / resized as one). */
+  const selectedItem = editable && !element && isItemPath(content, selected) ? (selectedEl as Content) : null;
+  const itemEl = selectedItem ? itemTarget(selectedItem) : null;
+  /** Write a card's box (live while dragging, or as one undo step). */
+  const setItemBox = useCallback(
+    (path: string, box: ElementBox | undefined, transient = false) => {
+      const item = getAt(draftRef.current, path) as Content | undefined;
+      if (!item) return;
+      const next = { ...item };
+      const clean = cleanBox(box);
+      if (clean) next[ITEM_BOX_KEY] = clean as unknown as ContentNode;
+      else delete next[ITEM_BOX_KEY];
+      update(path, next, transient);
+    },
+    [update],
+  );
   const elementRef = useRef(element);
   elementRef.current = element;
+  const multiRef = useRef(multi);
+  multiRef.current = multi;
   // Crop mode ends when the selection moves on.
   useEffect(() => {
     if (cropping && cropping !== selected) setCropping(null);
@@ -243,6 +463,628 @@ export function SlideView({
 
   const croppingRef = useRef(cropping);
   croppingRef.current = cropping;
+
+  // ---------- items, free elements, locks, styles ----------
+
+  const levels = useMemo(() => (selected && editable ? itemLevels(draft, selected) : []), [draft, selected, editable]);
+  const isFree = !!selected && selected.startsWith(`${FREE_KEY}.`) && selected.split('.').length === 2;
+  const elementLocked = !!element?.lock && !(element.lock === 'admin' && isAdmin);
+
+  const itemOp = useCallback(
+    (level: number, op: 'duplicate' | 'remove' | 'up' | 'down') => {
+      const lv = levels[level];
+      if (!lv || !selected) return;
+      const cur = draftRef.current;
+      if (op === 'duplicate') {
+        replace(duplicateItem(cur, lv.array, lv.index));
+        setSelected(retarget(selected, lv.path, lv.array, lv.index + 1));
+      } else if (op === 'remove') {
+        replace(removeItem(cur, lv.array, lv.index));
+        setSelected(null);
+      } else {
+        const to = lv.index + (op === 'up' ? -1 : 1);
+        replace(moveItem(cur, lv.array, lv.index, to));
+        setSelected(retarget(selected, lv.path, lv.array, to));
+      }
+      setMulti([]);
+      setEditingPath(null);
+    },
+    [levels, selected, replace],
+  );
+
+  const freeList = () => (getAt(draftRef.current, FREE_KEY) as DeckElement[] | undefined) ?? [];
+  const insert = useCallback(
+    (kind: InsertKind, at?: { x: number; y: number }) => {
+      const list = freeList();
+      const el = newFreeElement(kind, list.length);
+      // Double-click on the slide: the text starts where the pointer is.
+      if (at && el.box)
+        el.box = { ...el.box, x: clamp(at.x - 1, 0, 100 - (el.box.w ?? 20)), y: clamp(at.y - 3, 0, 94) };
+      setBgSel(false);
+      replace(setAt(draftRef.current, FREE_KEY, [...list, el]));
+      setSelected(`${FREE_KEY}.${list.length}`);
+      setMulti([]);
+      // New text starts typing with its placeholder selected, so the first keystroke replaces it.
+      if (el.kind === 'text')
+        requestAnimationFrame(() => {
+          const path = `${FREE_KEY}.${list.length}`;
+          startTyping(path);
+          requestAnimationFrame(() => {
+            const node = slideRef.current && findNode(slideRef.current, path);
+            const sel = window.getSelection();
+            if (!node || !sel) return;
+            const r = document.createRange();
+            r.selectNodeContents(node);
+            sel.removeAllRanges();
+            sel.addRange(r);
+          });
+        });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [replace],
+  );
+  const duplicateFree = useCallback(() => {
+    if (!selected || !isFree || !element) return;
+    const list = freeList();
+    const b = element.box ?? {};
+    const copy = withBox(structuredClone(element), { ...b, x: (b.x ?? 0) + 2, y: (b.y ?? 0) + 3 });
+    if (copy.lock) delete copy.lock;
+    replace(setAt(draftRef.current, FREE_KEY, [...list, copy]));
+    setSelected(`${FREE_KEY}.${list.length}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected, isFree, element, replace]);
+  const removeFree = useCallback(() => {
+    if (!selected || !isFree) return;
+    const i = Number(selected.split('.')[1]);
+    const list = freeList().filter((_, j) => j !== i);
+    const next = { ...draftRef.current };
+    if (list.length) next[FREE_KEY] = list;
+    else delete next[FREE_KEY];
+    replace(next);
+    setSelected(null);
+    setMulti([]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected, isFree, replace]);
+
+  /** Every selected path (main one first), without locked ones. */
+  const group = useCallback(
+    () =>
+      [selected, ...multi].filter((p): p is string => {
+        if (!p) return false;
+        const n = getAt(draftRef.current, p);
+        return isElement(n) && !(n.lock && !(n.lock === 'admin' && isAdmin));
+      }),
+    [selected, multi, isAdmin],
+  );
+
+  const setHidden = useCallback(
+    (hidden: boolean) => {
+      let next = draftRef.current;
+      for (const p of group()) {
+        const n = getAt(next, p) as DeckElement;
+        const el = { ...n };
+        if (hidden) el.hidden = true;
+        else delete el.hidden;
+        next = setAt(next, p, el);
+      }
+      replace(next);
+    },
+    [group, replace],
+  );
+
+  const setLock = useCallback(
+    (lock: ElementLock | undefined) => {
+      let next = draftRef.current;
+      for (const p of [selected, ...multi]) {
+        const n = p ? getAt(next, p) : undefined;
+        if (!p || !isElement(n)) continue;
+        // Brand locks are for admins to set and lift.
+        if ((n.lock === 'admin' || lock === 'admin') && !isAdmin) continue;
+        const el = { ...n };
+        if (lock) el.lock = lock;
+        else delete el.lock;
+        next = setAt(next, p, el);
+      }
+      replace(next);
+    },
+    [selected, multi, isAdmin, replace],
+  );
+
+  /** Rect of an element relative to the slide, in px. */
+  const rectOf = (p: string) => {
+    const slideEl = slideRef.current;
+    const node = slideEl && findNode(slideEl, p);
+    if (!slideEl || !node) return null;
+    const s0 = slideEl.getBoundingClientRect();
+    const r = node.getBoundingClientRect();
+    return {
+      l: r.left - s0.left,
+      t: r.top - s0.top,
+      r: r.right - s0.left,
+      b: r.bottom - s0.top,
+      W: s0.width,
+      H: s0.height,
+    };
+  };
+  const nudgeAll = (moves: { p: string; dx: number; dy: number }[]) => {
+    let next = draftRef.current;
+    for (const { p, dx, dy } of moves) {
+      const n = getAt(next, p);
+      if (!isElement(n) || (!dx && !dy)) continue;
+      const b = n.box ?? {};
+      next = setAt(next, p, withBox(n, { ...b, x: (b.x ?? 0) + dx, y: (b.y ?? 0) + dy }));
+    }
+    replace(next);
+  };
+  const align = (kind: AlignKind) => {
+    const rs = group()
+      .map((p) => ({ p, r: rectOf(p) }))
+      .filter((x): x is { p: string; r: NonNullable<ReturnType<typeof rectOf>> } => !!x.r);
+    if (rs.length < 2) return;
+    const L = Math.min(...rs.map((x) => x.r.l));
+    const R = Math.max(...rs.map((x) => x.r.r));
+    const T = Math.min(...rs.map((x) => x.r.t));
+    const B = Math.max(...rs.map((x) => x.r.b));
+    const { W, H } = rs[0].r;
+    nudgeAll(
+      rs.map(({ p, r }) => {
+        const px =
+          kind === 'left'
+            ? L - r.l
+            : kind === 'right'
+              ? R - r.r
+              : kind === 'hcenter'
+                ? (L + R) / 2 - (r.l + r.r) / 2
+                : 0;
+        const py =
+          kind === 'top'
+            ? T - r.t
+            : kind === 'bottom'
+              ? B - r.b
+              : kind === 'vcenter'
+                ? (T + B) / 2 - (r.t + r.b) / 2
+                : 0;
+        return { p, dx: (px / W) * 100, dy: (py / H) * 100 };
+      }),
+    );
+  };
+  const distribute = (axis: 'h' | 'v') => {
+    const rs = group()
+      .map((p) => ({ p, r: rectOf(p) }))
+      .filter((x): x is { p: string; r: NonNullable<ReturnType<typeof rectOf>> } => !!x.r);
+    if (rs.length < 3) return;
+    const { W, H } = rs[0].r;
+    const lo = (x: (typeof rs)[number]) => (axis === 'h' ? x.r.l : x.r.t);
+    const size = (x: (typeof rs)[number]) => (axis === 'h' ? x.r.r - x.r.l : x.r.b - x.r.t);
+    const sorted = [...rs].sort((a, b) => lo(a) - lo(b));
+    const first = sorted[0];
+    const last = sorted[sorted.length - 1];
+    const total = lo(last) + size(last) - lo(first);
+    const gap = (total - sorted.reduce((sum, x) => sum + size(x), 0)) / (sorted.length - 1);
+    let at = lo(first);
+    nudgeAll(
+      sorted.map((x) => {
+        const d = at - lo(x);
+        at += size(x) + gap;
+        return axis === 'h' ? { p: x.p, dx: (d / W) * 100, dy: 0 } : { p: x.p, dx: 0, dy: (d / H) * 100 };
+      }),
+    );
+  };
+
+  const copyStyle = useCallback(() => {
+    if (!element) return;
+    if (element.kind === 'text') styleClip = { kind: 'text', style: element.style };
+    else if (element.kind === 'image') styleClip = { kind: 'image', fx: element.fx };
+    else if (element.kind === 'shape')
+      styleClip = {
+        kind: 'shape',
+        fill: element.fill,
+        stroke: element.stroke,
+        strokeW: element.strokeW,
+        radius: element.radius,
+      };
+    setClipTick((n) => n + 1);
+  }, [element]);
+  const canPaste = !!styleClip && !!element && styleClip.kind === element.kind;
+  const pasteStyle = useCallback(() => {
+    const clip = styleClip;
+    if (!clip) return;
+    let next = draftRef.current;
+    for (const p of group()) {
+      const n = getAt(next, p);
+      if (!isElement(n) || n.kind !== clip.kind) continue;
+      if (clip.kind === 'text' && n.kind === 'text') {
+        const t: TextElement = { ...n };
+        if (clip.style) t.style = { ...clip.style };
+        else delete t.style;
+        next = setAt(next, p, t);
+      } else if (clip.kind === 'image' && n.kind === 'image') {
+        const im = { ...n };
+        if (clip.fx) im.fx = { ...clip.fx };
+        else delete im.fx;
+        next = setAt(next, p, im);
+      } else if (clip.kind === 'shape' && n.kind === 'shape') {
+        next = setAt(next, p, {
+          ...n,
+          fill: clip.fill,
+          stroke: clip.stroke,
+          strokeW: clip.strokeW,
+          radius: clip.radius,
+        });
+      }
+    }
+    replace(next);
+  }, [group, replace]);
+  const applySlide =
+    element?.kind === 'text' ? () => replace(styleAllText(draftRef.current, element.role, element.style)) : null;
+  const applyDeck =
+    element?.kind === 'text' && onApplyDeck
+      ? () => {
+          const { role, style } = element;
+          // Save this slide first; the editor then rewrites every slide (this one included).
+          flush();
+          onApplyDeck((c) => styleAllText(c, role, style));
+        }
+      : null;
+
+  // ---------- copy / cut / paste (elements and cards, across slides) ----------
+
+  /** Where an element sits on the slide, as a free element's box (% of the slide). */
+  const boxFor = (p: string, el: DeckElement): ElementBox => {
+    if (p.startsWith(`${FREE_KEY}.`)) return { ...(el.box ?? {}) };
+    const slideEl = slideRef.current;
+    const node = slideEl && findNode(slideEl, p);
+    if (!slideEl || !node) return { x: 30, y: 40, w: 40 };
+    const s = slideEl.getBoundingClientRect();
+    const r = node.getBoundingClientRect();
+    const b: ElementBox = {
+      x: ((r.left - s.left) / s.width) * 100,
+      y: ((r.top - s.top) / s.height) * 100,
+      rotate: el.box?.rotate,
+      scale: el.box?.scale,
+      opacity: el.box?.opacity,
+    };
+    if (el.kind === 'text' || el.kind === 'image' || el.kind === 'lineart') b.w = (r.width / s.width) * 100;
+    if (el.kind === 'shape') {
+      b.w = (r.width / s.width) * 100;
+      b.h = (r.height / s.height) * 100;
+    }
+    return b;
+  };
+
+  /** Copy the selection: the selected elements, or the selected card. */
+  const copySelection = (): boolean => {
+    if (!selected) return false;
+    if (selectedItem && levels[0]) {
+      elementClip = {
+        kind: 'item',
+        array: levels[0].array,
+        item: structuredClone(selectedItem),
+        from: slide.id,
+        text: clipText([selectedItem as ContentNode]),
+      };
+      setClipTick((n) => n + 1);
+      return true;
+    }
+    const items = [selected, ...multi]
+      .map((p) => ({ p, n: getAt(draftRef.current, p) }))
+      .filter((x): x is { p: string; n: DeckElement } => isElement(x.n))
+      .map(({ p, n }) => {
+        const el = structuredClone(n);
+        delete el.hidden;
+        delete el.lock;
+        return { el, box: boxFor(p, n) };
+      });
+    if (!items.length) return false;
+    elementClip = { kind: 'elements', items, from: slide.id, text: clipText(items.map((i) => i.el)), pasted: {} };
+    setClipTick((n) => n + 1);
+    return true;
+  };
+
+  const cutSelection = (): boolean => {
+    if (!copySelection()) return false;
+    if (selectedItem) itemOp(0, 'remove');
+    else if (isFree && !elementLocked) removeFree();
+    else if (!elementLocked) setHidden(true);
+    return true;
+  };
+
+  /** Paste what was copied. Elements become free elements; a card joins the same kind of cards. */
+  const pasteClip = (): boolean => {
+    const clip = elementClip;
+    if (!clip) return false;
+    if (clip.kind === 'item') {
+      const arr = getAt(draftRef.current, clip.array);
+      // Only where the cards have the same fields (a stat card doesn't fit among brief cards).
+      const fields = (n: unknown) =>
+        Object.keys((n as Content) ?? {})
+          .filter((k) => !k.startsWith('_'))
+          .sort()
+          .join();
+      if (!Array.isArray(arr) || (arr.length > 0 && fields(arr[0]) !== fields(clip.item))) {
+        setError('That card only pastes into a slide with the same kind of cards.');
+        return true;
+      }
+      replace(appendItem(draftRef.current, clip.array, clip.item));
+      setSelected(`${clip.array}.${arr.length}`);
+      setMulti([]);
+      return true;
+    }
+    // Each paste a little lower right of the last one (the first on its own slide too), so it shows.
+    const n = clip.pasted[slide.id] ?? 0;
+    clip.pasted[slide.id] = n + 1;
+    const step = clip.from === slide.id ? n + 1 : n;
+    const list = freeList();
+    const added = clip.items.map(({ el, box }) => {
+      const copy = structuredClone(el);
+      return withBox(copy, { ...box, x: (box.x ?? 0) + step * 2, y: (box.y ?? 0) + step * 3 });
+    });
+    replace(setAt(draftRef.current, FREE_KEY, [...list, ...added]));
+    setSelected(`${FREE_KEY}.${list.length}`);
+    setMulti(added.slice(1).map((_, i) => `${FREE_KEY}.${list.length + i + 1}`));
+    setEditingPath(null);
+    return true;
+  };
+
+  /** Text from outside the app: a new text box. */
+  const pasteText = (text: string) => {
+    const list = freeList();
+    const el = newFreeElement('text', list.length) as TextElement;
+    replace(setAt(draftRef.current, FREE_KEY, [...list, { ...el, value: text.trim().slice(0, 4000) }]));
+    setSelected(`${FREE_KEY}.${list.length}`);
+    setMulti([]);
+  };
+
+  /** A picture file from outside the app: uploaded (inline data URL when there's no storage). */
+  const uploadFile = (file: File) =>
+    new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const dataUrl = String(reader.result);
+        try {
+          resolve((await api.uploadImage(dataUrl)).url);
+        } catch {
+          resolve(dataUrl);
+        }
+      };
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+
+  /** A new free picture, centred on a point of the slide (% of width / height) when given. */
+  const addPicture = (src: string, at?: { x: number; y: number }) => {
+    const list = freeList();
+    const el = newFreeElement('image', list.length);
+    if (at && el.box) {
+      const w = el.box.w ?? 32;
+      el.box = { ...el.box, x: clamp(at.x - w / 2, 0, 100 - w), y: clamp(at.y - 18, 0, 80) };
+    }
+    replace(setAt(draftRef.current, FREE_KEY, [...list, { ...el, src } as DeckElement]));
+    setSelected(`${FREE_KEY}.${list.length}`);
+    setMulti([]);
+  };
+
+  /** A picture from outside the app (screenshot, copied image): uploaded, then a new image. */
+  const pasteImage = (file: File) => {
+    void uploadFile(file).then((src) => addPicture(src));
+  };
+
+  /**
+   * Put a picture into a shape (clipped to it). From the slide (imagePath): a free picture leaves the slide,
+   * a template one is switched off and goes back where it was. From outside (src): only the shape changes.
+   */
+  const clipIntoShape = (shapePath: string, from: { imagePath: string } | { src: string }) => {
+    let next = draftRef.current;
+    const shape = getAt(next, shapePath) as ShapeElement | undefined;
+    if (!shape || shape.kind !== 'shape') return;
+    let pic: NonNullable<ShapeElement['image']>;
+    let target = shapePath;
+    if ('src' in from) pic = { src: from.src };
+    else {
+      const img = getAt(next, from.imagePath) as ImageElement | undefined;
+      if (!img || img.kind !== 'image' || !img.src) return;
+      pic = { src: img.src, ...(img.alt ? { alt: img.alt } : {}), ...(img.crop ? { crop: img.crop } : {}) };
+      const fi = from.imagePath.match(/^_free\.(\d+)$/);
+      if (fi) {
+        const i = Number(fi[1]);
+        const list = (getAt(next, FREE_KEY) as DeckElement[]).filter((_, j) => j !== i);
+        next = { ...next };
+        if (list.length) next[FREE_KEY] = list;
+        else delete next[FREE_KEY];
+        const si = shapePath.match(/^_free\.(\d+)$/);
+        if (si && Number(si[1]) > i) target = `${FREE_KEY}.${Number(si[1]) - 1}`;
+      } else {
+        // Before the drag (the gesture's undo step): where the template picture sat.
+        const before = past.current[past.current.length - 1];
+        const box = before ? (getAt(before, from.imagePath) as ImageElement | undefined)?.box : img.box;
+        next = setAt(next, from.imagePath, withBox({ ...img, hidden: true }, box ?? {}));
+      }
+    }
+    next = setAt(next, target, { ...shape, image: pic });
+    replace(next);
+    setSelected(target);
+    setMulti([]);
+    setEditingPath(null);
+  };
+
+  /** The offer shown where a picture was dropped on a shape. Point in % of the slide. */
+  const [clipOffer, setClipOffer] = useState<{
+    shape: string;
+    from: { imagePath: string } | { src: string };
+    x: number;
+    y: number;
+  } | null>(null);
+  const offerClip = (shape: string, from: { imagePath: string } | { src: string }, pt: { x: number; y: number }) => {
+    const r = slideRef.current?.getBoundingClientRect();
+    if (!r) return;
+    setClipOffer({ shape, from, x: ((pt.x - r.left) / r.width) * 100, y: ((pt.y - r.top) / r.height) * 100 });
+  };
+  useEffect(() => {
+    if (!clipOffer) return;
+    const close = (e: KeyboardEvent) => e.key === 'Escape' && setClipOffer(null);
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [clipOffer]);
+
+  /** Files dragged in from the desktop: over a shape it lights up; dropped there = offer to clip, elsewhere = a picture. */
+  const dropTarget = useRef<HTMLElement | null>(null);
+  const markDrop = (n: HTMLElement | null) => {
+    if (dropTarget.current === n) return;
+    dropTarget.current?.classList.remove('is-drop-target');
+    dropTarget.current = n;
+    n?.classList.add('is-drop-target');
+  };
+  /** A shape (clip target) or a picture (its picture gets replaced) under the pointer. */
+  const shapeUnder = (x: number, y: number) =>
+    document
+      .elementsFromPoint(x, y)
+      .map((n) => (n as HTMLElement).closest<HTMLElement>('.el-shape[data-path], .el-image[data-path]'))
+      .find((n) => n && !n.classList.contains('shape-line')) ?? null;
+  const onFileDragOver = (e: React.DragEvent<HTMLElement>) => {
+    if (!editable || !Array.from(e.dataTransfer.types).includes('Files')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    markDrop(shapeUnder(e.clientX, e.clientY));
+  };
+  const onFileDrop = (e: React.DragEvent<HTMLElement>) => {
+    if (!editable) return;
+    const file = Array.from(e.dataTransfer.files).find((f) => f.type.startsWith('image/'));
+    const hit = dropTarget.current;
+    const shape = hit?.classList.contains('el-shape') ? hit.getAttribute('data-path') : null;
+    const onImage = hit?.classList.contains('el-image') ? hit.getAttribute('data-path') : null;
+    markDrop(null);
+    if (!file) return;
+    e.preventDefault();
+    const r = slideRef.current?.getBoundingClientRect();
+    const pt = { x: e.clientX, y: e.clientY };
+    const at = r ? { x: ((pt.x - r.left) / r.width) * 100, y: ((pt.y - r.top) / r.height) * 100 } : undefined;
+    void uploadFile(file).then((src) => {
+      const img = onImage ? (getAt(draftRef.current, onImage) as ImageElement | undefined) : undefined;
+      if (shape) offerClip(shape, { src }, pt);
+      // Dropped on a picture (an empty one, or to swap it): that picture takes it, crop reset.
+      else if (onImage && img?.kind === 'image' && !img.lock) {
+        const { crop: _crop, ...rest } = img;
+        update(onImage, { ...rest, src });
+        setSelected(onImage);
+      } else addPicture(src, at);
+    });
+  };
+
+  const clipRef = useRef({ copySelection, cutSelection, pasteClip, pasteText, pasteImage });
+  clipRef.current = { copySelection, cutSelection, pasteClip, pasteText, pasteImage };
+  useEffect(() => {
+    if (!editable) return;
+    // Typing, a field in a panel, or text selected on the page: the browser's own copy / paste.
+    const own = () => {
+      const a = document.activeElement;
+      if (isTyping(a)) return true;
+      const sel = window.getSelection();
+      return !!sel && !sel.isCollapsed && !slideRef.current?.contains(sel.anchorNode);
+    };
+    const onCopy = (e: ClipboardEvent, cut: boolean) => {
+      if (own()) return;
+      const c = clipRef.current;
+      if (!(cut ? c.cutSelection() : c.copySelection())) return;
+      e.preventDefault();
+      e.clipboardData?.setData('text/plain', elementClip?.text ?? '');
+      e.clipboardData?.setData(CLIP_MIME, '1');
+    };
+    const copy = (e: ClipboardEvent) => onCopy(e, false);
+    const cut = (e: ClipboardEvent) => onCopy(e, true);
+    const paste = (e: ClipboardEvent) => {
+      if (own()) return;
+      const dt = e.clipboardData;
+      const c = clipRef.current;
+      const text = dt?.getData('text/plain') ?? '';
+      // Ours (also when the browser drops the custom type: the text then matches what we copied).
+      if (elementClip && (dt?.types.includes(CLIP_MIME) || (text && text === elementClip.text))) {
+        e.preventDefault();
+        c.pasteClip();
+        return;
+      }
+      const file = Array.from(dt?.files ?? []).find((f) => f.type.startsWith('image/'));
+      if (file) {
+        e.preventDefault();
+        c.pasteImage(file);
+        return;
+      }
+      if (text.trim()) {
+        e.preventDefault();
+        c.pasteText(text);
+      } else if (elementClip) {
+        e.preventDefault();
+        c.pasteClip();
+      }
+    };
+    document.addEventListener('copy', copy);
+    document.addEventListener('cut', cut);
+    document.addEventListener('paste', paste);
+    return () => {
+      document.removeEventListener('copy', copy);
+      document.removeEventListener('cut', cut);
+      document.removeEventListener('paste', paste);
+    };
+  }, [editable]);
+
+  // Card look of the item the selection sits in, when the slide draws it as a card.
+  const cardLevel = levels.find((lv) => slideRef.current?.querySelector(`[data-item="${CSS.escape(lv.path)}"]`));
+  const cardPath = cardLevel ? `${cardLevel.path}.${CARD_KEY}` : null;
+
+  const actions: EditActions = {
+    items: levels,
+    item: itemOp,
+    card: cardPath ? { path: cardPath, style: getAt(draft, cardPath) as CardStyle | undefined } : null,
+    setCard: (style) => {
+      if (!cardLevel) return;
+      const item = { ...(getAt(draftRef.current, cardLevel.path) as Content) };
+      if (style && Object.keys(style).length) item[CARD_KEY] = style as unknown as ContentNode;
+      else delete item[CARD_KEY];
+      replace(setAt(draftRef.current, cardLevel.path, item));
+    },
+    free: isFree,
+    duplicateFree,
+    removeFree,
+    insert,
+    setHidden,
+    setLock,
+    isAdmin,
+    multi,
+    align,
+    distribute,
+    copyStyle,
+    pasteStyle: canPaste ? pasteStyle : null,
+    applySlide,
+    applyDeck,
+    slideIds: visible.map((v, i) => ({ id: v.id, label: v.label, n: i + 1 })),
+    nextStep: slideSteps(draft) + 1,
+    copy: () => void copySelection(),
+    cut: () => void cutSelection(),
+    paste: elementClip ? () => void pasteClip() : null,
+    unclip:
+      selected && element?.kind === 'shape' && element.image?.src
+        ? () => {
+            const shape = element as ShapeElement;
+            const pic = shape.image!;
+            const list = freeList();
+            const b = shape.box ?? {};
+            const img: ImageElement = {
+              kind: 'image',
+              src: pic.src,
+              alt: pic.alt ?? '',
+              frame: 'none',
+              ...(pic.crop ? { crop: pic.crop } : {}),
+              box: { x: (b.x ?? 0) + 2, y: (b.y ?? 0) + 3, w: b.w ?? 24 },
+            };
+            let next = setAt(draftRef.current, selected, { ...shape, image: undefined });
+            next = setAt(next, FREE_KEY, [...list, img]);
+            replace(next);
+            setSelected(`${FREE_KEY}.${list.length}`);
+            setMulti([]);
+          }
+        : undefined,
+  };
+  const actionsRef = useRef(actions);
+  actionsRef.current = actions;
 
   // Editing keys: arrows nudge the selected element (1%, Shift 5%), Ctrl+Z / Ctrl+Shift+Z undo / redo,
   // Esc deselects. Capture phase, so arrows don't also change slides.
@@ -265,7 +1107,71 @@ export function SlideView({
         return;
       }
       const el = elementRef.current;
+      if (e.key === 'Escape' && !selected) {
+        setBgSel(false);
+        return;
+      }
+      // A whole card selected: Delete removes it, Ctrl+D duplicates it, arrows nudge it.
+      if (selected && !el && isItemPath(draftRef.current, selected)) {
+        const act = actionsRef.current;
+        if (e.key === 'Delete' || e.key === 'Backspace') {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          act.item(0, 'remove');
+        } else if (mod && e.key.toLowerCase() === 'd') {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          act.item(0, 'duplicate');
+        } else if (e.key === 'Escape') {
+          e.stopImmediatePropagation();
+          setSelected(null);
+        } else {
+          const dir: Record<string, [number, number]> = {
+            ArrowLeft: [-1, 0],
+            ArrowRight: [1, 0],
+            ArrowUp: [0, -1],
+            ArrowDown: [0, 1],
+          };
+          const d = dir[e.key];
+          if (!d || mod) return;
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          const k = e.shiftKey ? 5 : 1;
+          const b = ((getAt(draftRef.current, selected) as Content)[ITEM_BOX_KEY] as ElementBox | undefined) ?? {};
+          setItemBox(selected, { ...b, x: (b.x ?? 0) + d[0] * k, y: (b.y ?? 0) + d[1] * k });
+        }
+        return;
+      }
       if (!selected || !el) return;
+      const act = actionsRef.current;
+      const locked = !!el.lock && !(el.lock === 'admin' && act.isAdmin);
+      // Ctrl+Alt+C / V: copy and paste the style.
+      if (mod && e.altKey && e.code === 'KeyC') {
+        e.preventDefault();
+        act.copyStyle();
+        return;
+      }
+      if (mod && e.altKey && e.code === 'KeyV') {
+        e.preventDefault();
+        act.pasteStyle?.();
+        return;
+      }
+      // Ctrl+D: duplicate the free element, or the card / step it sits in.
+      if (mod && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (act.free) act.duplicateFree();
+        else if (act.items.length) act.item(0, 'duplicate');
+        return;
+      }
+      // Delete: remove a free element; switch a template element off (it can be switched back on).
+      if ((e.key === 'Delete' || e.key === 'Backspace') && !croppingRef.current) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (act.free && !locked) act.removeFree();
+        else if (!el.hidden) act.setHidden(true);
+        return;
+      }
       if (croppingRef.current && (e.key === 'Escape' || e.key === 'Enter')) {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -275,6 +1181,7 @@ export function SlideView({
       if (e.key === 'Escape') {
         e.stopImmediatePropagation();
         setSelected(null);
+        setMulti([]);
         return;
       }
       const dir: Record<string, [number, number]> = {
@@ -288,23 +1195,27 @@ export function SlideView({
       e.preventDefault();
       e.stopImmediatePropagation();
       if ((slideRef.current?.getBoundingClientRect().width ?? 0) < BOX_MIN_WIDTH) return;
-      const step = e.shiftKey ? 5 : 1;
-      const b = el.box ?? {};
-      update(
-        selected,
-        withBox(el, {
-          ...b,
-          x: (b.x ?? 0) + d[0] * step,
-          y: (b.y ?? 0) + d[1] * step,
-        }),
-      );
+      const k = e.shiftKey ? 5 : 1;
+      // Nudge everything selected (locked ones stay).
+      let next = draftRef.current;
+      for (const p of [selected, ...multiRef.current]) {
+        const n = getAt(next, p);
+        if (!isElement(n) || (n.lock && !(n.lock === 'admin' && act.isAdmin))) continue;
+        const b = n.box ?? {};
+        next = setAt(next, p, withBox(n, { ...b, x: (b.x ?? 0) + d[0] * k, y: (b.y ?? 0) + d[1] * k }));
+      }
+      if (next !== draftRef.current) {
+        snapshot();
+        draftRef.current = next;
+        setDraft(next);
+      }
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [editable, selected, undo, redo, update]);
+  }, [editable, selected, undo, redo, update, snapshot, setItemBox]);
 
   const ask = async (instruction: string) => {
-    if (!selected || !element) return;
+    if (!selected || !element || elementLocked) return;
     setBusy(true);
     setError(null);
     try {
@@ -321,8 +1232,8 @@ export function SlideView({
           brief: deck.brief?.slice(0, 3000),
         },
       });
-      // AI rewrites the content; where the element sits on the slide stays the PM's choice.
-      const next = withBox(res.element, element.box);
+      // AI rewrites the content; where the element sits, its animation, link, lock… stay the PM's choice.
+      const next = keepMeta(res.element, element);
       // Keep the crop while the picture stays the same.
       if (next.kind === 'image' && element.kind === 'image' && element.crop && next.src === element.src) next.crop = element.crop;
       update(selected, next);
@@ -333,8 +1244,127 @@ export function SlideView({
     }
   };
 
+  /** Change the selected element; with several text elements selected, style changes go to all of them. */
+  const changeSelected = (el: DeckElement) => {
+    if (!selected) return;
+    if (elementLocked) return;
+    const prev = element;
+    let next = setAt(draftRef.current, selected, el);
+    if (multi.length && prev?.kind === 'text' && el.kind === 'text') {
+      const a = prev.style ?? {};
+      const b = el.style ?? {};
+      const keys = new Set([...Object.keys(a), ...Object.keys(b)] as (keyof TextStyle)[]);
+      const changed = [...keys].filter((k) => a[k] !== b[k]);
+      if (changed.length)
+        for (const p of group()) {
+          if (p === selected) continue;
+          const n = getAt(next, p);
+          if (!isElement(n) || n.kind !== 'text') continue;
+          const st: TextStyle = { ...n.style };
+          for (const k of changed) {
+            if (b[k] === undefined) delete st[k];
+            else (st as Record<string, unknown>)[k] = b[k];
+          }
+          next = setAt(next, p, { ...n, style: Object.keys(st).length ? st : undefined });
+        }
+    }
+    replace(next);
+  };
+
+  // ---------- background scene: select, move, resize, recolor ----------
+
+  const saveScene = useCallback(
+    (patch: Partial<SceneSettings>) => {
+      const next: SceneSettings = { ...sceneRef.current, ...patch };
+      for (const k of ['x', 'y', 'color'] as const) if (!next[k]) delete next[k];
+      if (next.zoom === undefined || Math.abs(next.zoom - 1) < 0.01) delete next.zoom;
+      onScene?.(next);
+    },
+    [onScene],
+  );
+
+  const background: BackgroundActions | null =
+    canBg && bgSel && !selected
+      ? {
+          zoom: sceneSettings.zoom ?? 1,
+          moved: !!(sceneSettings.x || sceneSettings.y || (sceneSettings.zoom ?? 1) !== 1),
+          color: sceneSettings.color,
+          setZoom: (zoom) => saveScene({ zoom: clamp(zoom, ZOOM_MIN, ZOOM_MAX) }),
+          reset: () => saveScene({ x: undefined, y: undefined, zoom: undefined }),
+          setColor: (color) => saveScene({ color }),
+        }
+      : null;
+
+  /** Drag the selected background: the scene follows the pointer, saved once on release. */
+  const dragScene = (e: ReactPointerEvent<HTMLElement>) => {
+    if (!background || e.button !== 0 || !onEmpty(e.target)) return;
+    const rect = slideRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    e.preventDefault(); // no text selection while dragging the scene
+    const x0 = sceneRef.current.x ?? 0;
+    const y0 = sceneRef.current.y ?? 0;
+    const sx = e.clientX;
+    const sy = e.clientY;
+    let last: { x: number; y: number } | null = null;
+    const move = (ev: PointerEvent) => {
+      const dx = (ev.clientX - sx) / rect.width;
+      const dy = (ev.clientY - sy) / rect.height;
+      if (!last && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 3) return;
+      last = { x: clamp(x0 + dx, -0.75, 0.75), y: clamp(y0 + dy, -0.75, 0.75) };
+      setLiveScene(last);
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      if (last) saveScene({ x: Math.round(last.x * 1000) / 1000, y: Math.round(last.y * 1000) / 1000 });
+      setLiveScene(null);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+
+  // Wheel over the selected background resizes it.
+  const bgRef = useRef(background);
+  bgRef.current = background;
+  useEffect(() => {
+    const el = slideRef.current;
+    if (!el || !editable) return;
+    const onWheel = (e: WheelEvent) => {
+      const bg = bgRef.current;
+      if (!bg || !onEmpty(e.target)) return;
+      e.preventDefault();
+      bg.setZoom(Math.round(bg.zoom * Math.exp(-e.deltaY * 0.0015) * 100) / 100);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [editable]);
+
+  const slideClick = (e: ReactMouseEvent<HTMLElement>) => {
+    if (!editable) return;
+    const item = itemUnder(e.target);
+    if (item) {
+      ctx.select(item, e.shiftKey);
+      setEditingPath(null);
+      return;
+    }
+    ctx.select(null);
+    setEditingPath(null);
+    setBgSel(canBg && onEmpty(e.target));
+  };
+  /** Double-click on an empty spot: a new text box right there, ready to type. */
+  const slideDoubleClick = (e: ReactMouseEvent<HTMLElement>) => {
+    const rect = slideRef.current?.getBoundingClientRect();
+    if (!editable || !rect || !onEmpty(e.target) || rect.width < BOX_MIN_WIDTH) return;
+    insert('text', {
+      x: ((e.clientX - rect.left) / rect.width) * 100,
+      y: ((e.clientY - rect.top) / rect.height) * 100,
+    });
+  };
+
+  const typingSel = !!editingPath && !!selected && (editingPath === selected || editingPath === `${selected}.text`);
   const Block = BLOCKS[slide.block];
   const showBar = editable;
+  const cards = cardVars(slide.cards);
 
   return (
     <SlideContext.Provider value={ctx}>
@@ -349,8 +1379,10 @@ export function SlideView({
               busy={busy}
               error={error}
               onAsk={ask}
-              onChange={(el) => selected && update(selected, el)}
-              typing={!!editingPath && editingPath === selected}
+              onChange={changeSelected}
+              actions={actions}
+              locked={elementLocked}
+              typing={typingSel}
               brand={deck.theme.brand.primary}
               canUndo={past.current.length > 0}
               canRedo={future.current.length > 0}
@@ -358,9 +1390,17 @@ export function SlideView({
               onRedo={redo}
               cropping={!!croppingEl}
               onCrop={(on) => setCropping(on && selected ? selected : null)}
+              background={background}
+              item={
+                itemEl && selected ? { el: itemEl, onChange: (el: DeckElement) => setItemBox(selected, el.box) } : null
+              }
+              brandColor={deck.theme.brand.primary}
+              rulers={rulers.on}
+              onRulers={rulers.toggle}
             />
           </div>
         )}
+        <div className={cls('slide-wrap', showRulers && 'has-rulers')}>
         <section
           className={cls(
             'slide',
@@ -372,11 +1412,25 @@ export function SlideView({
             !layoutOf(slide).borders && 'no-borders',
             !layoutOf(slide).art && 'no-art',
             editable && 'is-editing',
+            background && 'bg-selected',
+            liveScene && 'bg-moving',
             scene && sceneOutside && 'scene-outside',
           )}
-          style={theme.vars}
+          style={cards ? { ...theme.vars, ...cards.style } : theme.vars}
+          data-cs={cards?.['data-cs']}
           ref={slideRef}
-          onClick={() => editable && ctx.select(null)}
+          onClick={slideClick}
+          onDoubleClick={slideDoubleClick}
+          onDragOver={onFileDragOver}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) markDrop(null);
+          }}
+          onDrop={onFileDrop}
+          onPointerDown={(e) => {
+            const item = editable ? itemUnder(e.target) : null;
+            if (item) xfRef.current?.start('move', e, item);
+            else dragScene(e);
+          }}
           data-slide={slide.id}
         >
           {scene && !sceneOutside && <ImmersiveBackdrop {...scene} still={still} />}
@@ -384,6 +1438,7 @@ export function SlideView({
           {layer !== 'regular' && <div className="grain" aria-hidden />}
           <div className="slide-inner">
             <Block />
+            <FreeLayer />
           </div>
           <footer className="slide-foot">
             <span>{deck.client.name} × COdesign</span>
@@ -404,23 +1459,74 @@ export function SlideView({
               apiRef={xfRef}
               slideRef={slideRef}
               path={selected}
-              element={element}
-              typing={!!editingPath && editingPath === selected}
+              element={element ?? itemEl}
+              isItem={!!itemEl}
+              group={multi}
+              locked={elementLocked}
+              isAdmin={isAdmin}
+              typing={typingSel}
               getEl={(p) => {
                 const n = getAt(draftRef.current, p);
-                return isElement(n) ? n : null;
+                if (isElement(n)) return n;
+                return isItemPath(draftRef.current, p) ? itemTarget(n as Content) : null;
               }}
               onStart={snapshot}
-              onLive={(p, el) => update(p, el, true)}
+              onLive={(p, el) =>
+                isElement(getAt(draftRef.current, p)) ? update(p, el, true) : setItemBox(p, el.box, true)
+              }
               select={(p) => {
                 setSelected(p);
                 setEditingPath(null);
               }}
               onTypeAt={startTyping}
+              onDropOnShape={(img, shape, pt) => offerClip(shape, { imagePath: img }, pt)}
+              rulerGuides={showRulers ? rulers.guides : undefined}
             />
+          )}
+          {clipOffer && (
+            <div
+              className="clip-offer"
+              style={{ left: `${clipOffer.x}%`, top: `${clipOffer.y}%` }}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+              onDoubleClick={(e) => e.stopPropagation()}
+            >
+              <span>Put the picture in this shape?</span>
+              <button
+                type="button"
+                className="clip-yes"
+                onClick={() => {
+                  clipIntoShape(clipOffer.shape, clipOffer.from);
+                  setClipOffer(null);
+                }}
+              >
+                Clip to shape
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  // A file from the desktop still lands on the slide, as its own picture.
+                  if ('src' in clipOffer.from) addPicture(clipOffer.from.src, clipOffer);
+                  setClipOffer(null);
+                }}
+              >
+                Keep separate
+              </button>
+            </div>
+          )}
+          {background && (
+            <div className="bg-frame" aria-hidden>
+              <span className="bg-frame-tag">
+                {liveScene ? 'Moving background' : `Background · ${Math.round(background.zoom * 100)}%`}
+              </span>
+            </div>
           )}
           {slide.hidden && editable && <div className="hidden-flag">Hidden from the deck</div>}
         </section>
+        {showRulers && (
+          <Rulers slideRef={slideRef} selected={selected} guides={rulers.guides} onGuides={rulers.setGuides} />
+        )}
+        </div>
       </div>
     </SlideContext.Provider>
   );

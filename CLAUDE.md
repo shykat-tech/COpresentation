@@ -15,7 +15,8 @@ e-commerce), with **design services** as optional add-ons.
   - `components/deck/SlideView.tsx` — one slide: theme, working copy + autosave, edit bar, undo/redo, Ask AI.
   - `components/deck/DeckEditor.tsx` — 3-column editor: `ControlPanel.tsx` (DeckPanel left, SlidePanel right),
     canvas + `SlideStrip.tsx` (filmstrip: drag reorder, menu) in the middle; `AddSlideDialog.tsx` (`slideTemplates.ts`),
-    `HistoryDrawer.tsx` (versions). `Thumb.tsx` = the real SlideView scaled from 1280×720 (`still`: no WebGL).
+    `HistoryDrawer.tsx` (versions). Hovering the gap between two thumbnails shows + (blank slide or a template, at
+    that spot). Block `blank` (`blankSlide()` in shared) = an empty canvas of free elements. `Thumb.tsx` = the real SlideView scaled from 1280×720 (`still`: no WebGL).
     Below 1440px the left panel floats over the canvas, below 1100px the right one too (canvas stays ≥ 720px).
   - `components/deck/theme.ts` — per-slide colors (surface → bg/fg/card/accent, scene colors).
   - `components/deck/ImmersiveBackdrop.tsx` — live scenes: full-screen shaders: aurora, silk, mesh, drift (long-exposure
@@ -72,8 +73,51 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   `Transformer.tsx` draws the selection frame (move / resize / rotate, snap guides); click selects + drags,
   double-click types. Boxes apply only at slide widths ≥ 720px (container query; `BOX_MIN_WIDTH`), narrower
   slides reflow and ignore them. Edits keep an undo/redo history per slide draft. AI edits must keep `box`.
+  Whole cards / items (anything a block draws with `cardProps`: cards, awards, tech items, service columns, stats,
+  sitemap columns, workflow phases) are selectable too: `data-path` = the item path, box on the item as `_box`
+  (`ITEM_BOX_KEY`, CSS via `data-ib` tokens), framed like a shape (w + h); the frame lets clicks through to the texts
+  inside. Duplicated items drop `_box`.
+  Slide panel → Layout → "Reset positions" drops every template element's box (free / locked ones stay).
   Dragging snaps to other elements' edges/centers, slide margins and a 24×12 grid; a drop onto another element
   slides to the nearest free spot (`freeSpot`; Alt = overlap on purpose, overlaps the template already has are kept).
+- **Granular editing** (`packages/shared/src/edit.ts`, edit bar + `SlideView` `EditActions`): items (cards, steps…)
+  duplicate / remove / reorder (`itemLevels`, Ctrl+D); any element can be switched off (`hidden`, a ghost in the editor,
+  removed from the client export; Delete on a template element); free elements live in content key `_free`
+  (`FREE_KEY`; Insert menu `insert.ts`: text, image, icon, shapes rect/circle/pill/line = `ShapeElement`, placed from the
+  slide's top-left by `box`, `box.h` for height; double-click an empty spot = new text there). A shape takes text
+  (double-click it; `ShapeElement.text`, rendered by `T inner`). Shift-click multi-select (align / distribute / move /
+  style together); copy / paste style (Ctrl+Alt+C / V); one text role's style on the slide or the whole deck
+  (`styleAllText`). Ctrl+C / X / V (document copy/cut/paste events, not while typing): elements paste as free elements
+  at the spot they had, on any slide or deck (module clip in `SlideView`); a card pastes into same-field cards
+  (`appendItem`); outside text → text box, outside picture → uploaded image. Filmstrip menu: Copy slide / Paste slide
+  after (works across decks; the copy drops `workId`). Per element: `anim` (with the slide or on click: present mode and the player reveal `slideSteps`
+  before changing slide), `link` (URL or `#slide:<id>`), `show` desktop|phone, `lock` (pm = anyone unlocks; admin =
+  brand lock, enforced on save/restore by `enforceAdminLocks`), image `fx`, text `tracking`/`leading`/`measure`.
+  Cards: `slide.cards` (`CardStyle`, Cards panel) + per item `_card` (`CARD_KEY`), drawn by `cards.ts` (`data-cs` tokens:
+  only what is set overrides the template). AI edits go through `keepMeta` (box, anim, link, lock… stay).
+- **Layouts**: `layouts.ts` lists each block's variants (first = the block's own CSS); the slide carries
+  `layout-<variant>` and the variants live in globals.css "SLIDE LAYOUTS" (≥ 720px only, before the card-look rules so
+  a PM's card style still wins). Awards in Minimal mode (deck setting) ignore the slide layout; the panel says so.
+- **Fonts**: `packages/shared/src/fonts.ts` = the font library (`FONTS`, 18 bundled @fontsource fonts, imported in
+  `app/layout.tsx`; nothing loads from a font CDN). `TextStyle.font` = 'display' | 'body' (the deck's heading / text
+  font) or a library id; `deck.theme.fonts` {display, body} sets `--font-display` / `--font-ui` on each slide
+  (`fontVars` in theme.ts). `FontSelect` (controls.tsx) draws each option in its own font. The client export inlines
+  only the library fonts the deck uses (latin subset, read from the app's loaded stylesheets); Poppins / Inter Tight
+  are in `player/fonts.css`.
+- **Shapes**: `SHAPE_KINDS` (rect, circle, pill, line, arch, leaf, blob = rounded CSS boxes; triangle, diamond, star,
+  arrow, hexagon… = `SHAPE_POINTS` polygons drawn in SVG). `ShapeElement.image` = a picture clipped to the shape:
+  drag a picture (or drop a file) onto a shape → "Clip to shape" offer; shape bar: zoom / focus / Take out. A file
+  dropped on a picture replaces it; empty frameless pictures are a plain box in the editor and hidden for the
+  audience. The API moves data-URL pictures (images and shape pictures) to Storage on save.
+- **Photo device scenes**: `packages/shared/src/mockups.ts` `DEVICE_SCENES` (photo with the screen cut out to
+  transparent, in `apps/web/public/mockups/*.webp`, + screen quad and ratio). Frame value `scene:<id>`; `SceneMockup`
+  in `Mockup.tsx` warps the picture onto the quad (matrix3d from the measured frame size) behind the photo. The client
+  export inlines used scene photos as `window.__MOCKUPS`. To add one: a photo with a transparent screen + its corner
+  points (fractions of the photo) in `DEVICE_SCENES`.
+- **Rulers & guides** (`Rulers.tsx`): edit bar ruler button or Shift+R. Rulers in slide px (1280 × 720) along the
+  top / left, selection extent + pointer marked; drag out of a ruler = guide (Shift = 10 px steps), drag it back =
+  removed. Moving snaps to guides (`rulerGuides` on Transformer). On/off + guides per deck in localStorage (shared by
+  all its slides, not saved in the deck). `.slide-wrap` is `display: contents` unless rulers are on.
 - **Image crop**: `ImageElement.crop` {x, y (focus 0–1), zoom ≥ 1}: the picture fills its layout frame (cover) and
   zooms around the focus point (`cropStyle` in `Mockup.tsx`, plain CSS so exports match). `CropOverlay.tsx` = crop
   mode (drag to move, wheel / edit-bar slider to zoom, faded overflow). A new picture clears the crop.
@@ -82,7 +126,9 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   plain text everyone else reads/writes; `richFor()` ignores `rich` once its text no longer equals `value`.
 - **Look**: layers Regular / Premium / Immersive (combinable); slide `style` auto|layer.
   Per slide: `surface` deck|dark|light|brand|custom(+surfaceColor) — text contrast is automatic;
-  `accent` neutral|brand; `scene` {preset aurora|silk|mesh|drift|halo, grain, noise, speed, intensity, mouse}.
+  `accent` neutral|brand; `scene` {preset aurora|silk|mesh|drift|halo, grain, noise, speed, intensity, mouse,
+  x/y/zoom (placement: click an empty spot of the slide to select the background, drag / wheel; applied in the shader
+  as `uOffset`/`uZoom`, CSS transform for stills), color (own scene color; unset = from the accent)}.
   AI picks presets/colors only — never writes shader code. `mouse` = pointer response. Retired presets (orbs, arc,
   contours, halftone, beams, chrome, particles, glass, terrain, fluid) load as the closest current one (`normalizeDeck`).
 - **Transitions**: `deck.theme.transition` {kind, duration, continuous}; `slide.transition` overrides the kind.

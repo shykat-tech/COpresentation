@@ -6,3 +6,6 @@ export * from './works';
 export * from './rich';
 export * from './auth';
 export * from './refs';
+export * from './edit';
+export * from './fonts';
+export * from './mockups';

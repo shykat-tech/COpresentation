@@ -1,4 +1,4 @@
-import { visibleSlides, type Deck } from '@pm-deck/shared';
+import { fontById, sceneOf, visibleSlides, type Deck, type DeviceScene, type FontDef } from '@pm-deck/shared';
 
 /** Keys whose values are internal to COdesign and never go to a client. */
 const INTERNAL_KEYS = new Set(['addedBy', 'refId']);
@@ -15,8 +15,24 @@ function clientCopy(deck: Deck): Deck {
     else if (node && typeof node === 'object') {
       const o = node as Record<string, unknown>;
       for (const k of Object.keys(o)) {
-        if (INTERNAL_KEYS.has(k)) delete o[k];
+        const v = o[k] as { kind?: unknown; hidden?: unknown } | null;
+        // Switched-off elements don't show; their content doesn't travel either.
+        if (INTERNAL_KEYS.has(k) || (v && typeof v === 'object' && typeof v.kind === 'string' && v.hidden)) delete o[k];
         else scrub(o[k]);
+      }
+      // …same for switched-off elements in lists (free elements, steps).
+      for (const k of Object.keys(o)) {
+        const v = o[k];
+        if (Array.isArray(v))
+          o[k] = v.filter(
+            (x) =>
+              !(
+                x &&
+                typeof x === 'object' &&
+                typeof (x as { kind?: unknown }).kind === 'string' &&
+                (x as { hidden?: unknown }).hidden
+              ),
+          );
       }
     }
   };
@@ -75,6 +91,96 @@ async function inlineImages(deck: Deck): Promise<{ inlined: number; missed: stri
   return { inlined, missed: [...missed] };
 }
 
+/** Fonts the player bundle already carries (player/fonts.css). */
+const BUNDLED_FONTS = new Set(['poppins', 'inter-tight']);
+
+/** Library fonts the deck uses: deck fonts (theme.fonts) and per-text fonts. */
+function usedFonts(deck: Deck): FontDef[] {
+  const ids = new Set<string>([deck.theme.fonts?.display, deck.theme.fonts?.body].filter((x): x is string => !!x));
+  const walk = (node: unknown): void => {
+    if (Array.isArray(node)) node.forEach(walk);
+    else if (node && typeof node === 'object') {
+      const o = node as Record<string, unknown>;
+      const font = (o.style as { font?: unknown } | undefined)?.font;
+      if (typeof o.kind === 'string' && typeof font === 'string') ids.add(font);
+      Object.values(o).forEach(walk);
+    }
+  };
+  walk(deck.slides);
+  return [...ids].filter((id) => !BUNDLED_FONTS.has(id)).flatMap((id) => fontById(id) ?? []);
+}
+
+/**
+ * @font-face CSS for the deck's library fonts, files inlined: taken from the app's own loaded stylesheets
+ * (latin subset only, like player/fonts.css), so the client file needs no font CDN.
+ */
+async function inlineFonts(deck: Deck): Promise<string> {
+  const fonts = usedFonts(deck);
+  if (!fonts.length) return '';
+  const names = new Set(fonts.map((f) => f.family.split(',')[0].trim().replace(/^['"]|['"]$/g, '')));
+  const faces: { rule: CSSFontFaceRule; base: string }[] = [];
+  const collect = (rules: CSSRuleList, base: string) => {
+    for (const rule of Array.from(rules)) {
+      if (rule instanceof CSSFontFaceRule) {
+        const family = rule.style.getPropertyValue('font-family').trim().replace(/^['"]|['"]$/g, '');
+        const range = rule.style.getPropertyValue('unicode-range').toUpperCase();
+        // Latin subset: the range that starts at U+0000 (or no range at all).
+        if (names.has(family) && (!range || /^U\+0+-0*FF\b/.test(range))) faces.push({ rule, base });
+      } else if ('cssRules' in rule && (rule as CSSGroupingRule).cssRules) collect((rule as CSSGroupingRule).cssRules, base);
+    }
+  };
+  for (const sheet of Array.from(document.styleSheets)) {
+    try {
+      collect(sheet.cssRules, sheet.href ?? location.href);
+    } catch {
+      /* cross-origin sheet */
+    }
+  }
+  const css = await Promise.all(
+    faces.map(async ({ rule, base }) => {
+      const m = /url\(\s*['"]?([^'")]+)['"]?\s*\)/.exec(rule.style.getPropertyValue('src'));
+      if (!m) return '';
+      try {
+        const res = await fetch(new URL(m[1], base));
+        if (!res.ok) return '';
+        const data = await toDataUrl(await res.blob());
+        const st = rule.style;
+        return `@font-face{font-family:${st.getPropertyValue('font-family')};font-style:${st.getPropertyValue('font-style') || 'normal'};font-weight:${st.getPropertyValue('font-weight') || '400'};font-display:swap;src:url(${data}) format('woff2');}`;
+      } catch {
+        return '';
+      }
+    }),
+  );
+  return css.join('\n');
+}
+
+/** Photo device scenes the deck's pictures use, as data URLs keyed by scene id (window.__MOCKUPS in the player). */
+async function inlineScenes(deck: Deck): Promise<Record<string, string>> {
+  const used = new Map<string, DeviceScene>();
+  const walk = (node: unknown): void => {
+    if (Array.isArray(node)) node.forEach(walk);
+    else if (node && typeof node === 'object') {
+      const o = node as Record<string, unknown>;
+      const sc = typeof o.frame === 'string' ? sceneOf(o.frame) : undefined;
+      if (sc) used.set(sc.id, sc);
+      Object.values(o).forEach(walk);
+    }
+  };
+  walk(deck.slides);
+  const out: Record<string, string> = {};
+  await Promise.all(
+    [...used.values()].map(async (sc) => {
+      try {
+        const res = await fetch(sc.src);
+        if (res.ok) out[sc.id] = await toDataUrl(await res.blob());
+      } catch {
+        /* the file then shows the picture without its scene photo */
+      }
+    }),
+  );
+  return out;
+}
+
 /** Text that is safe inside a <script> element. */
 const scriptSafe = (text: string) => text.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
 const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -93,7 +199,7 @@ export async function exportDeckHtml(deck: Deck): Promise<ExportResult> {
   if (!res.ok) throw new Error('Could not build the deck player.');
   const player = (await res.json()) as { js: string; css: string };
   const data = clientCopy(deck);
-  const { missed } = await inlineImages(data);
+  const [{ missed }, fontCss, scenes] = await Promise.all([inlineImages(data), inlineFonts(data), inlineScenes(data)]);
   const title = `${data.title} · COdesign`;
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -103,13 +209,13 @@ export async function exportDeckHtml(deck: Deck): Promise<ExportResult> {
 <meta name="theme-color" content="#0a0a0b">
 <title>${escapeHtml(title)}</title>
 <style>html,body{margin:0;background:#000}</style>
-<style>${player.css.replace(/<\/style/gi, '<\\/style')}</style>
+<style>${player.css.replace(/<\/style/gi, '<\\/style')}</style>${fontCss ? `\n<style>${fontCss}</style>` : ''}
 </head>
 <body>
 <div id="root"></div>
 <noscript><p style="color:#fff;font-family:system-ui;padding:24px">This presentation needs JavaScript. Open it in Chrome, Edge, Safari or Firefox.</p></noscript>
 <script type="application/json" id="deck-data">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>
-<script>${scriptSafe(player.js)}</script>
+${Object.keys(scenes).length ? `<script>window.__MOCKUPS=${JSON.stringify(scenes).replace(/</g, '\\u003c')}</script>\n` : ''}<script>${scriptSafe(player.js)}</script>
 </body>
 </html>`;
   const slug = data.client.name.replace(/[^\w]+/g, '-').replace(/^-|-$/g, '') || 'deck';

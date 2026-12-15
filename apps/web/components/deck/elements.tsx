@@ -30,21 +30,23 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react';
-import { hasFormatting, richFor, richText, sanitizeRich } from '@pm-deck/shared';
+import { FREE_KEY, SHAPE_POINTS, fontFamily, hasFormatting, richFor, richText, sanitizeRich, textOn } from '@pm-deck/shared';
 import type {
   ButtonElement,
+  DeckElement,
   ElementBox,
   IconElement,
   IconName,
   ImageElement,
   LineArtElement,
   MockupFrame,
+  ShapeElement,
   TextElement,
   TextStyle,
 } from '@pm-deck/shared';
 import { useSlide } from './context';
 import { LineArt } from './LineArt';
-import { Mockup } from './Mockup';
+import { Mockup, cropStyle } from './Mockup';
 
 export const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ');
 
@@ -88,11 +90,13 @@ export function boxProps(box: ElementBox | undefined): {
     '--bo': box.opacity ?? 1,
   };
   if (box.w !== undefined) v['--bw'] = `${box.w}cqw`;
+  if (box.h !== undefined) v['--bh'] = `${box.h}cqh`;
   return {
     style: v as CSSProperties,
     className: cls(
       'has-box',
       box.w !== undefined && 'has-bw',
+      box.h !== undefined && 'has-bh',
       box.scale !== undefined && 'has-bs',
       box.z !== undefined && 'has-bz',
       box.opacity !== undefined && 'has-bo',
@@ -100,35 +104,99 @@ export function boxProps(box: ElementBox | undefined): {
   };
 }
 
+// ---------- Element settings shared by every kind ----------
+
+type Ctx = ReturnType<typeof useSlide>;
+
+/**
+ * Classes and CSS for what every element can carry besides its content: switched off (a ghost while
+ * editing), desktop / phone only, animation while presenting, lock, multi-selection.
+ */
+function metaProps(el: DeckElement, ctx: Ctx, p: string): { className: string; style: CSSProperties; gone: boolean } {
+  const gone = !ctx.editable && !!el.hidden;
+  const style: Record<string, string> = {};
+  const a = el.anim;
+  const animating = ctx.animate && !!a;
+  if (animating) {
+    if (a.delay) style['--ad'] = `${a.delay}s`;
+    if (a.duration) style['--adur'] = `${a.duration}s`;
+  }
+  return {
+    gone,
+    style: style as CSSProperties,
+    className: cls(
+      ctx.editable && el.hidden && 'el-off',
+      el.show && `show-${el.show}`,
+      el.lock && 'is-locked',
+      ctx.editable && a && 'has-anim',
+      animating && `anim anim-${a.kind}`,
+      animating && (a.step ?? 0) > ctx.step && 'anim-wait',
+      ctx.multi.includes(p) && 'is-multi',
+    ),
+  };
+}
+
+/** Presenting: an element with a link opens it (a web address in a new tab, or another slide). */
+function linked(el: DeckElement, ctx: Ctx, node: ReactNode): ReactNode {
+  if (ctx.editable || !el.link) return node;
+  const internal = el.link.startsWith('#slide:') ? el.link.slice(7) : null;
+  if (internal)
+    return (
+      <a
+        className="el-link"
+        href={`#${internal}`}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          ctx.goTo(internal);
+        }}
+      >
+        {node}
+      </a>
+    );
+  return (
+    <a className="el-link" href={el.link} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
+      {node}
+    </a>
+  );
+}
+
 /** Wrapper that makes a non-text element clickable / selectable / movable in edit mode. */
 function Selectable({
   p,
-  box,
+  el,
   children,
   className,
+  style,
 }: {
   p: string;
-  box?: ElementBox;
+  el: DeckElement;
   children: ReactNode;
   className?: string;
+  style?: CSSProperties;
 }) {
   const ctx = useSlide();
-  const b = boxProps(box);
+  const b = boxProps(el.box);
+  const m = metaProps(el, ctx, p);
+  if (m.gone) return null;
+  const css = { ...style, ...m.style, ...b.style };
   if (!ctx.editable)
-    return (
-      <span className={cls(className, b.className)} style={b.style}>
+    return linked(
+      el,
+      ctx,
+      <span className={cls(className, b.className, m.className)} style={css}>
         {children}
-      </span>
+      </span>,
     );
   const onClick = (e: MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    ctx.select(p);
+    ctx.select(p, e.shiftKey);
   };
   return (
     <span
-      className={cls(className, b.className, 'editable', ctx.selectedPath === p && 'is-selected')}
-      style={b.style}
+      className={cls(className, b.className, m.className, 'editable', ctx.selectedPath === p && 'is-selected')}
+      style={css}
       data-path={p}
       onPointerDown={(e) => ctx.grab(e, p)}
       onClick={onClick}
@@ -159,8 +227,12 @@ export function textStyle(st: TextStyle | undefined): {
   if (st.weight) style.fontWeight = st.weight;
   if (st.italic) style.fontStyle = 'italic';
   if (st.upper !== undefined) style.textTransform = st.upper ? 'uppercase' : 'none';
-  if (st.font) style.fontFamily = st.font === 'display' ? 'var(--font-display)' : 'var(--font-ui)';
+  const family = fontFamily(st.font);
+  if (family) style.fontFamily = family;
   if (st.align) style.textAlign = st.align;
+  if (st.tracking !== undefined) style.letterSpacing = `${st.tracking}em`;
+  if (st.leading !== undefined) style.lineHeight = st.leading;
+  if (st.measure !== undefined) style.maxWidth = `${st.measure}ch`;
   return {
     style,
     className: cls(st.color && 't-colored', st.gradient === true && 't-grad-on', st.gradient === false && 't-grad-off'),
@@ -196,12 +268,15 @@ export function T({
   as,
   className,
   lineBeforeLast,
+  inner,
 }: {
   p: string;
   as?: ElementType;
   className?: string;
   /** Draw a horizontal line before the last word (decoration only; not part of the text). */
   lineBeforeLast?: boolean;
+  /** Text inside another element (a shape): clicks and drags go to that element; only typing is its own. */
+  inner?: boolean;
 }) {
   const ctx = useSlide();
   const el = ctx.get<TextElement>(p);
@@ -212,15 +287,18 @@ export function T({
   const Tag: ElementType = as ?? 'p';
   const custom = textStyle(el.style);
   const b = boxProps(el.box);
-  const base = cls('t', `t-${el.role}`, className, custom.className, b.className);
-  const style = { ...custom.style, ...b.style };
+  const m = metaProps(el, ctx, p);
+  if (m.gone) return null;
+  const base = cls('t', `t-${el.role}`, className, custom.className, b.className, m.className);
+  const style = { ...custom.style, ...m.style, ...b.style };
   // Formatted part-of-text (bold word, highlight…) renders as sanitized HTML; plain text otherwise.
   const html = richFor(el);
   const body = html
     ? { dangerouslySetInnerHTML: { __html: html } }
     : { children: lineBeforeLast ? withLine(el.value) : el.value };
 
-  if (!ctx.editable) return <Tag className={base} style={style} {...body} />;
+  if (!ctx.editable) return linked(el, ctx, <Tag className={base} style={style} {...body} />);
+  const locked = !!el.lock;
 
   const commit = (node: HTMLElement) => {
     ctx.setEditing(null);
@@ -263,21 +341,29 @@ export function T({
       contentEditable={editing}
       suppressContentEditableWarning
       spellCheck={editing}
-      tabIndex={0}
-      onPointerDown={(e: PointerEvent<HTMLElement>) => !editing && ctx.grab(e, p)}
+      tabIndex={inner ? -1 : 0}
+      onPointerDown={(e: PointerEvent<HTMLElement>) => {
+        if (editing) e.stopPropagation();
+        else if (!inner) ctx.grab(e, p);
+      }}
       onClick={(e: MouseEvent) => {
+        if (inner) {
+          if (editing) e.stopPropagation();
+          return;
+        }
         e.stopPropagation();
-        ctx.select(p);
+        ctx.select(p, e.shiftKey);
       }}
       onDoubleClick={(e: MouseEvent) => {
+        if (inner) return;
         e.stopPropagation();
-        if (!editing) ctx.setEditing(p, { x: e.clientX, y: e.clientY });
+        if (!editing && !locked) ctx.setEditing(p, { x: e.clientX, y: e.clientY });
       }}
-      onFocus={() => ctx.select(p)}
+      onFocus={() => !inner && ctx.selectedPath !== p && !ctx.multi.includes(p) && ctx.select(p)}
       onBlur={(e: FocusEvent<HTMLElement>) => editing && commit(e.currentTarget)}
       onKeyDown={(e: KeyboardEvent<HTMLElement>) => {
         if (editing) onKeyDown(e);
-        else if (e.key === 'Enter') {
+        else if (e.key === 'Enter' && !locked && !inner) {
           e.preventDefault();
           ctx.setEditing(p);
         }
@@ -308,9 +394,11 @@ export function Img({
   const ctx = useSlide();
   const el = ctx.get<ImageElement>(p);
   if (!el || el.kind !== 'image') return null;
+  // An empty, frameless picture is only a placeholder for the editor: the audience never sees it.
+  if (!ctx.editable && !el.src && (frame ?? el.frame) === 'none') return null;
   return (
-    <Selectable p={p} box={el.box} className={cls('el-image', className)}>
-      <Mockup frame={frame ?? el.frame} src={el.src} alt={el.alt} label={label ?? el.alt} crop={el.crop} />
+    <Selectable p={p} el={el} className={cls('el-image', className, el.fx && 'has-fx', !el.src && 'is-empty')}>
+      <Mockup frame={frame ?? el.frame} src={el.src} alt={el.alt} label={label ?? el.alt} crop={el.crop} fx={el.fx} />
     </Selectable>
   );
 }
@@ -344,10 +432,12 @@ export function Btn({ p, className }: { p: string; className?: string }) {
   if (!el || el.kind !== 'button') return null;
   if (!ctx.editable) {
     const b = boxProps(el.box);
+    const m = metaProps(el, ctx, p);
+    if (m.gone) return null;
     return (
       <a
-        className={cls('deck-btn', className, b.className)}
-        style={b.style}
+        className={cls('deck-btn', className, b.className, m.className)}
+        style={{ ...m.style, ...b.style }}
         href={el.href}
         target="_blank"
         rel="noreferrer"
@@ -358,7 +448,7 @@ export function Btn({ p, className }: { p: string; className?: string }) {
     );
   }
   return (
-    <Selectable p={p} box={el.box} className={cls('deck-btn', className)}>
+    <Selectable p={p} el={el} className={cls('deck-btn', className)}>
       {el.label}
       <span aria-hidden>→</span>
     </Selectable>
@@ -373,7 +463,7 @@ export function Ico({ p, className, size = 28 }: { p: string; className?: string
   if (!el || el.kind !== 'icon') return null;
   const Icon = ICONS[el.name] ?? Sparkles;
   return (
-    <Selectable p={p} box={el.box} className={cls('el-icon', el.src && 'has-src', className)}>
+    <Selectable p={p} el={el} className={cls('el-icon', el.src && 'has-src', className)}>
       {el.src ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={el.src} alt="" className="icon-img" style={{ maxWidth: size * 1.6, maxHeight: size * 1.6 }} />
@@ -391,8 +481,112 @@ export function Art({ p, className }: { p: string; className?: string }) {
   const el = ctx.get<LineArtElement>(p);
   if (!el || el.kind !== 'lineart') return null;
   return (
-    <Selectable p={p} box={el.box} className={cls('el-lineart', className)}>
+    <Selectable p={p} el={el} className={cls('el-lineart', className)}>
       <LineArt name={el.name} />
     </Selectable>
+  );
+}
+
+// ---------- Shape (Insert → Shape) ----------
+
+const shapeColor = (c: string | undefined) =>
+  c === 'accent' ? 'var(--accent)' : c === 'fg' ? 'var(--fg)' : c || 'transparent';
+
+export function Shape({ p, className }: { p: string; className?: string }) {
+  const ctx = useSlide();
+  const el = ctx.get<ShapeElement>(p);
+  if (!el || el.kind !== 'shape') return null;
+  const style: Record<string, string> = { '--sf': shapeColor(el.fill) };
+  if (el.stroke) style['--ss'] = shapeColor(el.stroke);
+  if (el.strokeW) style['--sw'] = `${(el.strokeW / 12.8).toFixed(3)}cqw`;
+  if (el.radius !== undefined) style['--sr'] = `${el.radius}cqw`;
+  // Text in the shape: readable on its fill unless the PM picks a color.
+  style['--ink'] = el.image?.src
+    ? '#fff'
+    : !el.fill
+      ? 'var(--fg)'
+      : el.fill.startsWith('#')
+        ? textOn(el.fill)
+        : 'var(--bg)';
+  const textPath = `${p}.text`;
+  const withText = el.shape !== 'line' && (!!el.text?.value || ctx.editingPath === textPath);
+  const pts = SHAPE_POINTS[el.shape];
+  const pic = el.image?.src && el.shape !== 'line' ? el.image : undefined;
+  return (
+    <Selectable
+      p={p}
+      el={el}
+      className={cls(
+        'el-shape',
+        `shape-${el.shape}`,
+        pts && 'shape-poly',
+        pic && 'has-pic',
+        withText && 'has-text',
+        className,
+      )}
+      style={style as CSSProperties}
+    >
+      {pts ? (
+        <>
+          {pic && (
+            <span className="shape-fill" style={{ clipPath: `polygon(${pts.map(([x, y]) => `${x}% ${y}%`).join(',')})` }}>
+              <ShapePic pic={pic} />
+            </span>
+          )}
+          <svg className="shape-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+            <polygon points={pts.map((q) => q.join(',')).join(' ')} vectorEffect="non-scaling-stroke" />
+          </svg>
+        </>
+      ) : (
+        <span className="shape-fill">{pic && <ShapePic pic={pic} />}</span>
+      )}
+      {withText && <T p={textPath} inner className="shape-text" />}
+    </Selectable>
+  );
+}
+
+function ShapePic({ pic }: { pic: NonNullable<ShapeElement['image']> }) {
+  const at = pic.crop ? `${(pic.crop.x * 100).toFixed(2)}% ${(pic.crop.y * 100).toFixed(2)}%` : '50% 50%';
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={pic.src}
+      alt={pic.alt ?? ''}
+      className="shape-img"
+      draggable={false}
+      style={{ objectPosition: at, ...cropStyle(pic.crop) }}
+    />
+  );
+}
+
+// ---------- Free elements (Insert menu) ----------
+
+/** Elements placed freely on the slide, on top of the template: positioned from the slide's top-left by their box. */
+export function FreeLayer() {
+  const ctx = useSlide();
+  const list = ctx.get<DeckElement[]>(FREE_KEY) as DeckElement[] | undefined;
+  if (!Array.isArray(list) || !list.length) return null;
+  return (
+    <div className="free-layer">
+      {list.map((el, i) => {
+        const p = `${FREE_KEY}.${i}`;
+        switch (el?.kind) {
+          case 'text':
+            return <T key={i} p={p} className="free-el" />;
+          case 'image':
+            return <Img key={i} p={p} className="free-el" />;
+          case 'icon':
+            return <Ico key={i} p={p} className="free-el" size={40} />;
+          case 'shape':
+            return <Shape key={i} p={p} className="free-el" />;
+          case 'lineart':
+            return <Art key={i} p={p} className="free-el" />;
+          case 'button':
+            return <Btn key={i} p={p} className="free-el" />;
+          default:
+            return null;
+        }
+      })}
+    </div>
   );
 }

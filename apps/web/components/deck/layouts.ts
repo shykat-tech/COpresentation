@@ -10,6 +10,89 @@ export interface BlockLayouts {
 }
 
 export const LAYOUTS: Partial<Record<BlockType, BlockLayouts>> = {
+  brandHero: {
+    variants: [
+      { value: 'staggered', label: 'Staggered', hint: 'CO top left, design lower right' },
+      { value: 'stacked', label: 'Stacked', hint: 'Both words on the left, one above the other' },
+      { value: 'centered', label: 'Centered', hint: 'Everything on the middle line' },
+    ],
+  },
+  contents: {
+    variants: [
+      { value: 'list', label: 'List', hint: 'Number, section and description in rows' },
+      { value: 'grid', label: 'Two columns', hint: 'Sections in two columns' },
+      { value: 'big', label: 'Big numbers', hint: 'Large numbers, section names only' },
+    ],
+  },
+  services: {
+    variants: [
+      { value: 'columns', label: 'Columns', hint: 'One column per service' },
+      { value: 'cards', label: 'Cards', hint: 'Each service on its own card' },
+      { value: 'rows', label: 'Rows', hint: 'One row per service, its items alongside' },
+    ],
+  },
+  brief: {
+    variants: [
+      { value: 'columns', label: 'Columns', hint: 'One card per audience, side by side' },
+      { value: 'rows', label: 'Rows', hint: 'One row per audience: asks, lands, wants across' },
+    ],
+  },
+  tone: {
+    variants: [
+      { value: 'pair', label: 'Side by side', hint: 'Options next to each other' },
+      { value: 'stack', label: 'Stacked', hint: 'One option per row' },
+      { value: 'split', label: 'Split', hint: 'Title and note left, options right' },
+    ],
+  },
+  whatWeBuild: {
+    variants: [
+      { value: 'cards', label: 'Cards', hint: 'Options side by side' },
+      { value: 'rows', label: 'Rows', hint: 'One option per row' },
+      { value: 'split', label: 'Split', hint: 'Title left, options stacked right' },
+    ],
+  },
+  features: {
+    variants: [
+      { value: 'cards', label: 'Cards', hint: 'Stats on cards, side by side' },
+      { value: 'open', label: 'Open', hint: 'No cards: big numbers over a thin line' },
+      { value: 'rows', label: 'Rows', hint: 'One stat per row' },
+      { value: 'split', label: 'Split', hint: 'Title left, stats stacked right' },
+    ],
+  },
+  feature: {
+    variants: [
+      { value: 'split', label: 'Split', hint: 'Text left, line art right' },
+      { value: 'reverse', label: 'Reversed', hint: 'Line art left, text right' },
+      { value: 'centered', label: 'Centered', hint: 'Text centered, line art faint behind' },
+    ],
+  },
+  sitemap: {
+    variants: [
+      { value: 'tree', label: 'Tree', hint: 'Home on top, sections below' },
+      { value: 'cards', label: 'Cards', hint: 'Each section on a card' },
+      { value: 'list', label: 'List', hint: 'One row per section, its pages alongside' },
+    ],
+  },
+  workflow: {
+    variants: [
+      { value: 'chevrons', label: 'Chevrons', hint: 'Phases as arrows, steps below' },
+      { value: 'timeline', label: 'Timeline', hint: 'One row per phase' },
+      { value: 'cards', label: 'Cards', hint: 'Each phase on a card' },
+    ],
+  },
+  budget: {
+    variants: [
+      { value: 'full', label: 'Full width', hint: 'Title above the table' },
+      { value: 'split', label: 'Split', hint: 'Title left, table right' },
+    ],
+  },
+  terms: {
+    variants: [
+      { value: 'two', label: 'Two columns', hint: 'Terms in two columns' },
+      { value: 'one', label: 'One column', hint: 'A single readable column' },
+      { value: 'numbered', label: 'Numbered', hint: 'Numbered terms in two columns' },
+    ],
+  },
   cover: {
     variants: [
       {

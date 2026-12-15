@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { Loader2, Mail, MapPin, Phone, Sparkles, X } from 'lucide-react';
 import type { BudgetSuggestion, Content, TextElement } from '@pm-deck/shared';
 import { api } from '@/lib/api';
+import { cardProps } from '../cards';
 import { useSlide } from '../context';
 import { Art, Btn, Ico, T } from '../elements';
 import { CoverMark } from './intro';
@@ -18,7 +19,7 @@ export function Sitemap() {
         <div className="tree-root">Home</div>
         <div className="tree-cols">
           {cols.map((c, i) => (
-            <div key={i} className="tree-col">
+            <div key={i} className="tree-col" {...cardProps(c, `columns.${i}`)}>
               <T p={`columns.${i}.name`} as="h3" className="tree-node" />
               <ul>
                 {((c.children as TextElement[]) ?? []).map((_, j) => (
@@ -43,7 +44,7 @@ export function Workflow() {
       <T p="title" as="h2" className="display" />
       <div className="phases stagger">
         {phases.map((ph, i) => (
-          <div key={i} className="phase">
+          <div key={i} className="phase" {...cardProps(ph, `phases.${i}`)}>
             <div className="chevron">
               <span className="phase-num">{String(i + 1).padStart(2, '0')}</span>
               <T p={`phases.${i}.name`} as="h3" className="phase-name" />
@@ -83,7 +84,7 @@ export function TechStack() {
       </div>
       <div className="tech-list stagger">
         {items.map((_, i) => (
-          <div key={i} className="tech-item">
+          <div key={i} className="tech-item" {...cardProps(items[i], `items.${i}`)}>
             <span className="tech-icon">
               <Ico p={`items.${i}.icon`} size={26} />
             </span>
@@ -269,6 +270,9 @@ export function Terms() {
       <ul className="terms">
         {items.map((_, i) => (
           <li key={i}>
+            <span className="term-num" aria-hidden>
+              {String(i + 1).padStart(2, '0')}
+            </span>
             <T p={`items.${i}`} as="span" />
           </li>
         ))}

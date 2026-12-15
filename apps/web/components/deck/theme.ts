@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import type { BackdropProps } from './ImmersiveBackdrop';
 import {
   DEFAULT_SCENE,
+  fontById,
   resolveLayer,
   luminance,
   readableAccent,
@@ -83,9 +84,14 @@ export function slideTheme(deck: Deck, slide: Slide): SlideTheme {
   // Scene colors: soft on light pages, glowing on dark pages, tonal on colored pages.
   let colorA: string;
   let colorB: string;
-  if (colored) {
+  if (colored && !scene.color) {
     colorA = shade(bg, tone === 'dark' ? 0.28 : -0.18);
     colorB = shade(bg, tone === 'dark' ? 0.55 : -0.35);
+  } else if (scene.color && /^#[0-9a-f]{6}$/i.test(scene.color)) {
+    // The PM's own scene color, toned to the page like a brand accent.
+    const c = scene.color;
+    colorA = tone === 'dark' ? mix(c, bg, 0.15) : mix(c, '#ffffff', 0.45);
+    colorB = tone === 'dark' ? shade(c, 0.45) : mix(c, bg, 0.25);
   } else if (accentBrand) {
     colorA = tone === 'dark' ? mix(brand, bg, 0.15) : mix(brand, '#ffffff', 0.45);
     colorB = tone === 'dark' ? shade(brand, 0.45) : mix(brand, bg, 0.25);
@@ -104,6 +110,7 @@ export function slideTheme(deck: Deck, slide: Slide): SlideTheme {
       ['--accent' as string]: accent,
       ['--brand' as string]: brand,
       ['--grain' as string]: String(scene.grain * 0.2),
+      ...fontVars(deck),
     },
     scene: { ...scene, colorA, colorB, background: bg },
   };
@@ -123,5 +130,18 @@ export function backdropProps(deck: Deck, slide: Slide, theme = slideTheme(deck,
     colorA: sc.colorA,
     colorB: sc.colorB,
     background: sc.background,
+    x: sc.x ?? 0,
+    y: sc.y ?? 0,
+    zoom: sc.zoom ?? 1,
   };
+}
+
+/** Deck typography (theme.fonts) as the slide's --font-display / --font-ui. */
+export function fontVars(deck: Deck): Record<string, string> {
+  const out: Record<string, string> = {};
+  const display = fontById(deck.theme.fonts?.display);
+  const body = fontById(deck.theme.fonts?.body);
+  if (display) out['--font-display'] = display.family;
+  if (body) out['--font-ui'] = body.family;
+  return out;
 }

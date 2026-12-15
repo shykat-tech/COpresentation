@@ -2,6 +2,7 @@
 
 import { useId, type CSSProperties, type ReactNode } from 'react';
 import { Check, RotateCcw } from 'lucide-react';
+import { FONTS, FONT_GROUPS } from '@pm-deck/shared';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
@@ -159,5 +160,50 @@ export function Slider({
         {def !== undefined && <span className="ui-slider-tick" aria-hidden />}
       </div>
     </div>
+  );
+}
+
+/** Font picker over the font library (FONTS), grouped, each option drawn in its own font. '' = the first option. */
+export function FontSelect({
+  value,
+  onChange,
+  empty,
+  extra = [],
+  label = 'Font',
+  className = 'field font-select',
+}: {
+  value: string | undefined;
+  onChange: (font: string | undefined) => void;
+  /** Label of the '' option (e.g. "Font: auto"). */
+  empty: string;
+  /** Options before the library, e.g. the deck's heading / text font. */
+  extra?: { value: string; label: string; family?: string }[];
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <select
+      className={className}
+      value={value ?? ''}
+      onChange={(e) => onChange(e.target.value || undefined)}
+      aria-label={label}
+      title={label}
+    >
+      <option value="">{empty}</option>
+      {extra.map((o) => (
+        <option key={o.value} value={o.value} style={o.family ? { fontFamily: o.family } : undefined}>
+          {o.label}
+        </option>
+      ))}
+      {FONT_GROUPS.map((g) => (
+        <optgroup key={g} label={g}>
+          {FONTS.filter((f) => f.group === g).map((f) => (
+            <option key={f.id} value={f.id} style={{ fontFamily: f.family }}>
+              {f.label}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+    </select>
   );
 }

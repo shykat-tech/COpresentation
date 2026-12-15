@@ -1,4 +1,5 @@
 import {
+  blankSlide,
   isElement,
   sampleDeck,
   type BlockType,
@@ -77,7 +78,9 @@ function mapText(node: ContentNode, fn: (el: TextElement) => TextElement): Conte
 
 export const SLIDE_TEMPLATES: SlideTemplate[] = (() => {
   const seen = new Set<BlockType>();
-  const out: SlideTemplate[] = [];
+  const out: SlideTemplate[] = [
+    { block: 'blank', name: 'Blank', desc: 'An empty slide to build freely', group: 'Opening', slide: blankSlide() },
+  ];
   for (const slide of sampleDeck.slides) {
     const info = INFO[slide.block];
     if (!info || seen.has(slide.block)) continue;

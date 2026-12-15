@@ -7,7 +7,15 @@ import {
 } from '@nestjs/common';
 import { promises as fs } from 'fs';
 import * as path from 'path';
-import { ContentNode, Deck, DeckVersion, isElement, normalizeDeck, sampleDeck } from '@pm-deck/shared';
+import {
+  ContentNode,
+  Deck,
+  DeckVersion,
+  enforceAdminLocks,
+  isElement,
+  normalizeDeck,
+  sampleDeck,
+} from '@pm-deck/shared';
 import { SupabaseService } from '../supabase/supabase.service';
 import { AssetsService } from '../assets/assets.module';
 import { ActivityService } from '../activity/activity.module';
@@ -68,7 +76,8 @@ export class DecksService {
     return normalizeDeck(deck);
   }
 
-  async save(id: string, deck: Deck, actor: ActorRef): Promise<Deck> {
+  /** `admin`: the person saving is an admin (only admins change brand-locked elements). */
+  async save(id: string, deck: Deck, actor: ActorRef, admin = true): Promise<Deck> {
     if (!validId(id)) throw new BadRequestException('Invalid deck id');
     if (!deck || deck.id !== id || !Array.isArray(deck.slides)) {
       throw new BadRequestException('Body must be a deck with a matching id');
@@ -80,7 +89,8 @@ export class DecksService {
     if (before) await this.autoVersion(before, actor);
     // Who created it is the server's record, never the client's: keep it from before (or this person, if new).
     const createdById = before ? before.createdById : (actor.id ?? undefined);
-    const saved = await this.write({ ...deck, createdById });
+    const checked = admin ? deck : enforceAdminLocks(before, deck);
+    const saved = await this.write({ ...checked, createdById });
     await this.activity.record(actor, existed ? 'deck.updated' : 'deck.created', 'deck', id, {
       title: saved.title,
       client: saved.client?.name,
@@ -181,7 +191,7 @@ export class DecksService {
   }
 
   /** Put a snapshot back. The current state is kept as a version first, so a restore can be undone. */
-  async restoreVersion(id: string, versionId: string, actor: ActorRef): Promise<Deck> {
+  async restoreVersion(id: string, versionId: string, actor: ActorRef, admin = true): Promise<Deck> {
     const { version, deck: snapshot } = await this.getVersion(id, versionId);
     const current = await this.get(id);
     const when = new Date(version.createdAt).toISOString().slice(0, 16).replace('T', ' ');
@@ -193,8 +203,10 @@ export class DecksService {
       createdById: actor.id ?? undefined,
       deck: current,
     });
+    // Brand-locked elements stay as they are now unless an admin restores.
+    const restored = admin ? snapshot : enforceAdminLocks(current, snapshot);
     const saved = await this.write({
-      ...snapshot,
+      ...restored,
       id,
       createdBy: current.createdBy,
       createdById: current.createdById,
@@ -246,6 +258,10 @@ export class DecksService {
       if (isElement(node)) {
         if (node.kind === 'image' && node.src.startsWith('data:')) {
           return { ...node, src: await this.assets.uploadDataUrl(node.src, 'decks') };
+        }
+        // A picture clipped into a shape.
+        if (node.kind === 'shape' && node.image?.src.startsWith('data:')) {
+          return { ...node, image: { ...node.image, src: await this.assets.uploadDataUrl(node.image.src, 'decks') } };
         }
         return node;
       }

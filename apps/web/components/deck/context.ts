@@ -13,7 +13,14 @@ export interface SlideCtx {
   /** Slides currently shown in the deck (for the contents block). */
   visible: Slide[];
   selectedPath: string | null;
-  select: (path: string | null) => void;
+  /** Other elements selected with Shift (multi-select). */
+  multi: string[];
+  /** Select an element; `additive` (Shift-click) adds it to / removes it from the selection. */
+  select: (path: string | null, additive?: boolean) => void;
+  /** Presenting with animations: elements animate in (thumbnails and the editor show them still). */
+  animate: boolean;
+  /** Click steps already revealed on this slide (elements with a later `anim.step` wait). */
+  step: number;
   /** Write an element (or any raw value) into the slide draft. */
   update: (path: string, value: ContentNode, transient?: boolean) => void;
   /** Text element currently being typed in (double-click); single click only selects it. */

@@ -2,16 +2,24 @@
 
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Check, ChevronDown, Copy, Eye, EyeOff, ImageUp, Loader2, Play, Trash2 } from 'lucide-react';
-import { CheckCard, Slider, Switch } from '@/components/controls';
+import { CheckCard, FontSelect, Slider, Switch } from '@/components/controls';
 import { api } from '@/lib/api';
 import {
   DEFAULT_SCENE,
   DEFAULT_TRANSITION,
+  FREE_KEY,
+  ITEM_BOX_KEY,
+  getAt,
+  setAt,
+  walkElements,
+  type Content,
+  type DeckSettings,
   RELATIONSHIP_PRESETS,
   refDisplay,
   resolveLayer,
   settingHiding,
   type AccentMode,
+  type CardStyle,
   type AwardsMode,
   type ClienteleMode,
   type Deck,
@@ -111,6 +119,12 @@ export function DeckPanel({
   const transition = deck.theme.transition ?? DEFAULT_TRANSITION;
   const setTransition = (patch: Partial<typeof transition>) => setTheme({ transition: { ...transition, ...patch } });
   const setTheme = (patch: Partial<Deck['theme']>) => onDeck({ ...deck, theme: { ...deck.theme, ...patch } });
+  const setFonts = (patch: { display?: string; body?: string }) => {
+    const fonts = { ...deck.theme.fonts, ...patch };
+    if (!fonts.display) delete fonts.display;
+    if (!fonts.body) delete fonts.body;
+    setTheme({ fonts: Object.keys(fonts).length ? fonts : undefined });
+  };
   const setSettings = (patch: Partial<Deck['settings']>) =>
     onDeck({ ...deck, settings: { ...deck.settings, ...patch } });
 
@@ -196,6 +210,26 @@ export function DeckPanel({
             value={deck.theme.defaultLayer}
             options={deck.theme.layers.map((l) => ({ value: l, label: LAYER_LABEL[l] }))}
             onChange={(defaultLayer) => setTheme({ defaultLayer })}
+          />
+        </Row>
+      </Section>
+
+      <Section title="Fonts">
+        <p className="panel-note">The whole deck's typography. A text with its own font keeps it.</p>
+        <Row label="Heading font" hint="Titles, big numbers, covers.">
+          <FontSelect
+            label="Heading font"
+            value={deck.theme.fonts?.display}
+            empty="Poppins (default)"
+            onChange={(display) => setFonts({ display })}
+          />
+        </Row>
+        <Row label="Text font" hint="Body text, labels, buttons.">
+          <FontSelect
+            label="Text font"
+            value={deck.theme.fonts?.body}
+            empty="Inter Tight (default)"
+            onChange={(body) => setFonts({ body })}
           />
         </Row>
       </Section>
@@ -321,7 +355,10 @@ export function SlidePanel({
   onDuplicate,
   onDelete,
   onPreview,
+  onSettings,
 }: {
+  /** Change a deck setting from the slide panel (e.g. awards shown in full). */
+  onSettings?: (patch: Partial<DeckSettings>) => void;
   deck: Deck;
   slide: Slide;
   number: number;
@@ -389,9 +426,37 @@ export function SlidePanel({
         </div>
       </header>
 
-      {LAYOUTS[slide.block] && (
+      {(LAYOUTS[slide.block] || moved(slide.content)) && (
         <Section title="Layout">
-          <LayoutRows slide={s} onSlide={onSlide} />
+          {slide.block === 'awards' && deck.settings.awards === 'minimal' && (
+            <div className="panel-note">
+              <p>
+                Awards are set to <strong>Minimal</strong> (one line each) for this deck, so these layouts don’t apply.
+              </p>
+              {onSettings && (
+                <button type="button" className="tool-btn wide" onClick={() => onSettings({ awards: 'full' })}>
+                  Show full awards
+                </button>
+              )}
+            </div>
+          )}
+          {LAYOUTS[slide.block] && <LayoutRows slide={s} onSlide={onSlide} />}
+          {moved(slide.content) && (
+            <button
+              type="button"
+              className="tool-btn wide"
+              onClick={() => onSlide({ content: unmove(slide.content) })}
+              title="Put every element that was dragged, resized or rotated back where the layout places it"
+            >
+              Reset positions
+            </button>
+          )}
+        </Section>
+      )}
+
+      {CARD_BLOCKS.has(s.block) && (
+        <Section title="Cards" open={!!s.cards}>
+          <CardRows slide={s} onSlide={onSlide} />
         </Section>
       )}
 
@@ -477,6 +542,69 @@ export function SlidePanel({
           value={s.scene.preset}
           onChange={(preset) => onSlide({ scene: { ...s.scene, preset } })}
         />
+        <Row label="Scene color" hint="Auto follows the slide's accent (Neutral or Client brand).">
+          <Seg<'auto' | 'brand' | 'custom'>
+            value={!s.scene.color ? 'auto' : s.scene.color === deck.theme.brand.primary ? 'brand' : 'custom'}
+            options={[
+              { value: 'auto', label: 'Auto' },
+              { value: 'brand', label: 'Client brand' },
+              { value: 'custom', label: 'Custom' },
+            ]}
+            onChange={(v) => {
+              const scene = { ...s.scene };
+              if (v === 'auto') delete scene.color;
+              else scene.color = v === 'brand' ? deck.theme.brand.primary : (s.scene.color ?? '#7c5cff');
+              onSlide({ scene });
+            }}
+          />
+          {s.scene.color && s.scene.color !== deck.theme.brand.primary && (
+            <div className="color-row" style={{ marginTop: 8 }}>
+              <input
+                type="color"
+                value={s.scene.color}
+                onChange={(e) => onSlide({ scene: { ...s.scene, color: e.target.value } })}
+                aria-label="Scene color"
+              />
+              <input
+                className="field"
+                defaultValue={s.scene.color}
+                key={s.scene.color}
+                onBlur={(e) =>
+                  /^#[0-9a-f]{6}$/i.test(e.target.value) && onSlide({ scene: { ...s.scene, color: e.target.value } })
+                }
+              />
+            </div>
+          )}
+        </Row>
+        <div className="ui-sliders">
+          <Slider
+            label="Scene size"
+            value={s.scene.zoom ?? 1}
+            min={0.3}
+            max={3}
+            step={0.05}
+            def={1}
+            unit="times"
+            onChange={(zoom) => onSlide({ scene: { ...s.scene, zoom } })}
+          />
+        </div>
+        {(s.scene.x || s.scene.y) && (
+          <button
+            type="button"
+            className="tool-btn wide"
+            onClick={() => {
+              const scene = { ...s.scene };
+              delete scene.x;
+              delete scene.y;
+              onSlide({ scene });
+            }}
+          >
+            Center the scene again
+          </button>
+        )}
+        <p className="panel-note">
+          Click an empty part of the slide to select the background, then drag it to move it.
+        </p>
         <div className="ui-sliders">
           {(
             [
@@ -579,6 +707,41 @@ function ScenePicker({
 }
 
 /** Template and borders for blocks that offer them. */
+/** Template elements (not inserted ones) that were dragged, resized or rotated. */
+function movedPaths(content: Content): string[] {
+  const out: string[] = [];
+  walkElements(content, (el, path) => {
+    if (el.box && !el.lock && !path.startsWith(`${FREE_KEY}.`)) out.push(path);
+  });
+  return out;
+}
+/** Cards / items moved or resized as one. */
+function movedItems(node: unknown, path = '', out: string[] = []): string[] {
+  if (!node || typeof node !== 'object') return out;
+  if (Array.isArray(node)) node.forEach((n, i) => movedItems(n, path ? `${path}.${i}` : String(i), out));
+  else if (!('kind' in node)) {
+    if (ITEM_BOX_KEY in node && path) out.push(path);
+    for (const [k, v] of Object.entries(node)) if (k !== FREE_KEY) movedItems(v, path ? `${path}.${k}` : k, out);
+  }
+  return out;
+}
+const moved = (content: Content) => movedPaths(content).length > 0 || movedItems(content).length > 0;
+/** The same content with those elements and cards back in the layout. */
+function unmove(content: Content): Content {
+  let next = content;
+  for (const p of movedItems(content)) {
+    const item = { ...(getAt(next, p) as Record<string, unknown>) };
+    delete item[ITEM_BOX_KEY];
+    next = setAt(next, p, item as never);
+  }
+  for (const p of movedPaths(content)) {
+    const el = { ...(getAt(next, p) as Record<string, unknown>) };
+    delete el.box;
+    next = setAt(next, p, el as never);
+  }
+  return next;
+}
+
 function LayoutRows({ slide, onSlide }: { slide: Slide; onSlide: (patch: Partial<Slide>) => void }) {
   const opts = LAYOUTS[slide.block];
   if (!opts) return null;
@@ -618,6 +781,88 @@ function LayoutRows({ slide, onSlide }: { slide: Slide; onSlide: (patch: Partial
         </Row>
       )}
       {slide.block === 'references' && <RefRows slide={slide} variant={cur.variant} onSlide={onSlide} />}
+    </>
+  );
+}
+
+/** Slides whose items are drawn as cards (each card can also get its own look from the edit bar). */
+const CARD_BLOCKS = new Set<Slide['block']>(['brief', 'tone', 'whatWeBuild', 'features', 'awards', 'techStack']);
+
+/** The look of every card on the slide. */
+function CardRows({ slide, onSlide }: { slide: Slide; onSlide: (patch: Partial<Slide>) => void }) {
+  const cs: CardStyle = slide.cards ?? {};
+  const set = (patch: Partial<CardStyle>) => {
+    const next: CardStyle = { ...cs, ...patch };
+    (Object.keys(next) as (keyof CardStyle)[]).forEach((k) => next[k] === undefined && delete next[k]);
+    onSlide({ cards: Object.keys(next).length ? next : undefined });
+  };
+  const bgMode = !cs.bg ? 'auto' : cs.bg === 'none' ? 'none' : cs.bg === 'accent' ? 'accent' : 'custom';
+  return (
+    <>
+      <Row label="Background">
+        <Seg<string>
+          value={bgMode}
+          options={[
+            { value: 'auto', label: 'Auto' },
+            { value: 'none', label: 'Clear' },
+            { value: 'accent', label: 'Accent' },
+            { value: 'custom', label: 'Color' },
+          ]}
+          onChange={(v) =>
+            set({ bg: v === 'auto' ? undefined : v === 'custom' ? (cs.bg?.startsWith('#') ? cs.bg : '#1d1d22') : v })
+          }
+        />
+        {bgMode === 'custom' && (
+          <div className="color-row" style={{ marginTop: 8 }}>
+            <input type="color" value={cs.bg} onChange={(e) => set({ bg: e.target.value })} aria-label="Card color" />
+          </div>
+        )}
+      </Row>
+      <Row label="Border">
+        <Seg<string>
+          value={cs.border ?? 'line'}
+          options={[
+            { value: 'line', label: 'Line' },
+            { value: 'none', label: 'None' },
+            { value: 'accent', label: 'Accent' },
+          ]}
+          onChange={(v) => set({ border: v === 'line' ? undefined : (v as CardStyle['border']) })}
+        />
+      </Row>
+      <Slider
+        label="Corners"
+        value={cs.radius ?? 0.3}
+        min={0}
+        max={3}
+        step={0.1}
+        def={0.3}
+        unit="times"
+        onChange={(v) => set({ radius: Math.abs(v - 0.3) < 0.01 ? undefined : v })}
+      />
+      <Slider
+        label="Inner space"
+        value={cs.pad ?? 1}
+        min={0.5}
+        max={1.8}
+        step={0.05}
+        def={1}
+        unit="times"
+        onChange={(v) => set({ pad: Math.abs(v - 1) < 0.01 ? undefined : v })}
+      />
+      <div className="switches">
+        <Switch label="Shadow" checked={!!cs.shadow} onChange={(shadow) => set({ shadow: shadow || undefined })} />
+        <Switch
+          label="Accent edge"
+          hint="A colored line along the left of each card."
+          checked={!!cs.edge}
+          onChange={(on) => set({ edge: on ? 'accent' : undefined })}
+        />
+      </div>
+      {slide.cards && (
+        <button type="button" className="tool-btn wide" onClick={() => onSlide({ cards: undefined })}>
+          Back to the template look
+        </button>
+      )}
     </>
   );
 }

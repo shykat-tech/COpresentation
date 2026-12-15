@@ -21,10 +21,13 @@ export function PresentStage({
   index,
   goTo,
   numberOf = (i) => i + 1,
+  step,
 }: {
   deck: Deck;
   slides: Slide[];
   index: number;
+  /** Click steps revealed on the current slide (elements animated "on click"); unset = no animations. */
+  step?: number;
   goTo: (slideId: string) => void;
   /** Slide number to show in the footer. */
   numberOf?: (index: number) => number;
@@ -176,6 +179,7 @@ export function PresentStage({
           onCommit={() => {}}
           goTo={goTo}
           sceneOutside={continuous}
+          step={role === 'in' ? step : undefined}
         />
       </div>
     );
@@ -233,6 +237,9 @@ function mixProps(a: BackdropProps, b: BackdropProps, t: number): BackdropProps 
     intensity: n(a.intensity, b.intensity),
     grain: n(a.grain, b.grain),
     mouse: n(a.mouse ?? 0.5, b.mouse ?? 0.5),
+    x: n(a.x, b.x),
+    y: n(a.y, b.y),
+    zoom: n(a.zoom ?? 1, b.zoom ?? 1),
     colorA: mixHex(a.colorA, b.colorA, t),
     colorB: mixHex(a.colorB, b.colorB, t),
     background: mixHex(a.background, b.background, t),

@@ -31,13 +31,32 @@ export interface BackdropProps {
   colorA: string;
   colorB: string;
   background: string;
+  /** Scene placement: center offset (fraction of the slide, y down) and size (1 = as designed). */
+  x?: number;
+  y?: number;
+  zoom?: number;
+}
+
+/** CSS for the still picture, moved and sized like the live scene. */
+function placed(p: BackdropProps) {
+  const x = p.x ?? 0;
+  const y = p.y ?? 0;
+  const z = p.zoom ?? 1;
+  return x || y || z !== 1 ? `translate(${x * 100}%, ${y * 100}%) scale(${z})` : undefined;
 }
 
 type Engine = { update: (p: BackdropProps) => void; dispose: () => void };
 
 /** Static stand-in for thumbnails: a CSS picture of the scene, no WebGL. */
 function StillBackdrop(props: BackdropProps) {
-  return <div className="backdrop" aria-hidden style={{ background: stillBackground(props.preset, props) }} />;
+  return (
+    <div className="backdrop" aria-hidden style={{ background: props.background }}>
+      <div
+        className="backdrop-still"
+        style={{ background: stillBackground(props.preset, props), transform: placed(props) }}
+      />
+    </div>
+  );
 }
 
 export function ImmersiveBackdrop({
@@ -96,12 +115,14 @@ function LiveBackdrop({ onReady, ...props }: BackdropProps & { onReady?: () => v
   });
 
   return (
-    <div
-      ref={host}
-      className="backdrop"
-      aria-hidden
-      style={{ background: fallback ? stillBackground(props.preset, props) : props.background }}
-    />
+    <div ref={host} className="backdrop" aria-hidden style={{ background: props.background }}>
+      {fallback && (
+        <div
+          className="backdrop-still"
+          style={{ background: stillBackground(props.preset, props), transform: placed(props) }}
+        />
+      )}
+    </div>
   );
 }
 
@@ -356,11 +377,15 @@ function shaderSource(preset: ShaderPreset) {
     uniform float uNoise;
     uniform float uIntensity;
     uniform float uGrain;
+    uniform vec2 uOffset;
+    uniform float uZoom;
     ${NOISE_GLSL}
     ${SCENE_GLSL[preset]}
     void main() {
-      vec3 col = scene(vUv, uTime);
-      col = mix(uBg, col, smoothstep(1.3, 0.3, length(vUv - 0.5)));
+      // Placement: the PM moved / resized the scene (the vignette moves with it).
+      vec2 uv = (vUv - 0.5 - uOffset) / uZoom + 0.5;
+      vec3 col = scene(uv, uTime);
+      col = mix(uBg, col, smoothstep(1.3, 0.3, length(uv - 0.5)));
       col += (grainHash(gl_FragCoord.xy + fract(uTime * 7.0) * 97.0) - 0.5) * uGrain * 0.06;
       gl_FragColor = vec4(col, 1.0);
       #include <colorspace_fragment>
@@ -388,6 +413,8 @@ async function createShader(el: HTMLElement, initial: BackdropProps): Promise<En
     uNoise: { value: 0.4 },
     uIntensity: { value: 0.8 },
     uGrain: { value: 0.3 },
+    uOffset: { value: new THREE.Vector2() },
+    uZoom: { value: 1 },
   };
   const scene = new THREE.Scene();
   const camera = new THREE.Camera();
@@ -423,6 +450,8 @@ async function createShader(el: HTMLElement, initial: BackdropProps): Promise<En
     uniforms.uNoise.value = p.noise;
     uniforms.uIntensity.value = p.intensity;
     uniforms.uGrain.value = p.grain;
+    uniforms.uOffset.value.set(p.x ?? 0, -(p.y ?? 0));
+    uniforms.uZoom.value = Math.max(0.2, p.zoom ?? 1);
   };
   apply(initial);
   // Start a little way into the animation so a still frame already looks composed.

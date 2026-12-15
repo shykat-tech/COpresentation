@@ -1,6 +1,7 @@
 'use client';
 
 import type { Content, ContentNode, ImageElement, TextElement } from '@pm-deck/shared';
+import { cardProps } from '../cards';
 import { useSlide } from '../context';
 import { X } from 'lucide-react';
 import { useState, type KeyboardEvent, type MouseEvent } from 'react';
@@ -107,7 +108,7 @@ export function About() {
       {stats.length > 0 && (
         <div className="stats stagger">
           {stats.map((_, i) => (
-            <div key={i} className="stat">
+            <div key={i} className="stat" {...cardProps(stats[i], `${mode}.stats.${i}`)}>
               <T p={`${mode}.stats.${i}.value`} className="stat-value" />
               <T p={`${mode}.stats.${i}.label`} className="stat-label" />
             </div>
@@ -238,7 +239,7 @@ export function Services() {
           const items = (c.items as TextElement[]) ?? [];
           const isFocus = focus.includes(c.service as 'tech' | 'design');
           return (
-            <div key={i} className={cls('service-col', isFocus ? 'is-focus' : 'is-dim')}>
+            <div key={i} className={cls('service-col', isFocus ? 'is-focus' : 'is-dim')} {...cardProps(c, `columns.${i}`)}>
               <T p={`columns.${i}.name`} as="h3" className="service-name" />
               <span className="dash" />
               <ul>
@@ -298,6 +299,7 @@ export function Awards() {
     <div
       key={key}
       className={cls('card award-card', extra, (it.image as ImageElement | undefined)?.src && 'has-img', onPick && 'is-pickable')}
+      {...cardProps(it, `items.${i}`)}
       {...(onPick && {
         role: 'button',
         tabIndex: 0,

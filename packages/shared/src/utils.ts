@@ -53,7 +53,7 @@ export function setAt<T extends ContentNode>(root: T, path: string, value: Conte
 
 // ---------- Element boxes (free placement) ----------
 
-const BOX_DEFAULTS: Required<ElementBox> = { x: 0, y: 0, w: NaN, scale: 1, rotate: 0, z: 0, opacity: 1 };
+const BOX_DEFAULTS: Required<ElementBox> = { x: 0, y: 0, w: NaN, h: NaN, scale: 1, rotate: 0, z: 0, opacity: 1 };
 
 /** Round a box and drop fields left at their default; undefined when nothing is left (= template position). */
 export function cleanBox(box: ElementBox | undefined): ElementBox | undefined {

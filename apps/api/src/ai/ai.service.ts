@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import Anthropic from '@anthropic-ai/sdk';
-import { DeckElement, ICON_NAMES, IconName, LINEART_NAMES, isElement } from '@pm-deck/shared';
+import { DEVICE_SCENES, DeckElement, ICON_NAMES, IconName, LINEART_NAMES, isElement, sceneOf } from '@pm-deck/shared';
 
 export interface EditElementRequest {
   element: DeckElement;
@@ -24,7 +24,7 @@ Rules:
 - button: change "label" and/or "href".
 - icon: "name" must be one of: ${ICON_NAMES.join(', ')}.
 - lineart: "name" must be one of: ${LINEART_NAMES.join(', ')}.
-- image: you may change "alt", "frame" (browser | laptop | phone | none) and "href". Keep "src" unless the user gives a new image URL.`;
+- image: you may change "alt", "frame" (none, or a photo scene: ${DEVICE_SCENES.map((d) => `scene:${d.id} = ${d.label}`).join(', ')}) and "href". Keep "src" unless the user gives a new image URL.`;
 
 @Injectable()
 export class AiService {
@@ -233,9 +233,12 @@ Return ONLY JSON: {"index": <number>, "label": "<2-5 word section name, e.g. Imm
           ? { ...original, name: r.name as (typeof LINEART_NAMES)[number] }
           : original;
       case 'image': {
-        const frame = ['browser', 'laptop', 'phone', 'none'].includes(r.frame as string)
-          ? (r.frame as typeof original.frame)
-          : original.frame;
+        const frame =
+          r.frame === 'none' || sceneOf(r.frame as string)
+            ? (r.frame as typeof original.frame)
+            : r.frame === 'phone' || r.frame === 'laptop'
+              ? (`scene:${DEVICE_SCENES.find((d) => d.device === r.frame)!.id}` as typeof original.frame)
+              : original.frame;
         const src = typeof r.src === 'string' && /^https?:\/\//.test(r.src) ? r.src : original.src;
         return {
           ...original,
@@ -243,6 +246,16 @@ Return ONLY JSON: {"index": <number>, "label": "<2-5 word section name, e.g. Imm
           frame,
           alt: str(r.alt, original.alt),
           href: typeof r.href === 'string' ? r.href : original.href,
+        };
+      }
+      case 'shape': {
+        // Shapes: only the colors may change.
+        const color = (v: unknown, fallback: string | undefined) =>
+          typeof v === 'string' && /^(#[0-9a-f]{3,8}|accent|fg|)$/i.test(v) ? v : fallback;
+        return {
+          ...original,
+          fill: color(r.fill, original.fill) ?? original.fill,
+          stroke: color(r.stroke, original.stroke),
         };
       }
     }

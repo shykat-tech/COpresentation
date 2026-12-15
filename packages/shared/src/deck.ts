@@ -28,6 +28,13 @@ export interface SceneSettings {
   intensity: number;
   /** How much the scene reacts to the pointer, 0–1 (0 = not at all). */
   mouse: number;
+  /** Where the scene sits: offset of its center, fraction of the slide (x right, y down, -0.5…0.5). Unset = 0. */
+  x?: number;
+  y?: number;
+  /** Size of the scene, 0.3–3 (1 = as designed). */
+  zoom?: number;
+  /** Scene color (hex); unset = from the slide's accent (neutral or client brand). */
+  color?: string;
 }
 
 export const DEFAULT_SCENE: SceneSettings = {
@@ -70,10 +77,17 @@ export interface TextStyle {
   weight?: number;
   italic?: boolean;
   upper?: boolean;
-  font?: 'display' | 'body';
+  /** 'display' / 'body' = the deck's heading / text font; otherwise a font id from FONTS (fonts.ts). */
+  font?: string;
   align?: 'left' | 'center' | 'right';
   /** true = always gradient, false = never, undefined = follow the style layer. */
   gradient?: boolean;
+  /** Letter spacing in em (e.g. -0.02 … 0.3). */
+  tracking?: number;
+  /** Line height (e.g. 0.9 … 2). */
+  leading?: number;
+  /** Longest line, in characters (e.g. 20 … 90). */
+  measure?: number;
 }
 
 /**
@@ -88,6 +102,8 @@ export interface ElementBox {
   y?: number;
   /** Width, % of slide width (text, images, line art). */
   w?: number;
+  /** Height, % of slide height (shapes). */
+  h?: number;
   /** Size multiplier (icons, buttons). */
   scale?: number;
   /** Degrees, clockwise. */
@@ -98,8 +114,36 @@ export interface ElementBox {
   opacity?: number;
 }
 
+/** How an element comes in while presenting. */
+export type AnimKind = 'fade' | 'rise' | 'drop' | 'zoom' | 'left' | 'right' | 'blur';
+export const ANIM_KINDS: AnimKind[] = ['fade', 'rise', 'drop', 'zoom', 'left', 'right', 'blur'];
+
+export interface ElementAnim {
+  kind: AnimKind;
+  /** 0 / unset = with the slide; n = appears on the n-th click (step) on this slide. */
+  step?: number;
+  /** Seconds after the slide (or its click) before it starts. */
+  delay?: number;
+  /** Seconds the animation takes (default 0.7). */
+  duration?: number;
+}
+
+/**
+ * Lock: 'pm' stops accidental moves and edits (anyone who can edit can unlock);
+ * 'admin' is a brand lock only admins can change (the API keeps it as stored for everyone else).
+ */
+export type ElementLock = 'pm' | 'admin';
+
 interface BaseElement {
   box?: ElementBox;
+  /** Switched off: not shown (the editor shows a faint ghost so it can be switched back on). */
+  hidden?: boolean;
+  /** Only on wide slides (desktop) or only on narrow ones (phone); unset = both. */
+  show?: 'desktop' | 'phone';
+  /** Clicking it while presenting opens this: a web address, or `#slide:<id>` for another slide. */
+  link?: string;
+  anim?: ElementAnim;
+  lock?: ElementLock;
 }
 
 export interface TextElement extends BaseElement {
@@ -116,7 +160,8 @@ export interface TextElement extends BaseElement {
   style?: TextStyle;
 }
 
-export type MockupFrame = 'browser' | 'laptop' | 'phone' | 'none';
+/** Device frame around a picture; 'scene:<id>' = a photo scene from DEVICE_SCENES (mockups.ts). */
+export type MockupFrame = 'browser' | 'laptop' | 'phone' | 'none' | `scene:${string}`;
 
 /**
  * Crop inside the image's frame (the frame keeps the size the layout gives it): the picture fills
@@ -137,12 +182,114 @@ export interface ImageElement extends BaseElement {
   href?: string;
   /** Unset = the layout's default fit. */
   crop?: ImageCrop;
+  /** Look adjustments (plain CSS filters and overlay, so exports match). */
+  fx?: ImageFx;
+}
+
+export interface ImageFx {
+  /** 0–1. */
+  gray?: number;
+  /** 0.4–1.6 (1 = as is). */
+  bright?: number;
+  /** 0.5–1.6 (1 = as is). */
+  contrast?: number;
+  /** Blur, % of slide width (0–2). */
+  blur?: number;
+  /** Color laid over the picture. */
+  tint?: string;
+  /** 0–1. */
+  tintAlpha?: number;
+  /** Corner radius, % of slide width (0–6). */
+  radius?: number;
+  shadow?: boolean;
 }
 
 export interface ButtonElement extends BaseElement {
   kind: 'button';
   label: string;
   href: string;
+}
+
+export type ShapeKind =
+  | 'rect'
+  | 'circle'
+  | 'pill'
+  | 'line'
+  | 'arch'
+  | 'leaf'
+  | 'blob'
+  | 'triangle'
+  | 'rtriangle'
+  | 'diamond'
+  | 'pentagon'
+  | 'hexagon'
+  | 'octagon'
+  | 'star'
+  | 'burst'
+  | 'arrow'
+  | 'chevron'
+  | 'plus'
+  | 'parallelogram'
+  | 'bubble';
+export const SHAPE_KINDS: ShapeKind[] = [
+  'rect',
+  'circle',
+  'pill',
+  'line',
+  'arch',
+  'leaf',
+  'blob',
+  'triangle',
+  'rtriangle',
+  'diamond',
+  'pentagon',
+  'hexagon',
+  'octagon',
+  'star',
+  'burst',
+  'arrow',
+  'chevron',
+  'plus',
+  'parallelogram',
+  'bubble',
+];
+
+/** Polygon shapes: corner points in % of the shape's box (x y, clockwise). The others are rounded boxes (CSS). */
+export const SHAPE_POINTS: Partial<Record<ShapeKind, [number, number][]>> = {
+  triangle: [[50, 0], [100, 100], [0, 100]],
+  rtriangle: [[0, 0], [100, 100], [0, 100]],
+  diamond: [[50, 0], [100, 50], [50, 100], [0, 50]],
+  pentagon: [[50, 0], [100, 38], [81, 100], [19, 100], [0, 38]],
+  hexagon: [[25, 0], [75, 0], [100, 50], [75, 100], [25, 100], [0, 50]],
+  octagon: [[30, 0], [70, 0], [100, 30], [100, 70], [70, 100], [30, 100], [0, 70], [0, 30]],
+  star: [[50, 0], [61, 35], [98, 35], [68, 57], [79, 91], [50, 70], [21, 91], [32, 57], [2, 35], [39, 35]],
+  burst: Array.from({ length: 24 }, (_, i) => {
+    const a = (i * Math.PI) / 12 - Math.PI / 2;
+    const r = i % 2 ? 38 : 50;
+    return [Math.round((50 + r * Math.cos(a)) * 10) / 10, Math.round((50 + r * Math.sin(a)) * 10) / 10];
+  }),
+  arrow: [[0, 30], [60, 30], [60, 0], [100, 50], [60, 100], [60, 70], [0, 70]],
+  chevron: [[0, 0], [72, 0], [100, 50], [72, 100], [0, 100], [28, 50]],
+  plus: [[34, 0], [66, 0], [66, 34], [100, 34], [100, 66], [66, 66], [66, 100], [34, 100], [34, 66], [0, 66], [0, 34], [34, 34]],
+  parallelogram: [[25, 0], [100, 0], [75, 100], [0, 100]],
+  bubble: [[0, 0], [100, 0], [100, 76], [42, 76], [20, 100], [24, 76], [0, 76]],
+};
+
+/** A plain shape placed freely on a slide (Insert → Shape). Size comes from its box (w, h). */
+export interface ShapeElement extends BaseElement {
+  kind: 'shape';
+  shape: ShapeKind;
+  /** Fill color; '' = none. 'accent' / 'fg' follow the slide's colors. */
+  fill: string;
+  stroke?: string;
+  /** Outline width, px at 1280 wide (0–12). */
+  strokeW?: number;
+  /** Corner radius for rect, % of slide width. */
+  radius?: number;
+  /** Text typed inside the shape (double-click it); centered, edited with the text controls. */
+  text?: TextElement;
+  /** A picture clipped to the shape (drop a picture on it). Fills the shape (cover), crop like an image. */
+  image?: { src: string; alt?: string; crop?: ImageCrop };
 }
 
 export interface IconElement extends BaseElement {
@@ -157,7 +304,7 @@ export interface LineArtElement extends BaseElement {
   name: LineArtName;
 }
 
-export type DeckElement = TextElement | ImageElement | ButtonElement | IconElement | LineArtElement;
+export type DeckElement = TextElement | ImageElement | ButtonElement | IconElement | LineArtElement | ShapeElement;
 
 export const ICON_NAMES = [
   'clock',
@@ -206,7 +353,45 @@ export type BlockType =
   | 'techStack'
   | 'budget'
   | 'terms'
-  | 'contact';
+  | 'contact'
+  /** An empty canvas: only what the PM inserts or types (free elements). */
+  | 'blank';
+
+/** Card look: per slide (`slide.cards`) or per card (`_card` on the card's item in the content). */
+export interface CardStyle {
+  /** Background color; 'none' = transparent. */
+  bg?: string;
+  border?: 'none' | 'line' | 'accent';
+  /** Corner radius, % of slide width (0–3). */
+  radius?: number;
+  shadow?: boolean;
+  /** Inner spacing multiplier (0.5–1.8). */
+  pad?: number;
+  /** A colored edge along the left side. */
+  edge?: string;
+}
+
+/** Content key holding elements placed freely on a slide (Insert menu). */
+export const FREE_KEY = '_free';
+/** A new blank slide (an empty canvas). */
+export function blankSlide(): Slide {
+  return {
+    id: `blank-${Math.random().toString(36).slice(2, 8)}`,
+    block: 'blank',
+    label: 'Blank',
+    hidden: false,
+    style: 'auto',
+    surface: 'deck',
+    accent: 'neutral',
+    scene: { ...DEFAULT_SCENE },
+    content: {},
+  };
+}
+
+/** Item key holding a card's own look. */
+export const CARD_KEY = '_card';
+/** Item key holding where a whole card / item was moved, resized or rotated (an `ElementBox`; w and h % of slide). */
+export const ITEM_BOX_KEY = '_box';
 
 /** Content is block specific; leaves are DeckElements. */
 export type Content = { [key: string]: ContentNode };
@@ -230,6 +415,8 @@ export interface Slide {
   transition?: TransitionKind;
   /** Template choices for blocks that offer them (awards, clientele, references…). */
   layout?: SlideLayout;
+  /** Look of the cards on this slide (each card can override it with `_card` on its item). */
+  cards?: CardStyle;
   /** Set on slides made from a work in the works library (switching the work off removes them). */
   workId?: string;
   content: Content;
@@ -276,6 +463,8 @@ export interface DeckTheme {
   };
   /** Slide transitions when presenting (missing on old decks: DEFAULT_TRANSITION). */
   transition?: DeckTransition;
+  /** Deck typography: font ids from FONTS for headings (display) and text (body). Unset = Poppins / Inter Tight. */
+  fonts?: { display?: string; body?: string };
 }
 
 export interface DeckSettings {

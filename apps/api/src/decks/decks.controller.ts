@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Post, Put } from '@nestjs/common';
-import type { Deck } from '@pm-deck/shared';
+import type { Deck, UserProfile } from '@pm-deck/shared';
+import { CurrentUser } from '../auth/auth.module';
 import { Actor, type ActorRef } from '../common/actor';
 import { DecksService } from './decks.service';
 
@@ -18,8 +19,8 @@ export class DecksController {
   }
 
   @Put(':id')
-  save(@Param('id') id: string, @Body() deck: Deck, @Actor() actor: ActorRef) {
-    return this.decks.save(id, deck, actor);
+  save(@Param('id') id: string, @Body() deck: Deck, @Actor() actor: ActorRef, @CurrentUser() user: UserProfile) {
+    return this.decks.save(id, deck, actor, user.role === 'admin');
   }
 
   @Post(':id/duplicate')
@@ -48,8 +49,13 @@ export class DecksController {
   }
 
   @Post(':id/versions/:versionId/restore')
-  restore(@Param('id') id: string, @Param('versionId') versionId: string, @Actor() actor: ActorRef) {
-    return this.decks.restoreVersion(id, versionId, actor);
+  restore(
+    @Param('id') id: string,
+    @Param('versionId') versionId: string,
+    @Actor() actor: ActorRef,
+    @CurrentUser() user: UserProfile,
+  ) {
+    return this.decks.restoreVersion(id, versionId, actor, user.role === 'admin');
   }
 
   @Post(':id/reset')

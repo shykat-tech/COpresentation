@@ -5,6 +5,7 @@ import { Brief, Feature, Features, Tone, WhatWeBuild } from './approach';
 import { References } from './references';
 import { CaseGallery, CaseStudy } from './works';
 import { Budget, Contact, Sitemap, TechStack, Terms, Workflow } from './delivery';
+import { Blank } from './blank';
 
 export const BLOCKS: Record<BlockType, ComponentType> = {
   cover: Cover,
@@ -29,4 +30,5 @@ export const BLOCKS: Record<BlockType, ComponentType> = {
   budget: Budget,
   terms: Terms,
   contact: Contact,
+  blank: Blank,
 };

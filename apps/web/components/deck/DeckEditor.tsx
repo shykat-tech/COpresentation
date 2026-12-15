@@ -22,8 +22,10 @@ import {
   DEFAULT_TRANSITION,
   normalizeDeck,
   sampleDeck,
+  slideSteps,
   settingHiding,
   visibleSlides,
+  blankSlide,
   type Content,
   type Deck,
   type Slide,
@@ -51,7 +53,9 @@ const newSlideId = (s: Slide) => `${s.id.replace(/-[a-z0-9]{5}$/, '')}-${Math.ra
 
 export function DeckEditor({ deckId }: { deckId: string }) {
   /** Viewers open, present and download decks; they don't change them. */
-  const canEdit = useAuth().can('pm');
+  const auth = useAuth();
+  const canEdit = auth.can('pm');
+  const isAdmin = auth.can('admin');
   const [exporting, setExporting] = useState(false);
   const [exportNote, setExportNote] = useState<string | null>(null);
   const [deck, setDeck] = useState<Deck | null>(null);
@@ -71,6 +75,8 @@ export function DeckEditor({ deckId }: { deckId: string }) {
   const [rightOpen, setRightOpen] = useState(true);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [adding, setAdding] = useState(false);
+  /** The template picker was opened from the + between two slides: the new slide goes at this index. */
+  const [addAt, setAddAt] = useState<number | null>(null);
 
   /** Latest deck, for saves and callbacks that outlive a render. */
   const deckRef = useRef<Deck | null>(null);
@@ -181,12 +187,24 @@ export function DeckEditor({ deckId }: { deckId: string }) {
   const visibleNumber = current ? visible.indexOf(current) + 1 : 0;
 
   const goTo = useCallback((id: string) => setCurrentId(id), []);
+  /** Presenting: click steps revealed on a slide (elements animated "on click"). Other slides start at 0. */
+  const [build, setBuild] = useState<{ id: string; n: number } | null>(null);
+  const buildStep = build && build.id === current?.id ? build.n : 0;
   const step = useCallback(
     (d: number) => {
+      // Presenting: a click first reveals the slide's next step, and back hides the last one.
+      if (mode === 'present' && current) {
+        const steps = slideSteps(current.content);
+        if (d > 0 && buildStep < steps) return setBuild({ id: current.id, n: buildStep + 1 });
+        if (d < 0 && buildStep > 0) return setBuild({ id: current.id, n: buildStep - 1 });
+      }
       const next = navList[Math.max(0, Math.min(navList.length - 1, index + d))];
-      if (next && next.id !== current?.id) goTo(next.id);
+      if (!next || next.id === current?.id) return;
+      // Going back lands on the previous slide fully revealed.
+      setBuild(mode === 'present' && d < 0 ? { id: next.id, n: slideSteps(next.content) } : null);
+      goTo(next.id);
     },
-    [navList, index, current, goTo],
+    [navList, index, current, goTo, mode, buildStep],
   );
 
   // ---------- keyboard + swipe ----------
@@ -282,6 +300,12 @@ export function DeckEditor({ deckId }: { deckId: string }) {
     });
     setCurrentId(slide.id);
   };
+  /** Put a new slide at index `at` of deck.slides and open it. */
+  const insertAt = (at: number, slide: Slide) => {
+    flushSlide.current?.();
+    persist((d) => ({ ...d, slides: [...d.slides.slice(0, at), slide, ...d.slides.slice(at)] }));
+    setCurrentId(slide.id);
+  };
   const duplicateSlide = (id: string) => {
     flushSlide.current?.();
     const src = deckRef.current?.slides.find((s) => s.id === id);
@@ -357,6 +381,11 @@ export function DeckEditor({ deckId }: { deckId: string }) {
           onPending={() => !offline.current && setStatus('saving')}
           flushRef={flushSlide}
           goTo={goTo}
+          isAdmin={isAdmin}
+          onApplyDeck={(fn) =>
+            persist((d) => ({ ...d, slides: d.slides.map((sl) => ({ ...sl, content: fn(sl.content) })) }))
+          }
+          onScene={(scene) => patchSlideById(current.id, { scene })}
         />
       )}
     </div>
@@ -374,7 +403,13 @@ export function DeckEditor({ deckId }: { deckId: string }) {
           touch.current = null;
         }}
       >
-        <PresentStage deck={deck} slides={visible} index={Math.max(0, visible.indexOf(current))} goTo={goTo} />
+        <PresentStage
+          deck={deck}
+          slides={visible}
+          index={Math.max(0, visible.indexOf(current))}
+          step={buildStep}
+          goTo={goTo}
+        />
         <div className="present-controls">
           <button type="button" onClick={() => step(-1)} aria-label="Previous slide">
             <ChevronLeft size={18} />
@@ -510,7 +545,26 @@ export function DeckEditor({ deckId }: { deckId: string }) {
             onDuplicate={duplicateSlide}
             onSetShown={setShown}
             onDelete={deleteSlide}
-            onAdd={() => setAdding(true)}
+            onAdd={() => {
+              setAddAt(null);
+              setAdding(true);
+            }}
+            onPaste={(after, copied) => {
+              // A copy: its own id; not tied to a works-library entry (switching that work off must not remove it).
+              const { workId: _w, ...rest } = copied;
+              insertAt(after + 1, {
+                ...rest,
+                id: `${copied.block}-${Math.random().toString(36).slice(2, 8)}`,
+                hidden: false,
+              });
+            }}
+            onInsert={(at, kind) => {
+              if (kind === 'blank') insertAt(at, blankSlide());
+              else {
+                setAddAt(at);
+                setAdding(true);
+              }
+            }}
             readOnly={!canEdit}
           />
         </div>
@@ -524,6 +578,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
             shown={visible.includes(current)}
             onSetShown={(shown) => setShown(current.id, shown)}
             onSlide={(patch) => patchSlideById(current.id, patch)}
+            onSettings={(patch) => persist((d) => ({ ...d, settings: { ...d.settings, ...patch } }))}
             onAllSlides={patchAll}
             onDuplicate={() => duplicateSlide(current.id)}
             onDelete={() => deleteSlide(current.id)}
@@ -538,7 +593,8 @@ export function DeckEditor({ deckId }: { deckId: string }) {
           onClose={() => setAdding(false)}
           onPick={(slide) => {
             setAdding(false);
-            insertAfter(current.id, slide);
+            if (addAt !== null) insertAt(addAt, slide);
+            else insertAfter(current.id, slide);
           }}
         />
       )}
