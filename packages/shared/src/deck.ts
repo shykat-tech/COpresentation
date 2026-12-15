@@ -14,7 +14,20 @@ export type SlideStyle = 'auto' | StyleLayer;
 export type SurfaceMode = 'deck' | 'dark' | 'light' | 'brand' | 'custom';
 /** Accent used for highlights, glows and line art. */
 export type AccentMode = 'neutral' | 'brand';
-export type ScenePreset = 'aurora' | 'orbs' | 'silk' | 'mesh';
+export type ScenePreset =
+  | 'aurora'
+  | 'silk'
+  | 'mesh'
+  | 'contours'
+  | 'halftone'
+  | 'beams'
+  | 'chrome'
+  | 'particles'
+  | 'glass'
+  | 'terrain'
+  | 'fluid';
+/** What the particles scene draws: free-flowing streams, the client logo, or the client name. */
+export type SceneForm = 'flow' | 'logo' | 'name';
 
 export interface SceneSettings {
   preset: ScenePreset;
@@ -26,6 +39,10 @@ export interface SceneSettings {
   speed: number;
   /** How strongly scene colors show over the page color, 0–1. */
   intensity: number;
+  /** How much the scene reacts to the pointer, 0–1 (0 = not at all). */
+  mouse: number;
+  /** Particles only: free flow, or particles that gather into the client logo / name. */
+  form?: SceneForm;
 }
 
 export const DEFAULT_SCENE: SceneSettings = {
@@ -34,7 +51,21 @@ export const DEFAULT_SCENE: SceneSettings = {
   noise: 0.4,
   speed: 1,
   intensity: 0.6,
+  mouse: 0.5,
 };
+
+/** How one slide gives way to the next when presenting. */
+export type TransitionKind = 'cut' | 'fade' | 'push' | 'zoom' | 'dissolve' | 'liquid' | 'pixels' | 'sort';
+
+export interface DeckTransition {
+  kind: TransitionKind;
+  /** Seconds. */
+  duration: number;
+  /** Present with one background that keeps running and blends from scene to scene. */
+  continuous: boolean;
+}
+
+export const DEFAULT_TRANSITION: DeckTransition = { kind: 'fade', duration: 0.8, continuous: true };
 
 export type Relationship = 'new' | 'existing' | 'retainer';
 export type IntroMode = 'long' | 'short' | 'custom' | 'off';
@@ -67,16 +98,49 @@ export interface TextStyle {
   gradient?: boolean;
 }
 
-export interface TextElement {
+/**
+ * Free placement on top of the block layout (Canva-style move / resize / rotate).
+ * Undefined fields follow the template. Offsets and widths are % of the slide, so they scale with it;
+ * on narrow screens where the layout reflows the box is ignored.
+ */
+export interface ElementBox {
+  /** Offset from the template position, % of slide width. */
+  x?: number;
+  /** Offset from the template position, % of slide height. */
+  y?: number;
+  /** Width, % of slide width (text, images, line art). */
+  w?: number;
+  /** Size multiplier (icons, buttons). */
+  scale?: number;
+  /** Degrees, clockwise. */
+  rotate?: number;
+  /** Layer order among neighbours; higher is in front. */
+  z?: number;
+  /** 0–1. */
+  opacity?: number;
+}
+
+interface BaseElement {
+  box?: ElementBox;
+}
+
+export interface TextElement extends BaseElement {
   kind: 'text';
   role: TextRole;
+  /** Plain text; what AI, search and the builder read and write. */
   value: string;
+  /**
+   * Inline formatting of part of the text, as limited HTML (b, i, u, s, mark, br, span with color /
+   * background-color). Only used while its text still equals `value`, so any edit that rewrites
+   * `value` alone (AI, builder) quietly drops stale formatting.
+   */
+  rich?: string;
   style?: TextStyle;
 }
 
 export type MockupFrame = 'browser' | 'laptop' | 'phone' | 'none';
 
-export interface ImageElement {
+export interface ImageElement extends BaseElement {
   kind: 'image';
   /** Empty string = render a generated placeholder preview. */
   src: string;
@@ -85,20 +149,20 @@ export interface ImageElement {
   href?: string;
 }
 
-export interface ButtonElement {
+export interface ButtonElement extends BaseElement {
   kind: 'button';
   label: string;
   href: string;
 }
 
-export interface IconElement {
+export interface IconElement extends BaseElement {
   kind: 'icon';
   name: IconName;
   /** Uploaded logo or icon image; replaces the built-in icon when set. */
   src?: string;
 }
 
-export interface LineArtElement {
+export interface LineArtElement extends BaseElement {
   kind: 'lineart';
   name: LineArtName;
 }
@@ -186,6 +250,8 @@ export interface Slide {
   surfaceColor?: string;
   accent: AccentMode;
   scene: SceneSettings;
+  /** Transition into this slide; unset = the deck's transition. */
+  transition?: TransitionKind;
   /** Template choices for blocks that offer them (awards, clientele, references…). */
   layout?: SlideLayout;
   /** Set on slides made from a work in the works library (switching the work off removes them). */
@@ -213,6 +279,8 @@ export interface DeckTheme {
     primary: string;
     secondary?: string;
   };
+  /** Slide transitions when presenting (missing on old decks: DEFAULT_TRANSITION). */
+  transition?: DeckTransition;
 }
 
 export interface DeckSettings {
@@ -326,4 +394,19 @@ export interface ActivityItem {
   targetId: string;
   meta: { title?: string; client?: string; via?: 'web' | 'mcp'; siteName?: string; from?: 'builder' | 'duplicate' };
   createdAt: string;
+}
+
+// ---------- Version history ----------
+
+/** A saved snapshot of a deck. Automatic ones are taken while editing; named ones by a PM ("Sent to client"). */
+export interface DeckVersion {
+  id: string;
+  deckId: string;
+  /** Empty for automatic snapshots. */
+  name: string;
+  auto: boolean;
+  createdBy: string;
+  createdAt: string;
+  /** Number of slides in the snapshot, for the list. */
+  slides: number;
 }

@@ -1,11 +1,22 @@
-import { BadRequestException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { promises as fs } from 'fs';
 import * as path from 'path';
-import { ContentNode, Deck, isElement, normalizeDeck, sampleDeck } from '@pm-deck/shared';
+import { ContentNode, Deck, DeckVersion, isElement, normalizeDeck, sampleDeck } from '@pm-deck/shared';
 import { SupabaseService } from '../supabase/supabase.service';
 import { AssetsService } from '../assets/assets.module';
 import { ActivityService } from '../activity/activity.module';
 import { DECKS_DIR, DeckStore, DeckSummary, FileDeckStore, SupabaseDeckStore } from './deck-stores';
+import { FileVersionStore, SupabaseVersionStore, VersionStore } from './version-stores';
+
+/** Autosave snapshots: at most one per this interval while editing, and the newest this many are kept. */
+const AUTO_VERSION_EVERY_MS = 10 * 60_000;
+const AUTO_VERSIONS_KEPT = 40;
 
 const validId = (id: string) => /^[a-z0-9-]+$/i.test(id);
 
@@ -29,6 +40,7 @@ export function newDeckId(clientName: string): string {
 export class DecksService {
   private readonly log = new Logger('Decks');
   private readonly store: DeckStore;
+  private readonly versions: VersionStore;
   private seeded: Promise<void> | null = null;
 
   constructor(
@@ -37,6 +49,7 @@ export class DecksService {
     private readonly activity: ActivityService,
   ) {
     this.store = supabase.configured ? new SupabaseDeckStore(supabase) : new FileDeckStore();
+    this.versions = supabase.configured ? new SupabaseVersionStore(supabase) : new FileVersionStore();
     this.log.log(`Deck store: ${supabase.configured ? 'Supabase' : 'JSON files (data/decks)'}`);
   }
 
@@ -60,7 +73,10 @@ export class DecksService {
       throw new BadRequestException('Body must be a deck with a matching id');
     }
     await this.ensureSeed();
-    const existed = (await this.store.get(id)) !== null;
+    const before = await this.store.get(id);
+    const existed = before !== null;
+    // Keep the state from before this burst of edits, so "go back to before I changed that" always works.
+    if (before) await this.autoVersion(before, actor);
     const saved = await this.write(deck);
     await this.activity.record(actor, existed ? 'deck.updated' : 'deck.created', 'deck', id, {
       title: saved.title,
@@ -76,6 +92,9 @@ export class DecksService {
     await this.ensureSeed();
     if (await this.store.get(deck.id)) throw new BadRequestException(`Deck ${deck.id} already exists`);
     const saved = await this.write({ ...deck, createdBy: deck.createdBy || actor });
+    await this.versions
+      .add({ deckId: saved.id, name: 'Original', auto: false, createdBy: actor, deck: saved })
+      .catch((err) => this.log.warn(`Could not keep the original version of ${saved.id}: ${(err as Error).message}`));
     await this.activity.record(actor, 'deck.created', 'deck', saved.id, {
       title: saved.title,
       client: saved.client?.name,
@@ -110,6 +129,71 @@ export class DecksService {
   async reset(id: string): Promise<Deck> {
     if (id !== sampleDeck.id) throw new NotFoundException('Only the sample deck can be reset');
     return this.write(sampleDeck);
+  }
+
+  // ---------- version history ----------
+
+  async listVersions(id: string): Promise<DeckVersion[]> {
+    await this.get(id);
+    return this.versions.list(id);
+  }
+
+  async getVersion(id: string, versionId: string): Promise<{ version: DeckVersion; deck: Deck }> {
+    const found = await this.versions.get(id, versionId);
+    if (!found) throw new NotFoundException('Version not found');
+    return { version: found.version, deck: normalizeDeck(found.deck) };
+  }
+
+  /** A named snapshot of the deck as it is now ("Sent to client"). */
+  async saveVersion(id: string, name: string, actor: string): Promise<DeckVersion> {
+    const label =
+      typeof name === 'string'
+        ? name
+            .replace(/[\u0000-\u001f]/g, '')
+            .trim()
+            .slice(0, 80)
+        : '';
+    if (!label) throw new BadRequestException('Give the version a name');
+    const deck = await this.get(id);
+    return this.versions.add({ deckId: id, name: label, auto: false, createdBy: actor, deck });
+  }
+
+  /** Put a snapshot back. The current state is kept as a version first, so a restore can be undone. */
+  async restoreVersion(id: string, versionId: string, actor: string): Promise<Deck> {
+    const { version, deck: snapshot } = await this.getVersion(id, versionId);
+    const current = await this.get(id);
+    const when = new Date(version.createdAt).toISOString().slice(0, 16).replace('T', ' ');
+    await this.versions.add({
+      deckId: id,
+      name: `Before restoring ${version.name ? `“${version.name}”` : `autosave of ${when} UTC`}`,
+      auto: false,
+      createdBy: actor,
+      deck: current,
+    });
+    const saved = await this.write({ ...snapshot, id, research: current.research, brief: current.brief });
+    await this.activity.record(actor, 'deck.updated', 'deck', id, {
+      title: saved.title,
+      client: saved.client?.name,
+    });
+    return saved;
+  }
+
+  /** Snapshot `deck` if the newest version is older than the interval; prune old automatic ones. */
+  private async autoVersion(deck: Deck, actor: string) {
+    try {
+      const list = await this.versions.list(deck.id);
+      const newest = list[0] ? Date.parse(list[0].createdAt) : 0;
+      if (Date.now() - newest < AUTO_VERSION_EVERY_MS) return;
+      await this.versions.add({ deckId: deck.id, name: '', auto: true, createdBy: actor, deck });
+      const stale = list.filter((v) => v.auto).slice(AUTO_VERSIONS_KEPT - 1);
+      await this.versions.remove(
+        deck.id,
+        stale.map((v) => v.id),
+      );
+    } catch (err) {
+      // History is a safety net: never let it block saving the deck itself.
+      this.log.warn(`Autosave version for ${deck.id} skipped: ${(err as Error).message}`);
+    }
   }
 
   private async write(deck: Deck): Promise<Deck> {
@@ -162,7 +246,10 @@ export class DecksService {
         const raw = JSON.parse(await fs.readFile(path.join(DECKS_DIR, name), 'utf8')) as Deck;
         if (!raw?.id || !validId(raw.id) || !Array.isArray(raw.slides)) continue;
         const saved = await this.store.put(
-          await this.moveDataUrlsToStorage({ ...normalizeDeck(raw), updatedAt: raw.updatedAt || new Date().toISOString() }),
+          await this.moveDataUrlsToStorage({
+            ...normalizeDeck(raw),
+            updatedAt: raw.updatedAt || new Date().toISOString(),
+          }),
         );
         await this.activity.record(saved.createdBy || 'Someone', 'deck.imported', 'deck', saved.id, {
           title: saved.title,

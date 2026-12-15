@@ -32,6 +32,26 @@ export class DecksController {
     return this.decks.remove(id, actor);
   }
 
+  @Get(':id/versions')
+  versions(@Param('id') id: string) {
+    return this.decks.listVersions(id);
+  }
+
+  @Post(':id/versions')
+  saveVersion(@Param('id') id: string, @Body() body: { name?: unknown }, @Actor() actor: string) {
+    return this.decks.saveVersion(id, typeof body?.name === 'string' ? body.name : '', actor);
+  }
+
+  @Get(':id/versions/:versionId')
+  version(@Param('id') id: string, @Param('versionId') versionId: string) {
+    return this.decks.getVersion(id, versionId);
+  }
+
+  @Post(':id/versions/:versionId/restore')
+  restore(@Param('id') id: string, @Param('versionId') versionId: string, @Actor() actor: string) {
+    return this.decks.restoreVersion(id, versionId, actor);
+  }
+
   @Post(':id/reset')
   reset(@Param('id') id: string) {
     return this.decks.reset(id);

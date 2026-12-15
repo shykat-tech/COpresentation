@@ -8,6 +8,7 @@ import type {
   SiteInspection,
   Deck,
   DeckElement,
+  DeckVersion,
   NewReferenceInput,
   ReferenceItem,
   ReferencePatch,
@@ -83,6 +84,13 @@ export const api = {
   duplicateDeck: (id: string) => request<Deck>(`/decks/${id}/duplicate`, { method: 'POST' }),
   deleteDeck: (id: string) => request<{ ok: true }>(`/decks/${id}`, { method: 'DELETE' }),
   resetDeck: (id: string) => request<Deck>(`/decks/${id}/reset`, { method: 'POST' }),
+  listVersions: (id: string) => request<DeckVersion[]>(`/decks/${id}/versions`),
+  getVersion: (id: string, versionId: string) =>
+    request<{ version: DeckVersion; deck: Deck }>(`/decks/${id}/versions/${versionId}`),
+  saveVersion: (id: string, name: string) =>
+    request<DeckVersion>(`/decks/${id}/versions`, { method: 'POST', body: JSON.stringify({ name }) }),
+  restoreVersion: (id: string, versionId: string) =>
+    request<Deck>(`/decks/${id}/versions/${versionId}/restore`, { method: 'POST' }),
   editElement: (body: {
     element: DeckElement;
     instruction: string;

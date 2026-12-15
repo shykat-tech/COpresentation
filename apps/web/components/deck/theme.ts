@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
-import { DEFAULT_SCENE, luminance, readableAccent, shade, textOn, type Deck, type SceneSettings, type Slide } from '@pm-deck/shared';
+import type { BackdropProps } from './ImmersiveBackdrop';
+import { DEFAULT_SCENE, resolveLayer, luminance, readableAccent, shade, textOn, type Deck, type SceneSettings, type Slide } from '@pm-deck/shared';
 
 const DARK = { bg: '#0a0a0b', fg: '#f2f2f3', card: '#141417', accent: '#d4d4d8' };
 const LIGHT = { bg: '#f6f5f2', fg: '#0d0d0f', card: '#ffffff', accent: '#26262b' };
@@ -10,7 +11,7 @@ export interface SlideTheme {
   vars: CSSProperties;
   tone: Tone;
   accentBrand: boolean;
-  scene: SceneSettings & { colorA: string; colorB: string; background: string; orb: string };
+  scene: SceneSettings & { colorA: string; colorB: string; background: string };
 }
 
 /** Mix two hex colors. */
@@ -73,7 +74,6 @@ export function slideTheme(deck: Deck, slide: Slide): SlideTheme {
     colorA = tone === 'dark' ? '#3a3a48' : '#dcdbe4';
     colorB = tone === 'dark' ? '#8e8ea3' : '#bdbccb';
   }
-  const orb = tone === 'dark' ? shade(bg, 0.02) : shade(bg, -0.06);
 
   return {
     tone,
@@ -86,6 +86,26 @@ export function slideTheme(deck: Deck, slide: Slide): SlideTheme {
       ['--brand' as string]: brand,
       ['--grain' as string]: String(scene.grain * 0.2),
     },
-    scene: { ...scene, colorA, colorB, background: bg, orb },
+    scene: { ...scene, colorA, colorB, background: bg },
+  };
+}
+
+/** Props for the slide's live background, or null when the slide doesn't use the Immersive style. */
+export function backdropProps(deck: Deck, slide: Slide, theme = slideTheme(deck, slide)): BackdropProps | null {
+  if (resolveLayer(deck, slide) !== 'immersive') return null;
+  const sc = theme.scene;
+  return {
+    preset: sc.preset,
+    noise: sc.noise,
+    speed: sc.speed,
+    intensity: sc.intensity,
+    grain: sc.grain,
+    mouse: sc.mouse,
+    colorA: sc.colorA,
+    colorB: sc.colorB,
+    background: sc.background,
+    form: sc.form,
+    logo: deck.client.logo,
+    label: deck.client.name,
   };
 }

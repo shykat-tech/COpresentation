@@ -12,9 +12,20 @@ e-commerce), with **design services** as optional add-ons.
     services, awards, caseStudy, caseGallery, brief, tone, whatWeBuild, features, feature, references, sitemap,
     workflow, techStack, budget, terms, contact). Registry in `blocks/index.ts`.
   - `components/deck/elements.tsx` — editable leaves: `T` (text), `Img`, `OptImg`, `Btn`, `Ico`, `Art`.
-  - `components/deck/SlideView.tsx` — one slide: theme, draft edits, edit bar, Ask AI.
+  - `components/deck/SlideView.tsx` — one slide: theme, working copy + autosave, edit bar, undo/redo, Ask AI.
+  - `components/deck/DeckEditor.tsx` — 3-column editor: `ControlPanel.tsx` (DeckPanel left, SlidePanel right),
+    canvas + `SlideStrip.tsx` (filmstrip: drag reorder, menu) in the middle; `AddSlideDialog.tsx` (`slideTemplates.ts`),
+    `HistoryDrawer.tsx` (versions). `Thumb.tsx` = the real SlideView scaled from 1280×720 (`still`: no WebGL).
+    Below 1440px the left panel floats over the canvas, below 1100px the right one too (canvas stays ≥ 720px).
   - `components/deck/theme.ts` — per-slide colors (surface → bg/fg/card/accent, scene colors).
-  - `components/deck/ImmersiveBackdrop.tsx` — Three.js scenes: aurora / silk / mesh shaders, orbs 3D.
+  - `components/deck/ImmersiveBackdrop.tsx` — live scenes: full-screen shaders (aurora, silk, mesh, contours, halftone,
+    beams, glass; ray-marched chrome, terrain), GPU particles (flow / client logo / name) and a fluid sim. Each shader
+    preset compiles only its own code; pixel ratio drops automatically on slow frames. `scenes.ts` = picker list + CSS
+    stills (thumbnails, picker tiles, no-WebGL fallback).
+  - `components/deck/PresentStage.tsx` + `transitions.ts` — presenting (present mode, transition preview, client player):
+    slide transitions (cut/fade/push/zoom; dissolve/liquid/pixels/sort are canvas-drawn CSS masks) and the continuous
+    background (scenes drawn behind the slides; the same scene keeps running and blends its colors).
+  - `components/controls.tsx` — Switch, CheckCard, Slider (shared UI controls).
   - `app/globals.css` — all styling. Slide sizes use container units (cqw/cqh).
   - `player/main.tsx` + `app/player/bundle/route.ts` + `lib/exportDeck.ts` — "Download for client": esbuild bundles a
     present-only player; the export inlines it, the fonts, images and a scrubbed deck (shown slides only, no research,
@@ -53,17 +64,33 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
 - **Text styles**: `TextElement.style` {scale, color, weight, italic, upper, font, align, gradient}.
   Size works through `--ts`; every text rule sets `--fs` and uses `calc(var(--fs) * var(--ts, 1))`.
   Gradient headings use `-webkit-text-fill-color` + `--tc` and need bottom padding (descenders).
+- **Free placement (Canva-style, hybrid)**: the block layout is the base; any element may carry `box`
+  {x, y (% of slide), w (% width), scale, rotate, z, opacity} on top of it (`cleanBox`/`withBox` in shared).
+  `Transformer.tsx` draws the selection frame (move / resize / rotate, snap guides); click selects + drags,
+  double-click types. Boxes apply only at slide widths ≥ 720px (container query; `BOX_MIN_WIDTH`), narrower
+  slides reflow and ignore them. Edits keep an undo/redo history per slide draft. AI edits must keep `box`.
+  Dragging snaps to other elements' edges/centers, slide margins and a 24×12 grid; a drop onto another element
+  slides to the nearest free spot (`freeSpot`; Alt = overlap on purpose, overlaps the template already has are kept).
+- **Rich text**: `TextElement.rich` = limited HTML for part-of-text formatting (b/i/u/s/mark/br + span color /
+  background), always passed through `sanitizeRich` (`packages/shared/src/rich.ts`, no DOM). `value` stays the
+  plain text everyone else reads/writes; `richFor()` ignores `rich` once its text no longer equals `value`.
 - **Look**: layers Regular / Premium / Immersive (combinable); slide `style` auto|layer.
   Per slide: `surface` deck|dark|light|brand|custom(+surfaceColor) — text contrast is automatic;
   `accent` neutral|brand; `scene` {preset aurora|orbs|silk|mesh, grain, noise, speed, intensity}.
-  AI picks presets/colors only — never writes shader code.
+  AI picks presets/colors only — never writes shader code. Scenes also have `mouse` (pointer response) and, for
+  particles, `form`. Old `orbs` scenes load as aurora (`normalizeDeck`).
+- **Transitions**: `deck.theme.transition` {kind, duration, continuous}; `slide.transition` overrides the kind.
 - **Audience settings**: relationship new|existing|retainer → presets for intro
   (long = brandHero + about, short = brandHero, custom, off), clientele, awards. Services tech|design
   toggle service-specific slides.
 - **References**: items carry url, siteName, siteType, section, service, addedBy, tier
   (primary on slide; secondary/tertiary in the "More references" drawer).
 - **Schema changes**: update `packages/shared`, add a migration step in `normalizeDeck`, keep old decks loading.
-- Edits are drafts per slide until **Save changes**; deck-level settings autosave (debounced PUT).
+- **Autosave**: slide edits commit after 500ms, DeckEditor queues one PUT at a time (600ms debounce); flush before
+  download, delete, restore, tab hide. Save state shows in the top bar.
+- **Version history**: table `deck_versions` (migration 0005; file store under `data/decks/versions` otherwise).
+  A save snapshots the previous state when the newest version is > 10 min old (40 auto kept); named versions are
+  kept; new decks get "Original"; restore first saves "Before restoring …" and keeps the current research/brief.
 
 ## Conventions
 

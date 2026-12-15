@@ -3,3 +3,4 @@ export * from './utils';
 export * from './sample';
 export * from './builder';
 export * from './works';
+export * from './rich';

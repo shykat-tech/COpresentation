@@ -9,7 +9,7 @@ import { createRoot } from 'react-dom/client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Maximize2, Minimize2 } from 'lucide-react';
 import { visibleSlides, type Deck } from '@pm-deck/shared';
-import { SlideView } from '@/components/deck/SlideView';
+import { PresentStage } from '@/components/deck/PresentStage';
 
 function Player({ deck }: { deck: Deck }) {
   const slides = visibleSlides(deck);
@@ -66,18 +66,7 @@ function Player({ deck }: { deck: Deck }) {
         touch.current = null;
       }}
     >
-      <div className="stage">
-        <SlideView
-          key={slide.id}
-          deck={deck}
-          slide={slide}
-          visible={slides}
-          editable={false}
-          number={index + 1}
-          onCommit={() => {}}
-          goTo={(id) => go(slides.findIndex((s) => s.id === id))}
-        />
-      </div>
+      <PresentStage deck={deck} slides={slides} index={index} goTo={(id) => go(slides.findIndex((s) => s.id === id))} />
       <div className="present-controls">
         <button type="button" onClick={() => go(index - 1)} aria-label="Previous slide" disabled={index === 0}>
           <ChevronLeft size={18} />

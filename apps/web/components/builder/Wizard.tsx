@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { Switch } from '@/components/controls';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, CircleAlert, ImageUp, Loader2, Search, Sparkles, Trash2, Wand2 } from 'lucide-react';
@@ -249,12 +250,15 @@ export function Wizard() {
             </div>
             <div>
               <span className="field-label">Services in this pitch</span>
-              <div className="check-row">
+              <div className="switches">
                 {(['tech', 'design'] as ServiceLine[]).map((svc) => (
-                  <label key={svc} className="check">
-                    <input type="checkbox" checked={s.input.services.includes(svc)} onChange={() => toggleService(svc)} />
-                    {svc === 'tech' ? 'Tech (web, apps, e-commerce)' : 'Design (brand, art direction)'}
-                  </label>
+                  <Switch
+                    key={svc}
+                    label={svc === 'tech' ? 'Tech' : 'Design'}
+                    hint={svc === 'tech' ? 'Web, apps, e-commerce' : 'Brand, art direction'}
+                    checked={s.input.services.includes(svc)}
+                    onChange={() => toggleService(svc)}
+                  />
                 ))}
               </div>
             </div>

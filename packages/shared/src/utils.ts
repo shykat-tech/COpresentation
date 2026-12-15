@@ -1,9 +1,10 @@
-import { DEFAULT_SCENE } from './deck';
+import { DEFAULT_SCENE, DEFAULT_TRANSITION } from './deck';
 import type {
   ContentNode,
   Deck,
   DeckElement,
   DeckSettings,
+  ElementBox,
   Relationship,
   ScenePreset,
   SceneSettings,
@@ -49,6 +50,32 @@ export function setAt<T extends ContentNode>(root: T, path: string, value: Conte
   return write(root, 0) as T;
 }
 
+// ---------- Element boxes (free placement) ----------
+
+const BOX_DEFAULTS: Required<ElementBox> = { x: 0, y: 0, w: NaN, scale: 1, rotate: 0, z: 0, opacity: 1 };
+
+/** Round a box and drop fields left at their default; undefined when nothing is left (= template position). */
+export function cleanBox(box: ElementBox | undefined): ElementBox | undefined {
+  if (!box) return undefined;
+  const out: ElementBox = {};
+  for (const k of Object.keys(BOX_DEFAULTS) as (keyof ElementBox)[]) {
+    const v = box[k];
+    if (typeof v !== 'number' || !Number.isFinite(v)) continue;
+    const r = k === 'z' ? Math.round(v) : Math.round(v * 100) / 100;
+    if (r !== BOX_DEFAULTS[k]) out[k] = r;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** The element with a new box (cleaned); removes the field when the box is empty. */
+export function withBox<T extends DeckElement>(el: T, box: ElementBox | undefined): T {
+  const next = { ...el };
+  const clean = cleanBox(box);
+  if (clean) next.box = clean;
+  else delete next.box;
+  return next;
+}
+
 // ---------- Relationship presets ----------
 
 export const RELATIONSHIP_PRESETS: Record<
@@ -74,6 +101,26 @@ export function visibleSlides(deck: Deck): Slide[] {
     if (slide.block === 'awards' && s.awards === 'off') return false;
     return true;
   });
+}
+
+/** The deck setting that keeps a slide out of the deck (even when the slide itself isn't hidden), and the change
+ *  that would bring it back. Null when no setting hides it. */
+export function settingHiding(
+  deck: Deck,
+  slide: Slide,
+): { reason: string; show: Partial<DeckSettings> } | null {
+  const s = deck.settings;
+  if (slide.service === 'tech' && !s.services.includes('tech'))
+    return { reason: 'Tech services are off', show: { services: [...s.services, 'tech'] } };
+  if (slide.service === 'design' && !s.services.includes('design'))
+    return { reason: 'Design services are off', show: { services: [...s.services, 'design'] } };
+  if (slide.block === 'brandHero' && s.intro === 'off') return { reason: 'Intro is off', show: { intro: 'short' } };
+  if (slide.block === 'about' && s.intro === 'off') return { reason: 'Intro is off', show: { intro: 'long' } };
+  if (slide.block === 'about' && s.intro === 'short') return { reason: 'Intro is short', show: { intro: 'long' } };
+  if (slide.block === 'clientele' && s.clientele === 'off')
+    return { reason: 'Clientele is off', show: { clientele: 'both' } };
+  if (slide.block === 'awards' && s.awards === 'off') return { reason: 'Awards are off', show: { awards: 'full' } };
+  return null;
 }
 
 // ---------- Visual layers ----------
@@ -166,7 +213,23 @@ export function readableAccent(brand: string, bg: string): string {
 
 // ---------- Migration ----------
 
-const OLD_SCENES: Record<string, ScenePreset> = { grid: 'silk', particles: 'mesh' };
+/** Scene names from the old string format (`scene: 'grid'`). */
+const OLD_SCENE_NAMES: Record<string, ScenePreset> = { grid: 'silk', particles: 'mesh', orbs: 'aurora' };
+/** Retired presets in the object format. 'particles' is a current preset here, not the old name. */
+const OLD_SCENES: Record<string, ScenePreset> = { grid: 'silk', orbs: 'aurora' };
+const SCENE_PRESETS = new Set<ScenePreset>([
+  'aurora',
+  'silk',
+  'mesh',
+  'contours',
+  'halftone',
+  'beams',
+  'chrome',
+  'particles',
+  'glass',
+  'terrain',
+  'fluid',
+]);
 
 /**
  * Bring decks saved by older versions up to the current schema, so the API and
@@ -181,10 +244,12 @@ export function normalizeDeck(input: Deck): Deck {
 
     if (typeof s.scene === 'string' || !s.scene) {
       const name = (s.scene as string | undefined) ?? 'aurora';
-      s.scene = { ...DEFAULT_SCENE, preset: (OLD_SCENES[name] ?? name) as ScenePreset };
+      const preset = (OLD_SCENE_NAMES[name] ?? name) as ScenePreset;
+      s.scene = { ...DEFAULT_SCENE, preset: SCENE_PRESETS.has(preset) ? preset : DEFAULT_SCENE.preset };
     } else {
       const sc = s.scene as SceneSettings;
-      s.scene = { ...DEFAULT_SCENE, ...sc, preset: OLD_SCENES[sc.preset] ?? sc.preset };
+      const preset = OLD_SCENES[sc.preset] ?? sc.preset;
+      s.scene = { ...DEFAULT_SCENE, ...sc, preset: SCENE_PRESETS.has(preset) ? preset : DEFAULT_SCENE.preset };
     }
 
     const c = { ...s.content } as Record<string, ContentNode>;
@@ -203,5 +268,5 @@ export function normalizeDeck(input: Deck): Deck {
     s.content = c as Slide['content'];
     return s as Slide;
   });
-  return { ...input, slides };
+  return { ...input, theme: { ...input.theme, transition: { ...DEFAULT_TRANSITION, ...input.theme.transition } }, slides };
 }

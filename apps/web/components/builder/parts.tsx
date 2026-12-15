@@ -4,24 +4,50 @@ import { Check, CircleAlert, Loader2, MinusCircle, Plus, X } from 'lucide-react'
 import type { BuildJob, ClientResearch } from '@pm-deck/shared';
 
 export function JobSteps({ job }: { job: BuildJob }) {
+  const total = job.steps.length;
+  const finished = job.steps.filter(
+    (s) => s.status === 'done' || s.status === 'failed' || s.status === 'skipped',
+  ).length;
+  const running = job.steps.some((s) => s.status === 'running');
+  const pct = total ? Math.min(1, (finished + (running ? 0.5 : 0)) / total) : 0;
   return (
-    <ol className="job-steps" aria-live="polite">
-      {job.steps.map((s) => (
-        <li key={s.key} className={`is-${s.status}`}>
-          <span className="job-icon" aria-hidden>
-            {s.status === 'running' && <Loader2 size={15} className="spin" />}
-            {s.status === 'done' && <Check size={15} />}
-            {s.status === 'failed' && <CircleAlert size={15} />}
-            {s.status === 'skipped' && <MinusCircle size={15} />}
-          </span>
+    <>
+      <div
+        className={`job-progress is-${job.status}`}
+        role="progressbar"
+        aria-label="Progress"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(pct * 100)}
+      >
+        <div className="job-progress-head">
+          <span>{job.status === 'done' ? 'Done' : job.status === 'failed' ? 'Stopped' : 'Working…'}</span>
           <span>
-            {s.label}
-            {s.detail && <small>{s.detail}</small>}
+            {finished} of {total} steps
           </span>
-          <span className="sr-only">{s.status}</span>
-        </li>
-      ))}
-    </ol>
+        </div>
+        <div className="job-progress-bar">
+          <span style={{ width: `${pct * 100}%` }} />
+        </div>
+      </div>
+      <ol className="job-steps" aria-live="polite">
+        {job.steps.map((s) => (
+          <li key={s.key} className={`is-${s.status}`}>
+            <span className="job-icon" aria-hidden>
+              {s.status === 'running' && <Loader2 size={15} className="spin" />}
+              {s.status === 'done' && <Check size={15} />}
+              {s.status === 'failed' && <CircleAlert size={15} />}
+              {s.status === 'skipped' && <MinusCircle size={15} />}
+            </span>
+            <span>
+              {s.label}
+              {s.detail && <small>{s.detail}</small>}
+            </span>
+            <span className="sr-only">{s.status}</span>
+          </li>
+        ))}
+      </ol>
+    </>
   );
 }
 
@@ -81,7 +107,12 @@ function ListEditor({
               onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))}
               onBlur={(e) => !e.target.value.trim() && onChange(items.filter((_, j) => j !== i))}
             />
-            <button type="button" className="rlist-x" aria-label={`Remove ${label} ${i + 1}`} onClick={() => onChange(items.filter((_, j) => j !== i))}>
+            <button
+              type="button"
+              className="rlist-x"
+              aria-label={`Remove ${label} ${i + 1}`}
+              onClick={() => onChange(items.filter((_, j) => j !== i))}
+            >
               <X size={13} />
             </button>
           </li>
@@ -177,7 +208,11 @@ export function ResearchEditor({
             </div>
           ))}
         </div>
-        <button type="button" className="rlist-add" onClick={() => set({ competitors: [...research.competitors, { name: '', note: '' }] })}>
+        <button
+          type="button"
+          className="rlist-add"
+          onClick={() => set({ competitors: [...research.competitors, { name: '', note: '' }] })}
+        >
           <Plus size={13} /> Add a competitor
         </button>
       </section>

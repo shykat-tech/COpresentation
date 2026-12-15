@@ -78,7 +78,7 @@ const slides: Slide[] = [
     style: 'immersive',
     surface: 'custom',
     surfaceColor: '#0c0c18',
-    scene: sc('orbs', { grain: 0.25, noise: 0.45 }),
+    scene: sc('chrome', { grain: 0.25, noise: 0.45 }),
     content: {
       logo: img('COdesign logo', 'none'),
       co: t('title', 'CO'),
@@ -93,7 +93,7 @@ const slides: Slide[] = [
     label: 'About COdesign',
     service: 'core',
     ...base,
-    scene: sc('orbs', { noise: 0.35 }),
+    scene: sc('contours', { noise: 0.35 }),
     content: {
       long: {
         title: t('title', 'We Design For Impact'),

@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext } from 'react';
+import { createContext, useContext, type PointerEvent } from 'react';
 import type { Content, ContentNode, Deck, DeckElement, Slide, StyleLayer } from '@pm-deck/shared';
 
 export interface SlideCtx {
@@ -15,7 +15,12 @@ export interface SlideCtx {
   selectedPath: string | null;
   select: (path: string | null) => void;
   /** Write an element (or any raw value) into the slide draft. */
-  update: (path: string, value: ContentNode) => void;
+  update: (path: string, value: ContentNode, transient?: boolean) => void;
+  /** Text element currently being typed in (double-click); single click only selects it. */
+  editingPath: string | null;
+  setEditing: (path: string | null, point?: { x: number; y: number }) => void;
+  /** Pointer down on an element in edit mode: select it and start a move once the pointer travels. */
+  grab: (e: PointerEvent<HTMLElement>, path: string) => void;
   get: <T extends ContentNode = DeckElement>(path: string) => T | undefined;
   goTo: (slideId: string) => void;
 }

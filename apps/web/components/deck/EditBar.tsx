@@ -1,9 +1,36 @@
 'use client';
 
-import { useRef, useState, type FormEvent } from 'react';
-import { AlignCenter, AlignLeft, AlignRight, CaseUpper, ImageUp, Italic, Loader2, Minus, MousePointerClick, Plus, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
+  Bold,
+  BringToFront,
+  CaseUpper,
+  Highlighter,
+  ImageUp,
+  Italic,
+  Loader2,
+  Minus,
+  MousePointerClick,
+  Move,
+  Plus,
+  Redo2,
+  RemoveFormatting,
+  RotateCcw,
+  RotateCw,
+  SendToBack,
+  Sparkles,
+  Strikethrough,
+  Trash2,
+  Underline,
+  Undo2,
+} from 'lucide-react';
 import {
   ICON_NAMES,
+  withBox,
+  type ElementBox,
   LINEART_NAMES,
   type DeckElement,
   type IconName,
@@ -24,7 +51,10 @@ function TextControls({ el, onChange }: { el: TextElement; onChange: (el: DeckEl
     onChange({ ...el, style: Object.keys(next).length ? next : undefined });
   };
   const scale = st.scale ?? 1;
-  const step = (d: number) => set({ scale: Math.round(Math.min(3, Math.max(0.4, scale + d)) * 100) / 100 });
+  const step = (d: number) =>
+    set({
+      scale: Math.round(Math.min(3, Math.max(0.4, scale + d)) * 100) / 100,
+    });
   return (
     <div className="editbar-controls text-controls">
       <select
@@ -64,7 +94,11 @@ function TextControls({ el, onChange }: { el: TextElement; onChange: (el: DeckEl
       </select>
       <label className={cls('swatch', st.color && 'on')} title="Text color">
         <input type="color" value={st.color ?? '#ffffff'} onChange={(e) => set({ color: e.target.value })} />
-        <span style={{ background: st.color ?? 'conic-gradient(#f43f5e,#f59e0b,#22c55e,#3b82f6,#a855f7,#f43f5e)' }} />
+        <span
+          style={{
+            background: st.color ?? 'conic-gradient(#f43f5e,#f59e0b,#22c55e,#3b82f6,#a855f7,#f43f5e)',
+          }}
+        />
       </label>
       <button
         type="button"
@@ -78,7 +112,11 @@ function TextControls({ el, onChange }: { el: TextElement; onChange: (el: DeckEl
       <button
         type="button"
         className={cls('tog', st.upper !== undefined && 'on')}
-        onClick={() => set({ upper: st.upper === undefined ? true : st.upper ? false : undefined })}
+        onClick={() =>
+          set({
+            upper: st.upper === undefined ? true : st.upper ? false : undefined,
+          })
+        }
         title={st.upper === undefined ? 'Case: auto' : st.upper ? 'Case: UPPERCASE' : 'Case: as typed'}
       >
         <CaseUpper size={15} />
@@ -100,7 +138,11 @@ function TextControls({ el, onChange }: { el: TextElement; onChange: (el: DeckEl
       <select
         className="field"
         value={st.gradient === undefined ? '' : st.gradient ? 'on' : 'off'}
-        onChange={(e) => set({ gradient: e.target.value === '' ? undefined : e.target.value === 'on' })}
+        onChange={(e) =>
+          set({
+            gradient: e.target.value === '' ? undefined : e.target.value === 'on',
+          })
+        }
         aria-label="Gradient"
         title="Gradient text"
       >
@@ -109,11 +151,174 @@ function TextControls({ el, onChange }: { el: TextElement; onChange: (el: DeckEl
         <option value="off">Solid color</option>
       </select>
       {el.style && (
-        <button type="button" className="tog" onClick={() => onChange({ ...el, style: undefined })} title="Reset text style">
+        <button
+          type="button"
+          className="tog"
+          onClick={() => onChange({ ...el, style: undefined })}
+          title="Reset text style"
+        >
           <RotateCcw size={14} />
         </button>
       )}
     </div>
+  );
+}
+
+const hexToRgba = (hex: string, a: number) => {
+  const h = hex.replace('#', '');
+  const n = parseInt(h.length === 3 ? h.replace(/./g, '$&$&') : h.slice(0, 6), 16);
+  return Number.isFinite(n)
+    ? `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`
+    : `rgba(250, 204, 21, ${a})`;
+};
+
+const TEXT_COLORS = ['#ffffff', '#111111', '#f43f5e', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7'];
+const HIGHLIGHTS = ['rgba(250, 204, 21, 0.45)', 'rgba(244, 63, 94, 0.35)', 'rgba(34, 197, 94, 0.35)'];
+
+/**
+ * Formatting for the selected words while typing (bold one word, highlight a phrase…).
+ * Buttons act on mousedown-prevented clicks so the text keeps its selection and focus.
+ */
+function RichControls({ brand }: { brand: string }) {
+  const run = (cmd: string, value?: string) => {
+    document.execCommand('styleWithCSS', false, 'false');
+    document.execCommand(cmd, false, value);
+  };
+  const keep = { onMouseDown: (e: React.MouseEvent) => e.preventDefault() };
+  const Btn = ({ cmd, title, children }: { cmd: string; title: string; children: React.ReactNode }) => (
+    <button type="button" className="tog" title={title} aria-label={title} {...keep} onClick={() => run(cmd)}>
+      {children}
+    </button>
+  );
+  return (
+    <div className="editbar-controls rich-controls">
+      <span className="rich-hint">Selected text</span>
+      <Btn cmd="bold" title="Bold (Ctrl+B)">
+        <Bold size={14} />
+      </Btn>
+      <Btn cmd="italic" title="Italic (Ctrl+I)">
+        <Italic size={14} />
+      </Btn>
+      <Btn cmd="underline" title="Underline (Ctrl+U)">
+        <Underline size={14} />
+      </Btn>
+      <Btn cmd="strikeThrough" title="Strikethrough">
+        <Strikethrough size={14} />
+      </Btn>
+      <span className="rich-sep" />
+      {[brand, ...TEXT_COLORS].map((c, i) => (
+        <button
+          key={`c${i}`}
+          type="button"
+          className="dot"
+          style={{ background: c }}
+          title={i === 0 ? 'Text color: brand' : `Text color ${c}`}
+          {...keep}
+          onClick={() => run('foreColor', c)}
+        />
+      ))}
+      <span className="rich-sep" />
+      <Highlighter size={14} className="rich-icon" aria-hidden />
+      {[hexToRgba(brand, 0.35), ...HIGHLIGHTS].map((c, i) => (
+        <button
+          key={`h${i}`}
+          type="button"
+          className="dot hl"
+          style={{ background: c }}
+          title={i === 0 ? 'Highlight: brand' : 'Highlight'}
+          {...keep}
+          onClick={() => run('hiliteColor', c)}
+        />
+      ))}
+      <button
+        type="button"
+        className="tog"
+        title="Remove highlight"
+        aria-label="Remove highlight"
+        {...keep}
+        onClick={() => run('hiliteColor', 'transparent')}
+      >
+        <Highlighter size={14} style={{ opacity: 0.4 }} />
+      </button>
+      <Btn cmd="removeFormat" title="Clear formatting">
+        <RemoveFormatting size={14} />
+      </Btn>
+    </div>
+  );
+}
+
+/** Layer order, rotation, opacity and reset for the element's free placement. */
+function BoxControls({ el, onChange }: { el: DeckElement; onChange: (el: DeckElement) => void }) {
+  const b: ElementBox = el.box ?? {};
+  const set = (patch: Partial<ElementBox>) => onChange(withBox(el, { ...b, ...patch }));
+  const z = b.z ?? 0;
+  const rot = Math.round(b.rotate ?? 0);
+  const opacity = Math.round((b.opacity ?? 1) * 100);
+  const ref = useRef<HTMLDetailsElement>(null);
+  // Close the panel on a click elsewhere.
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      if (ref.current?.open && !ref.current.contains(e.target as Node)) ref.current.open = false;
+    };
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, []);
+  return (
+    <details className="box-pop" ref={ref}>
+      <summary className={cls('tool-btn', el.box && 'on')} title="Layer, rotation, opacity">
+        <Move size={14} /> Position
+      </summary>
+      <div className="box-controls">
+        <button type="button" className="tog" onClick={() => set({ z: Math.min(20, z + 1) })} title="Bring forward">
+          <BringToFront size={14} />
+        </button>
+        <button
+          type="button"
+          className="tog"
+          onClick={() => set({ z: Math.max(0, z - 1) })}
+          disabled={z <= 0}
+          title="Send backward"
+        >
+          <SendToBack size={14} />
+        </button>
+        <label className="num-field" title="Rotation (degrees)">
+          <RotateCw size={13} />
+          <input
+            type="number"
+            step={1}
+            min={-180}
+            max={180}
+            value={rot}
+            onChange={(e) => set({ rotate: Number(e.target.value) || 0 })}
+            aria-label="Rotation"
+          />
+        </label>
+        <label className="num-field range" title={`Opacity ${opacity}%`}>
+          <span>{opacity}%</span>
+          <input
+            type="range"
+            className="ui-range"
+            style={{ '--f': (opacity - 5) / 95 } as CSSProperties}
+            min={5}
+            max={100}
+            step={5}
+            value={opacity}
+            onChange={(e) => set({ opacity: Number(e.target.value) / 100 })}
+            aria-label="Opacity"
+          />
+        </label>
+        {el.box && (
+          <button
+            type="button"
+            className="tool-btn"
+            onClick={() => onChange(withBox(el, undefined))}
+            title="Put it back where the template has it"
+          >
+            <RotateCcw size={14} /> Reset position
+          </button>
+        )}
+      </div>
+    </details>
   );
 }
 
@@ -136,16 +341,33 @@ const PLACEHOLDER: Record<DeckElement['kind'], string> = {
 export interface EditBarProps {
   path: string | null;
   element: DeckElement | null;
-  dirty: boolean;
   busy: boolean;
   error: string | null;
   onAsk: (instruction: string) => void;
   onChange: (el: DeckElement) => void;
-  onSave: () => void;
-  onDiscard: () => void;
+  /** The selected text is being typed in: show selection formatting instead of whole-text styles. */
+  typing: boolean;
+  brand: string;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
 }
 
-export function EditBar({ path, element, dirty, busy, error, onAsk, onChange, onSave, onDiscard }: EditBarProps) {
+export function EditBar({
+  path,
+  element,
+  busy,
+  error,
+  onAsk,
+  onChange,
+  typing,
+  brand,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
+}: EditBarProps) {
   const [prompt, setPrompt] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -188,12 +410,13 @@ export function EditBar({ path, element, dirty, busy, error, onAsk, onChange, on
           </span>
         ) : (
           <span className="chip muted">
-            <MousePointerClick size={14} /> Click any text, image, button or icon to edit it
+            <MousePointerClick size={14} /> Click to select and drag · double-click text to type · hold Alt to overlap
           </span>
         )}
       </div>
 
-      {element?.kind === 'text' && <TextControls el={element} onChange={onChange} />}
+      {element?.kind === 'text' &&
+        (typing ? <RichControls brand={brand} /> : <TextControls el={element} onChange={onChange} />)}
 
       {element?.kind === 'image' && (
         <div className="editbar-controls">
@@ -202,7 +425,9 @@ export function EditBar({ path, element, dirty, busy, error, onAsk, onChange, on
             placeholder="Image URL"
             defaultValue={element.src.startsWith('data:') ? '' : element.src}
             key={element.src.slice(0, 64)}
-            onBlur={(e) => e.target.value !== element.src && e.target.value && onChange({ ...element, src: e.target.value })}
+            onBlur={(e) =>
+              e.target.value !== element.src && e.target.value && onChange({ ...element, src: e.target.value })
+            }
           />
           <button
             type="button"
@@ -211,7 +436,8 @@ export function EditBar({ path, element, dirty, busy, error, onAsk, onChange, on
             title="Upload image"
             disabled={uploading}
           >
-            {uploading ? <Loader2 size={15} className="spin" /> : <ImageUp size={15} />} {uploading ? 'Uploading…' : 'Upload'}
+            {uploading ? <Loader2 size={15} className="spin" /> : <ImageUp size={15} />}{' '}
+            {uploading ? 'Uploading…' : 'Upload'}
           </button>
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} />
           <select
@@ -226,7 +452,12 @@ export function EditBar({ path, element, dirty, busy, error, onAsk, onChange, on
             <option value="none">No frame</option>
           </select>
           {element.src && (
-            <button type="button" className="tool-btn" onClick={() => onChange({ ...element, src: '' })} title="Remove image">
+            <button
+              type="button"
+              className="tool-btn"
+              onClick={() => onChange({ ...element, src: '' })}
+              title="Remove image"
+            >
               <Trash2 size={14} />
             </button>
           )}
@@ -261,11 +492,17 @@ export function EditBar({ path, element, dirty, busy, error, onAsk, onChange, on
             title="Upload a logo or icon (SVG or PNG)"
             disabled={uploading}
           >
-            {uploading ? <Loader2 size={15} className="spin" /> : <ImageUp size={15} />} {uploading ? 'Uploading…' : 'Upload logo'}
+            {uploading ? <Loader2 size={15} className="spin" /> : <ImageUp size={15} />}{' '}
+            {uploading ? 'Uploading…' : 'Upload logo'}
           </button>
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} />
           {element.src ? (
-            <button type="button" className="tool-btn" onClick={() => onChange({ ...element, src: undefined })} title="Use a built-in icon instead">
+            <button
+              type="button"
+              className="tool-btn"
+              onClick={() => onChange({ ...element, src: undefined })}
+              title="Use a built-in icon instead"
+            >
               <Trash2 size={14} /> Use icon
             </button>
           ) : null}
@@ -298,6 +535,8 @@ export function EditBar({ path, element, dirty, busy, error, onAsk, onChange, on
         </div>
       )}
 
+      {element && !typing && <BoxControls el={element} onChange={onChange} />}
+
       {element && (
         <form className="ask" onSubmit={submit}>
           <Sparkles size={15} className="ask-icon" />
@@ -315,14 +554,30 @@ export function EditBar({ path, element, dirty, busy, error, onAsk, onChange, on
       )}
 
       <div className="editbar-actions">
-        {error && <span className="editbar-error" title={error}>{error}</span>}
-        {dirty && (
-          <button type="button" className="tool-btn" onClick={onDiscard}>
-            Discard
-          </button>
+        {error && (
+          <span className="editbar-error" title={error}>
+            {error}
+          </span>
         )}
-        <button type="button" className="save-btn" onClick={onSave} disabled={!dirty}>
-          Save changes
+        <button
+          type="button"
+          className="tog"
+          onClick={onUndo}
+          disabled={!canUndo}
+          title="Undo (Ctrl+Z)"
+          aria-label="Undo"
+        >
+          <Undo2 size={14} />
+        </button>
+        <button
+          type="button"
+          className="tog"
+          onClick={onRedo}
+          disabled={!canRedo}
+          title="Redo (Ctrl+Shift+Z)"
+          aria-label="Redo"
+        >
+          <Redo2 size={14} />
         </button>
       </div>
     </div>
