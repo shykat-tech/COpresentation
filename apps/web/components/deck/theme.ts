@@ -1,6 +1,16 @@
 import type { CSSProperties } from 'react';
 import type { BackdropProps } from './ImmersiveBackdrop';
-import { DEFAULT_SCENE, resolveLayer, luminance, readableAccent, shade, textOn, type Deck, type SceneSettings, type Slide } from '@pm-deck/shared';
+import {
+  DEFAULT_SCENE,
+  resolveLayer,
+  luminance,
+  readableAccent,
+  shade,
+  textOn,
+  type Deck,
+  type SceneSettings,
+  type Slide,
+} from '@pm-deck/shared';
 
 const DARK = { bg: '#0a0a0b', fg: '#f2f2f3', card: '#141417', accent: '#d4d4d8' };
 const LIGHT = { bg: '#f6f5f2', fg: '#0d0d0f', card: '#ffffff', accent: '#26262b' };
@@ -18,7 +28,16 @@ export interface SlideTheme {
 function mix(a: string, b: string, t: number) {
   const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const [x, y] = [p(a), p(b)];
-  return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('');
+  return (
+    '#' +
+    x
+      .map((v, i) =>
+        Math.round(v + (y[i] - v) * t)
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')
+  );
 }
 
 /**
@@ -104,8 +123,5 @@ export function backdropProps(deck: Deck, slide: Slide, theme = slideTheme(deck,
     colorA: sc.colorA,
     colorB: sc.colorB,
     background: sc.background,
-    form: sc.form,
-    logo: deck.client.logo,
-    label: deck.client.name,
   };
 }

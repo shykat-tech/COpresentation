@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Check, ChevronDown, Copy, Eye, EyeOff, ImageUp, Loader2, Play, Trash2 } from 'lucide-react';
 import { CheckCard, Slider, Switch } from '@/components/controls';
 import { api } from '@/lib/api';
@@ -16,7 +16,6 @@ import {
   type Deck,
   type IntroMode,
   type Relationship,
-  type SceneForm,
   type ScenePreset,
   type ServiceLine,
   type Slide,
@@ -41,8 +40,11 @@ function Seg<T extends string>({
   options: { value: T; label: string }[];
   onChange: (v: T) => void;
 }) {
+  // Even rows: up to 4 options side by side (5–6 if the labels are short), otherwise rows of 3.
+  const longest = Math.max(...options.map((o) => o.label.length));
+  const cols = options.length <= 4 ? options.length : options.length <= 6 && longest <= 6 ? options.length : 3;
   return (
-    <div className="seg" role="radiogroup">
+    <div className="seg" role="radiogroup" style={{ '--cols': cols } as CSSProperties}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -286,7 +288,7 @@ export function DeckPanel({
               <Switch
                 key={sv}
                 label={sv === 'tech' ? 'Tech' : 'Design'}
-                hint={last ? 'At least one service stays on' : sv === 'tech' ? 'Web, apps, e-commerce' : 'Brand, art direction'}
+                hint={sv === 'tech' ? 'Web, apps, e-commerce' : 'Brand, art direction'}
                 checked={on}
                 disabled={last}
                 onChange={(v) => toggleService(sv, v)}
@@ -451,7 +453,10 @@ export function SlidePanel({
         >
           <Seg<TransitionKind | 'deck'>
             value={slide.transition ?? 'deck'}
-            options={[{ value: 'deck', label: 'Deck' }, ...TRANSITIONS.map((t) => ({ value: t.value, label: t.label }))]}
+            options={[
+              { value: 'deck', label: 'Deck' },
+              ...TRANSITIONS.map((t) => ({ value: t.value, label: t.label })),
+            ]}
             onChange={(v) => onSlide({ transition: v === 'deck' ? undefined : v })}
           />
         </Row>
@@ -464,32 +469,17 @@ export function SlidePanel({
 
       <Section title="Background scene" open={resolveLayer(deck, s) === 'immersive'}>
         <p className="panel-note">Shows when this slide uses the Immersive style. Grain also applies to Premium.</p>
-        <ScenePicker deck={deck} slide={slide} value={s.scene.preset} onChange={(preset) => onSlide({ scene: { ...s.scene, preset } })} />
-        {s.scene.preset === 'particles' && (
-          <Row
-            label="Particles form"
-            hint={
-              (s.scene.form ?? 'flow') === 'logo' && !deck.client.logo
-                ? 'No client logo yet: the client name is used. Upload one under Client.'
-                : 'Logo and name gather right of center; the pointer pushes particles aside.'
-            }
-          >
-            <Seg<SceneForm>
-              value={s.scene.form ?? 'flow'}
-              options={[
-                { value: 'flow', label: 'Flow' },
-                { value: 'logo', label: 'Client logo' },
-                { value: 'name', label: 'Client name' },
-              ]}
-              onChange={(form) => onSlide({ scene: { ...s.scene, form } })}
-            />
-          </Row>
-        )}
+        <ScenePicker
+          deck={deck}
+          slide={slide}
+          value={s.scene.preset}
+          onChange={(preset) => onSlide({ scene: { ...s.scene, preset } })}
+        />
         <div className="ui-sliders">
           {(
             [
               ['intensity', 'Color intensity', 1],
-              ['noise', s.scene.preset === 'fluid' ? 'Swirl' : 'Distortion', 1],
+              ['noise', NOISE_LABEL[s.scene.preset] ?? 'Distortion', 1],
               ['speed', 'Motion speed', 2],
               ['grain', 'Grain', 1],
               ['mouse', 'Mouse response', 1],
@@ -515,6 +505,8 @@ export function SlidePanel({
 }
 
 type SliderKey = 'grain' | 'noise' | 'speed' | 'intensity' | 'mouse';
+/** What the noise slider does in each scene. */
+const NOISE_LABEL: Partial<Record<ScenePreset, string>> = { drift: 'Wind', halo: 'Ring distortion' };
 
 /** Transition tiles, each with a small looping demo of the effect. */
 function TransitionPicker({ value, onChange }: { value: TransitionKind; onChange: (kind: TransitionKind) => void }) {
@@ -528,7 +520,7 @@ function TransitionPicker({ value, onChange }: { value: TransitionKind; onChange
           aria-checked={value === t.value}
           className={cls('scene-tile', value === t.value && 'on')}
           onClick={() => onChange(t.value)}
-          title={t.desc}
+          title={`${t.label}: ${t.desc}`}
         >
           <span className={`scene-tile-art trans-art trans-${t.value}`} aria-hidden>
             <i />
@@ -539,7 +531,6 @@ function TransitionPicker({ value, onChange }: { value: TransitionKind; onChange
             )}
           </span>
           <span className="scene-tile-label">{t.label}</span>
-          <small>{t.desc}</small>
         </button>
       ))}
     </div>
@@ -569,7 +560,7 @@ function ScenePicker({
           aria-checked={value === sc.value}
           className={cls('scene-tile', value === sc.value && 'on')}
           onClick={() => onChange(sc.value)}
-          title={sc.desc}
+          title={`${sc.label}: ${sc.desc}`}
         >
           <span className="scene-tile-art" style={{ background: stillBackground(sc.value, colors) }}>
             {value === sc.value && (
@@ -579,7 +570,6 @@ function ScenePicker({
             )}
           </span>
           <span className="scene-tile-label">{sc.label}</span>
-          <small>{sc.desc}</small>
         </button>
       ))}
     </div>

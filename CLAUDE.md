@@ -18,8 +18,8 @@ e-commerce), with **design services** as optional add-ons.
     `HistoryDrawer.tsx` (versions). `Thumb.tsx` = the real SlideView scaled from 1280×720 (`still`: no WebGL).
     Below 1440px the left panel floats over the canvas, below 1100px the right one too (canvas stays ≥ 720px).
   - `components/deck/theme.ts` — per-slide colors (surface → bg/fg/card/accent, scene colors).
-  - `components/deck/ImmersiveBackdrop.tsx` — live scenes: full-screen shaders (aurora, silk, mesh, contours, halftone,
-    beams, glass; ray-marched chrome, terrain), GPU particles (flow / client logo / name) and a fluid sim. Each shader
+  - `components/deck/ImmersiveBackdrop.tsx` — live scenes: full-screen shaders: aurora, silk, mesh, drift (long-exposure
+    hills in the wind), halo (glowing ring, distortable). Each shader
     preset compiles only its own code; pixel ratio drops automatically on slow frames. `scenes.ts` = picker list + CSS
     stills (thumbnails, picker tiles, no-WebGL fallback).
   - `components/deck/PresentStage.tsx` + `transitions.ts` — presenting (present mode, transition preview, client player):
@@ -71,14 +71,17 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   slides reflow and ignore them. Edits keep an undo/redo history per slide draft. AI edits must keep `box`.
   Dragging snaps to other elements' edges/centers, slide margins and a 24×12 grid; a drop onto another element
   slides to the nearest free spot (`freeSpot`; Alt = overlap on purpose, overlaps the template already has are kept).
+- **Image crop**: `ImageElement.crop` {x, y (focus 0–1), zoom ≥ 1}: the picture fills its layout frame (cover) and
+  zooms around the focus point (`cropStyle` in `Mockup.tsx`, plain CSS so exports match). `CropOverlay.tsx` = crop
+  mode (drag to move, wheel / edit-bar slider to zoom, faded overflow). A new picture clears the crop.
 - **Rich text**: `TextElement.rich` = limited HTML for part-of-text formatting (b/i/u/s/mark/br + span color /
   background), always passed through `sanitizeRich` (`packages/shared/src/rich.ts`, no DOM). `value` stays the
   plain text everyone else reads/writes; `richFor()` ignores `rich` once its text no longer equals `value`.
 - **Look**: layers Regular / Premium / Immersive (combinable); slide `style` auto|layer.
   Per slide: `surface` deck|dark|light|brand|custom(+surfaceColor) — text contrast is automatic;
-  `accent` neutral|brand; `scene` {preset aurora|orbs|silk|mesh, grain, noise, speed, intensity}.
-  AI picks presets/colors only — never writes shader code. Scenes also have `mouse` (pointer response) and, for
-  particles, `form`. Old `orbs` scenes load as aurora (`normalizeDeck`).
+  `accent` neutral|brand; `scene` {preset aurora|silk|mesh|drift|halo, grain, noise, speed, intensity, mouse}.
+  AI picks presets/colors only — never writes shader code. `mouse` = pointer response. Retired presets (orbs, arc,
+  contours, halftone, beams, chrome, particles, glass, terrain, fluid) load as the closest current one (`normalizeDeck`).
 - **Transitions**: `deck.theme.transition` {kind, duration, continuous}; `slide.transition` overrides the kind.
 - **Audience settings**: relationship new|existing|retainer → presets for intro
   (long = brandHero + about, short = brandHero, custom, off), clientele, awards. Services tech|design

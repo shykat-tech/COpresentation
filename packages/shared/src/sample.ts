@@ -78,7 +78,7 @@ const slides: Slide[] = [
     style: 'immersive',
     surface: 'custom',
     surfaceColor: '#0c0c18',
-    scene: sc('chrome', { grain: 0.25, noise: 0.45 }),
+    scene: sc('halo', { grain: 0.25, noise: 0.3 }),
     content: {
       logo: img('COdesign logo', 'none'),
       co: t('title', 'CO'),
@@ -93,7 +93,7 @@ const slides: Slide[] = [
     label: 'About COdesign',
     service: 'core',
     ...base,
-    scene: sc('contours', { noise: 0.35 }),
+    scene: sc('drift', { noise: 0.35 }),
     content: {
       long: {
         title: t('title', 'We Design For Impact'),
@@ -163,15 +163,19 @@ const slides: Slide[] = [
         {
           service: 'tech',
           name: t('label', 'Web & Mobile'),
-          items: ['UX Strategy', 'UX & UI Design', 'Website Development', 'Web & Mobile Applications', 'E-commerce Platforms'].map(
-            (n) => t('body', n),
-          ),
+          items: [
+            'UX Strategy',
+            'UX & UI Design',
+            'Website Development',
+            'Web & Mobile Applications',
+            'E-commerce Platforms',
+          ].map((n) => t('body', n)),
         },
         {
           service: 'design',
           name: t('label', 'Creative Production'),
-          items: ['Art Direction', 'Copywriting', 'Photography', 'Video Production', '3D / Motion Graphics'].map(
-            (n) => t('body', n),
+          items: ['Art Direction', 'Copywriting', 'Photography', 'Video Production', '3D / Motion Graphics'].map((n) =>
+            t('body', n),
           ),
         },
         {
@@ -193,12 +197,42 @@ const slides: Slide[] = [
     content: {
       title: t('title', 'Recognition'),
       items: [
-        { org: t('label', 'A’ Design Award'), year: t('label', '2020 · Silver'), title: t('body', 'Corporate Identity and Logo'), image: img('A’ Design Award award', 'none') },
-        { org: t('label', 'Muse Creative Awards'), year: t('label', '2023'), title: t('body', 'Viral Marketing on Social Media'), image: img('Muse Creative Awards award', 'none') },
-        { org: t('label', 'Muse Creative Awards'), year: t('label', '2020'), title: t('body', 'Brand Identity & Promotions'), image: img('Muse Creative Awards award', 'none') },
-        { org: t('label', 'Commward'), year: t('label', '2021'), title: t('body', 'Art Direction'), image: img('Commward award', 'none') },
-        { org: t('label', 'Commward'), year: t('label', '2019'), title: t('body', 'Green Campaign'), image: img('Commward award', 'none') },
-        { org: t('label', 'Commward'), year: t('label', '2018'), title: t('body', 'Best Campaign by New Agency'), image: img('Commward award', 'none') },
+        {
+          org: t('label', 'A’ Design Award'),
+          year: t('label', '2020 · Silver'),
+          title: t('body', 'Corporate Identity and Logo'),
+          image: img('A’ Design Award award', 'none'),
+        },
+        {
+          org: t('label', 'Muse Creative Awards'),
+          year: t('label', '2023'),
+          title: t('body', 'Viral Marketing on Social Media'),
+          image: img('Muse Creative Awards award', 'none'),
+        },
+        {
+          org: t('label', 'Muse Creative Awards'),
+          year: t('label', '2020'),
+          title: t('body', 'Brand Identity & Promotions'),
+          image: img('Muse Creative Awards award', 'none'),
+        },
+        {
+          org: t('label', 'Commward'),
+          year: t('label', '2021'),
+          title: t('body', 'Art Direction'),
+          image: img('Commward award', 'none'),
+        },
+        {
+          org: t('label', 'Commward'),
+          year: t('label', '2019'),
+          title: t('body', 'Green Campaign'),
+          image: img('Commward award', 'none'),
+        },
+        {
+          org: t('label', 'Commward'),
+          year: t('label', '2018'),
+          title: t('body', 'Best Campaign by New Agency'),
+          image: img('Commward award', 'none'),
+        },
       ],
     },
   },
@@ -275,7 +309,11 @@ const slides: Slide[] = [
       eyebrow: t('eyebrow', 'Design & writing style'),
       title: t('title', 'Calm, Confident, Easy To Read'),
       options: [
-        { label: t('eyebrow', 'Option 1 · Corporate'), desc: t('subtitle', 'Formal and factual.'), quote: t('quote', '“A diversified group, built patiently.”') },
+        {
+          label: t('eyebrow', 'Option 1 · Corporate'),
+          desc: t('subtitle', 'Formal and factual.'),
+          quote: t('quote', '“A diversified group, built patiently.”'),
+        },
         {
           label: t('eyebrow', 'Option 2 · Storytelling'),
           desc: t('subtitle', 'The same facts, told as a short story.'),
@@ -283,7 +321,10 @@ const slides: Slide[] = [
         },
       ],
       noteLabel: t('eyebrow', 'A new tagline'),
-      note: t('body', '“Innovators of Tomorrow” gets replaced by a short line on what Doreen does. We write the options; management chooses.'),
+      note: t(
+        'body',
+        '“Innovators of Tomorrow” gets replaced by a short line on what Doreen does. We write the options; management chooses.',
+      ),
     },
   },
   {
@@ -312,9 +353,24 @@ const slides: Slide[] = [
       title: t('title', 'An immersive corporate website'),
       intro: t('body', 'A fast, story-led group website with a CMS the Doreen team can run on its own.'),
       options: [
-        { icon: icon('layout'), name: t('subtitle', 'Static website'), desc: t('body', 'A few pages, rarely updated.'), chosen: false },
-        { icon: icon('sparkles'), name: t('subtitle', 'Immersive website'), desc: t('body', 'Motion, 3D and storytelling with a custom CMS.'), chosen: true },
-        { icon: icon('shopping-cart'), name: t('subtitle', 'E-commerce'), desc: t('body', 'Storefront, checkout and order management.'), chosen: false },
+        {
+          icon: icon('layout'),
+          name: t('subtitle', 'Static website'),
+          desc: t('body', 'A few pages, rarely updated.'),
+          chosen: false,
+        },
+        {
+          icon: icon('sparkles'),
+          name: t('subtitle', 'Immersive website'),
+          desc: t('body', 'Motion, 3D and storytelling with a custom CMS.'),
+          chosen: true,
+        },
+        {
+          icon: icon('shopping-cart'),
+          name: t('subtitle', 'E-commerce'),
+          desc: t('body', 'Storefront, checkout and order management.'),
+          chosen: false,
+        },
       ],
     },
   },
@@ -328,9 +384,21 @@ const slides: Slide[] = [
       eyebrow: t('eyebrow', 'The COfactors'),
       title: t('title', 'Speed'),
       cards: [
-        { icon: icon('clock'), value: t('stat', '3 Seconds or Less'), desc: t('body', 'The time it takes to load our sites.') },
-        { icon: icon('zap'), value: t('stat', '1.7x Faster'), desc: t('body', 'Than average websites when it comes to mobile.') },
-        { icon: icon('trophy'), value: t('stat', 'In the Top 25%'), desc: t('body', 'Of websites worldwide when it comes to speed.') },
+        {
+          icon: icon('clock'),
+          value: t('stat', '3 Seconds or Less'),
+          desc: t('body', 'The time it takes to load our sites.'),
+        },
+        {
+          icon: icon('zap'),
+          value: t('stat', '1.7x Faster'),
+          desc: t('body', 'Than average websites when it comes to mobile.'),
+        },
+        {
+          icon: icon('trophy'),
+          value: t('stat', 'In the Top 25%'),
+          desc: t('body', 'Of websites worldwide when it comes to speed.'),
+        },
       ],
     },
   },
@@ -505,8 +573,14 @@ const slides: Slide[] = [
     content: {
       title: t('title', 'Sitemap'),
       columns: [
-        { name: t('subtitle', 'About Us'), children: ['Company Overview', 'History', 'Management', 'Achievements'].map((n) => t('body', n)) },
-        { name: t('subtitle', 'Our Businesses'), children: ['Hotels & Resorts', 'Power', 'Textiles', 'Real Estate'].map((n) => t('body', n)) },
+        {
+          name: t('subtitle', 'About Us'),
+          children: ['Company Overview', 'History', 'Management', 'Achievements'].map((n) => t('body', n)),
+        },
+        {
+          name: t('subtitle', 'Our Businesses'),
+          children: ['Hotels & Resorts', 'Power', 'Textiles', 'Real Estate'].map((n) => t('body', n)),
+        },
         { name: t('subtitle', 'Newsroom'), children: ['Press Releases', 'Media Kit'].map((n) => t('body', n)) },
         { name: t('subtitle', 'Careers'), children: ['Life at Doreen', 'Open Roles'].map((n) => t('body', n)) },
         { name: t('subtitle', 'Contact'), children: ['Head Office', 'Enquiry Form'].map((n) => t('body', n)) },
@@ -524,15 +598,24 @@ const slides: Slide[] = [
       phases: [
         {
           name: t('subtitle', 'COmmence'),
-          steps: ['Initial consultation', 'Requirement analysis', 'Proposal & sign-off', 'Information architecture'].map((n) => t('body', n)),
+          steps: [
+            'Initial consultation',
+            'Requirement analysis',
+            'Proposal & sign-off',
+            'Information architecture',
+          ].map((n) => t('body', n)),
         },
         {
           name: t('subtitle', 'COnstruct'),
-          steps: ['Wireframes & UI mockups', 'Front-end & back-end development', 'Staging & feedback'].map((n) => t('body', n)),
+          steps: ['Wireframes & UI mockups', 'Front-end & back-end development', 'Staging & feedback'].map((n) =>
+            t('body', n),
+          ),
         },
         {
           name: t('subtitle', 'COnclude'),
-          steps: ['Performance & cross-browser checks', 'Deployment & handover', 'Post-launch support'].map((n) => t('body', n)),
+          steps: ['Performance & cross-browser checks', 'Deployment & handover', 'Post-launch support'].map((n) =>
+            t('body', n),
+          ),
         },
       ],
     },
@@ -548,10 +631,26 @@ const slides: Slide[] = [
       title: t('title', 'A Performant Front-End'),
       intro: t('body', 'Server-rendered, typed and built to stay fast as the site grows.'),
       items: [
-        { icon: icon('code'), name: t('subtitle', 'Next.js'), desc: t('body', 'Server-side rendering for speed and SEO.') },
-        { icon: icon('layers'), name: t('subtitle', 'TypeScript'), desc: t('body', 'Enforces good conventions for maintainable code.') },
-        { icon: icon('database'), name: t('subtitle', 'Custom CMS · PostgreSQL'), desc: t('body', 'Composable content blocks, roles and revisions.') },
-        { icon: icon('shield'), name: t('subtitle', 'Secure by default'), desc: t('body', 'CSRF protection, containerised services, Cloudflare in front.') },
+        {
+          icon: icon('code'),
+          name: t('subtitle', 'Next.js'),
+          desc: t('body', 'Server-side rendering for speed and SEO.'),
+        },
+        {
+          icon: icon('layers'),
+          name: t('subtitle', 'TypeScript'),
+          desc: t('body', 'Enforces good conventions for maintainable code.'),
+        },
+        {
+          icon: icon('database'),
+          name: t('subtitle', 'Custom CMS · PostgreSQL'),
+          desc: t('body', 'Composable content blocks, roles and revisions.'),
+        },
+        {
+          icon: icon('shield'),
+          name: t('subtitle', 'Secure by default'),
+          desc: t('body', 'CSRF protection, containerised services, Cloudflare in front.'),
+        },
       ],
     },
   },
@@ -585,7 +684,11 @@ const slides: Slide[] = [
         { item: t('body', 'User Interface Design'), days: t('body', '32'), cost: t('body', '5,02,400') },
         { item: t('body', 'Front-End Development'), days: t('body', '44'), cost: t('body', '7,43,600') },
         { item: t('body', 'Back-End Development'), days: t('body', '34'), cost: t('body', '8,04,100') },
-        { item: t('body', 'Performance Optimization & Responsiveness'), days: t('body', '10'), cost: t('body', '1,57,000') },
+        {
+          item: t('body', 'Performance Optimization & Responsiveness'),
+          days: t('body', '10'),
+          cost: t('body', '1,57,000'),
+        },
         { item: t('body', 'Quality Assurance & Testing'), days: t('body', '7'), cost: t('body', '1,24,250') },
       ],
     },

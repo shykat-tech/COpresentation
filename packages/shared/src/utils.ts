@@ -78,10 +78,7 @@ export function withBox<T extends DeckElement>(el: T, box: ElementBox | undefine
 
 // ---------- Relationship presets ----------
 
-export const RELATIONSHIP_PRESETS: Record<
-  Relationship,
-  Pick<DeckSettings, 'intro' | 'clientele' | 'awards'>
-> = {
+export const RELATIONSHIP_PRESETS: Record<Relationship, Pick<DeckSettings, 'intro' | 'clientele' | 'awards'>> = {
   new: { intro: 'long', clientele: 'both', awards: 'full' },
   existing: { intro: 'short', clientele: 'local', awards: 'minimal' },
   retainer: { intro: 'off', clientele: 'off', awards: 'off' },
@@ -105,10 +102,7 @@ export function visibleSlides(deck: Deck): Slide[] {
 
 /** The deck setting that keeps a slide out of the deck (even when the slide itself isn't hidden), and the change
  *  that would bring it back. Null when no setting hides it. */
-export function settingHiding(
-  deck: Deck,
-  slide: Slide,
-): { reason: string; show: Partial<DeckSettings> } | null {
+export function settingHiding(deck: Deck, slide: Slide): { reason: string; show: Partial<DeckSettings> } | null {
   const s = deck.settings;
   if (slide.service === 'tech' && !s.services.includes('tech'))
     return { reason: 'Tech services are off', show: { services: [...s.services, 'tech'] } };
@@ -133,9 +127,7 @@ const HERO_BLOCKS = new Set(['cover', 'brandHero', 'divider', 'whatWeBuild', 'co
 const CALM_BLOCKS = new Set(['budget', 'terms', 'sitemap']);
 
 export function resolveLayer(deck: Deck, slide: Slide): StyleLayer {
-  const enabled = LAYER_ORDER.filter(
-    (l) => l === 'regular' || deck.theme.layers.includes(l),
-  );
+  const enabled = LAYER_ORDER.filter((l) => l === 'regular' || deck.theme.layers.includes(l));
   const strongest = enabled[enabled.length - 1];
   if (slide.style !== 'auto') {
     return enabled.includes(slide.style) ? slide.style : strongest;
@@ -149,7 +141,11 @@ export function resolveLayer(deck: Deck, slide: Slide): StyleLayer {
 
 function hexToRgb(hex: string): [number, number, number] {
   let h = hex.replace('#', '');
-  if (h.length === 3) h = h.split('').map((c) => c + c).join('');
+  if (h.length === 3)
+    h = h
+      .split('')
+      .map((c) => c + c)
+      .join('');
   const n = parseInt(h, 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
@@ -158,7 +154,11 @@ function toHex([r, g, b]: [number, number, number]): string {
   return (
     '#' +
     [r, g, b]
-      .map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0'))
+      .map((v) =>
+        Math.max(0, Math.min(255, Math.round(v)))
+          .toString(16)
+          .padStart(2, '0'),
+      )
       .join('')
   );
 }
@@ -215,21 +215,21 @@ export function readableAccent(brand: string, bg: string): string {
 
 /** Scene names from the old string format (`scene: 'grid'`). */
 const OLD_SCENE_NAMES: Record<string, ScenePreset> = { grid: 'silk', particles: 'mesh', orbs: 'aurora' };
-/** Retired presets in the object format. 'particles' is a current preset here, not the old name. */
-const OLD_SCENES: Record<string, ScenePreset> = { grid: 'silk', orbs: 'aurora' };
-const SCENE_PRESETS = new Set<ScenePreset>([
-  'aurora',
-  'silk',
-  'mesh',
-  'contours',
-  'halftone',
-  'beams',
-  'chrome',
-  'particles',
-  'glass',
-  'terrain',
-  'fluid',
-]);
+/** Retired presets in the object format, mapped to the closest current one. */
+const OLD_SCENES: Record<string, ScenePreset> = {
+  grid: 'silk',
+  orbs: 'aurora',
+  contours: 'silk',
+  halftone: 'mesh',
+  beams: 'halo',
+  chrome: 'halo',
+  arc: 'halo',
+  particles: 'aurora',
+  glass: 'mesh',
+  terrain: 'drift',
+  fluid: 'aurora',
+};
+const SCENE_PRESETS = new Set<ScenePreset>(['aurora', 'silk', 'mesh', 'drift', 'halo']);
 
 /**
  * Bring decks saved by older versions up to the current schema, so the API and
@@ -247,7 +247,7 @@ export function normalizeDeck(input: Deck): Deck {
       const preset = (OLD_SCENE_NAMES[name] ?? name) as ScenePreset;
       s.scene = { ...DEFAULT_SCENE, preset: SCENE_PRESETS.has(preset) ? preset : DEFAULT_SCENE.preset };
     } else {
-      const sc = s.scene as SceneSettings;
+      const { form: _form, ...sc } = s.scene as SceneSettings & { form?: unknown }; // form: retired particles option
       const preset = OLD_SCENES[sc.preset] ?? sc.preset;
       s.scene = { ...DEFAULT_SCENE, ...sc, preset: SCENE_PRESETS.has(preset) ? preset : DEFAULT_SCENE.preset };
     }
@@ -268,5 +268,9 @@ export function normalizeDeck(input: Deck): Deck {
     s.content = c as Slide['content'];
     return s as Slide;
   });
-  return { ...input, theme: { ...input.theme, transition: { ...DEFAULT_TRANSITION, ...input.theme.transition } }, slides };
+  return {
+    ...input,
+    theme: { ...input.theme, transition: { ...DEFAULT_TRANSITION, ...input.theme.transition } },
+    slides,
+  };
 }

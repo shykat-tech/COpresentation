@@ -298,7 +298,7 @@ export function Img({ p, className, label }: { p: string; className?: string; la
   if (!el || el.kind !== 'image') return null;
   return (
     <Selectable p={p} box={el.box} className={cls('el-image', className)}>
-      <Mockup frame={el.frame} src={el.src} alt={el.alt} label={label ?? el.alt} />
+      <Mockup frame={el.frame} src={el.src} alt={el.alt} label={label ?? el.alt} crop={el.crop} />
     </Selectable>
   );
 }

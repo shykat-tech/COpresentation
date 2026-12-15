@@ -21,6 +21,7 @@ import { EditBar } from './EditBar';
 import { cls } from './elements';
 import { ImmersiveBackdrop } from './ImmersiveBackdrop';
 import { backdropProps, slideTheme } from './theme';
+import { CropOverlay } from './CropOverlay';
 import { layoutOf } from './layouts';
 import { BOX_MIN_WIDTH, findNode, Transformer, type TransformerApi } from './Transformer';
 
@@ -112,6 +113,8 @@ export function SlideView({
   onCommitRef.current = onCommit;
   const [selected, setSelected] = useState<string | null>(null);
   const [editingPath, setEditingPath] = useState<string | null>(null);
+  /** Image being cropped (crop mode). */
+  const [cropping, setCropping] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const slideRef = useRef<HTMLElement>(null);
   const xfRef = useRef<TransformerApi>(null);
@@ -232,6 +235,14 @@ export function SlideView({
   const element = isElement(selectedEl) ? selectedEl : null;
   const elementRef = useRef(element);
   elementRef.current = element;
+  // Crop mode ends when the selection moves on.
+  useEffect(() => {
+    if (cropping && cropping !== selected) setCropping(null);
+  }, [cropping, selected]);
+  const croppingEl = cropping && element?.kind === 'image' && element.src && cropping === selected ? element : null;
+
+  const croppingRef = useRef(cropping);
+  croppingRef.current = cropping;
 
   // Editing keys: arrows nudge the selected element (1%, Shift 5%), Ctrl+Z / Ctrl+Shift+Z undo / redo,
   // Esc deselects. Capture phase, so arrows don't also change slides.
@@ -255,6 +266,12 @@ export function SlideView({
       }
       const el = elementRef.current;
       if (!selected || !el) return;
+      if (croppingRef.current && (e.key === 'Escape' || e.key === 'Enter')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setCropping(null);
+        return;
+      }
       if (e.key === 'Escape') {
         e.stopImmediatePropagation();
         setSelected(null);
@@ -305,7 +322,10 @@ export function SlideView({
         },
       });
       // AI rewrites the content; where the element sits on the slide stays the PM's choice.
-      update(selected, withBox(res.element, element.box));
+      const next = withBox(res.element, element.box);
+      // Keep the crop while the picture stays the same.
+      if (next.kind === 'image' && element.kind === 'image' && element.crop && next.src === element.src) next.crop = element.crop;
+      update(selected, next);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'AI request failed');
     } finally {
@@ -336,6 +356,8 @@ export function SlideView({
               canRedo={future.current.length > 0}
               onUndo={undo}
               onRedo={redo}
+              cropping={!!croppingEl}
+              onCrop={(on) => setCropping(on && selected ? selected : null)}
             />
           </div>
         )}
@@ -367,7 +389,17 @@ export function SlideView({
             <span>{deck.client.name} × COdesign</span>
             <span>{number}</span>
           </footer>
-          {editable && (
+          {croppingEl && selected && (
+            <CropOverlay
+              slideRef={slideRef}
+              path={selected}
+              element={croppingEl}
+              onStart={snapshot}
+              onLive={(el) => update(selected, el, true)}
+              onDone={() => setCropping(null)}
+            />
+          )}
+          {editable && !croppingEl && (
             <Transformer
               apiRef={xfRef}
               slideRef={slideRef}

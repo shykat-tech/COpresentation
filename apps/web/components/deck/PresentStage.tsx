@@ -5,7 +5,7 @@ import { DEFAULT_TRANSITION, type Deck, type Slide, type TransitionKind } from '
 import { ImmersiveBackdrop, type BackdropProps } from './ImmersiveBackdrop';
 import { SlideView } from './SlideView';
 import { backdropProps } from './theme';
-import { MASK_TRANSITIONS, createMasks, ease } from './transitions';
+import { MASK_TRANSITIONS, ease, maskFrame, prepareMasks, readyMasks } from './transitions';
 
 /**
  * Presenting: the current slide, with a transition from the previous one.
@@ -37,6 +37,38 @@ export function PresentStage({
   const outSceneRef = useRef<HTMLDivElement>(null);
   const inSceneRef = useRef<HTMLDivElement>(null);
 
+  const continuous = tr.continuous;
+  const scenes = useMemo(
+    () => slides.map((s) => (continuous ? backdropProps(deck, s) : null)),
+    [deck, slides, continuous],
+  );
+  const inScene = scenes[shown] ?? null;
+  const outScene = run ? (scenes[run.from] ?? null) : null;
+  const shared = !!inScene && !!outScene && sceneKey(inScene) === sceneKey(outScene);
+
+  // Live scenes that have drawn their first frame, by key.
+  const readyScenes = useRef(new Set<string>());
+  const waitFor = run && inScene && !shared ? sceneKey(inScene) : null;
+
+  // Draw the mask transitions this deck uses ahead of time, both directions.
+  const maskKinds = [...new Set([tr.kind, ...slides.map((s) => s.transition)])]
+    .filter((k): k is TransitionKind => !!k && MASK_TRANSITIONS.has(k))
+    .join(',');
+  useEffect(() => {
+    if (!maskKinds) return;
+    let stop = false;
+    (async () => {
+      for (const k of maskKinds.split(',') as TransitionKind[])
+        for (const dir of [1, -1] as const) {
+          if (stop) return;
+          await prepareMasks(k, dir);
+        }
+    })();
+    return () => {
+      stop = true;
+    };
+  }, [maskKinds]);
+
   // A new index starts a transition from the slide on screen.
   useEffect(() => {
     if (index === shown) return;
@@ -53,7 +85,10 @@ export function PresentStage({
   useLayoutEffect(() => {
     if (!run) return;
     const layers = { in: [inRef.current, inSceneRef.current], out: [outRef.current, outSceneRef.current] };
-    const masks = MASK_TRANSITIONS.has(run.kind) ? createMasks(run.kind, run.dir) : null;
+    const masks = MASK_TRANSITIONS.has(run.kind) ? readyMasks(run.kind, run.dir) : null;
+    // Masks still being drawn (first change right after opening): fade this once.
+    const kind = MASK_TRANSITIONS.has(run.kind) && !masks ? 'fade' : run.kind;
+    if (MASK_TRANSITIONS.has(run.kind)) prepareMasks(run.kind, run.dir);
     const set = (els: (HTMLDivElement | null)[], style: Partial<CSSStyleDeclaration>) =>
       els.forEach((el) => el && Object.assign(el.style, style));
     const clear = () =>
@@ -65,7 +100,7 @@ export function PresentStage({
     const frame = (p: number) => {
       const e = ease(p);
       if (masks) {
-        const { inUrl, outUrl } = masks.frame(e);
+        const { inUrl, outUrl } = maskFrame(masks, e);
         set(layers.in, { maskImage: inUrl, webkitMaskImage: inUrl });
         set(layers.out, { maskImage: outUrl, webkitMaskImage: outUrl });
         return;
@@ -73,13 +108,13 @@ export function PresentStage({
       // Backgrounds cross-fade under push and zoom, so only the content moves.
       set([layers.in[1]], { opacity: String(e) });
       set([layers.out[1]], { opacity: String(1 - e) });
-      if (run.kind === 'fade') {
+      if (kind === 'fade') {
         set([layers.in[0]], { opacity: String(e) });
         set([layers.out[0]], { opacity: String(1 - e) });
-      } else if (run.kind === 'push') {
+      } else if (kind === 'push') {
         set([layers.in[0]], { transform: `translateX(${(1 - e) * 100 * run.dir}%)` });
         set([layers.out[0]], { transform: `translateX(${-e * 100 * run.dir}%)` });
-      } else if (run.kind === 'zoom') {
+      } else if (kind === 'zoom') {
         set([layers.in[0]], {
           opacity: String(e),
           transform: `scale(${0.94 + 0.06 * e})`,
@@ -94,15 +129,29 @@ export function PresentStage({
     };
 
     frame(0);
-    const start = performance.now();
+    // A new scene compiles its shader first, which can stall the page for a moment: hold the
+    // first frame until it has drawn (at most 1.5s), so the transition doesn't freeze and jump.
+    const asked = performance.now();
+    let start = -1;
     const ms = tr.duration * 1000;
     let raf = 0;
     const tick = () => {
-      const p = Math.min(1, (performance.now() - start) / ms);
+      const now = performance.now();
+      if (start < 0) {
+        if (waitFor && !readyScenes.current.has(waitFor) && now - asked < 1500) {
+          raf = requestAnimationFrame(tick);
+          return;
+        }
+        start = now;
+      }
+      const p = Math.min(1, (now - start) / ms);
       frame(p);
       if (p < 1) raf = requestAnimationFrame(tick);
       else {
-        clear();
+        // Hide the outgoing layers before showing the incoming ones in full: slides over a running
+        // scene are transparent, so a cleared-but-not-yet-removed old slide would flash through.
+        set(layers.out, { opacity: '0', maskImage: 'none', webkitMaskImage: 'none' });
+        set(layers.in, { opacity: '', transform: '', filter: '', maskImage: '', webkitMaskImage: '' });
         setRun(null);
       }
     };
@@ -111,16 +160,7 @@ export function PresentStage({
       cancelAnimationFrame(raf);
       clear();
     };
-  }, [run, tr.duration]);
-
-  const continuous = tr.continuous;
-  const scenes = useMemo(
-    () => slides.map((s) => (continuous ? backdropProps(deck, s) : null)),
-    [deck, slides, continuous],
-  );
-  const inScene = scenes[shown] ?? null;
-  const outScene = run ? (scenes[run.from] ?? null) : null;
-  const shared = !!inScene && !!outScene && sceneKey(inScene) === sceneKey(outScene);
+  }, [run, tr.duration]); // waitFor follows run
 
   const slideLayer = (i: number, role: 'in' | 'out') => {
     const s = slides[i];
@@ -145,12 +185,12 @@ export function PresentStage({
     <div className="pstage">
       {outScene && !shared && (
         <div key={`scene:${sceneKey(outScene)}`} className="pstage-layer" ref={outSceneRef}>
-          <SceneLayer target={outScene} duration={tr.duration} />
+          <SceneLayer target={outScene} duration={tr.duration} ready={readyScenes} />
         </div>
       )}
       {inScene && (
         <div key={`scene:${sceneKey(inScene)}`} className="pstage-layer" ref={shared ? undefined : inSceneRef}>
-          <SceneLayer target={inScene} duration={tr.duration} />
+          <SceneLayer target={inScene} duration={tr.duration} ready={readyScenes} />
         </div>
       )}
       {run && slideLayer(run.from, 'out')}
@@ -161,7 +201,7 @@ export function PresentStage({
 
 /** Scenes with the same key can keep running and just blend their settings. */
 function sceneKey(p: BackdropProps) {
-  return p.preset === 'particles' ? `particles|${p.form ?? 'flow'}|${p.logo ?? ''}|${p.label ?? ''}` : p.preset;
+  return p.preset;
 }
 
 function mixHex(a: string, b: string, t: number) {
@@ -200,7 +240,17 @@ function mixProps(a: BackdropProps, b: BackdropProps, t: number): BackdropProps 
 }
 
 /** A live scene whose settings and colors glide to new values instead of jumping. */
-function SceneLayer({ target, duration }: { target: BackdropProps; duration: number }) {
+function SceneLayer({
+  target,
+  duration,
+  ready,
+}: {
+  target: BackdropProps;
+  duration: number;
+  ready: { current: Set<string> };
+}) {
+  const key = sceneKey(target);
+  useEffect(() => () => void ready.current.delete(key), [key, ready]);
   const [props, setProps] = useState(target);
   const current = useRef(target);
   const sig = JSON.stringify(target);
@@ -222,5 +272,5 @@ function SceneLayer({ target, duration }: { target: BackdropProps; duration: num
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig, duration]);
-  return <ImmersiveBackdrop {...props} />;
+  return <ImmersiveBackdrop {...props} onReady={() => ready.current.add(key)} />;
 }

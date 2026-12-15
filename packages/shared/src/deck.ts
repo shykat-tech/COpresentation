@@ -14,20 +14,7 @@ export type SlideStyle = 'auto' | StyleLayer;
 export type SurfaceMode = 'deck' | 'dark' | 'light' | 'brand' | 'custom';
 /** Accent used for highlights, glows and line art. */
 export type AccentMode = 'neutral' | 'brand';
-export type ScenePreset =
-  | 'aurora'
-  | 'silk'
-  | 'mesh'
-  | 'contours'
-  | 'halftone'
-  | 'beams'
-  | 'chrome'
-  | 'particles'
-  | 'glass'
-  | 'terrain'
-  | 'fluid';
-/** What the particles scene draws: free-flowing streams, the client logo, or the client name. */
-export type SceneForm = 'flow' | 'logo' | 'name';
+export type ScenePreset = 'aurora' | 'silk' | 'mesh' | 'drift' | 'halo';
 
 export interface SceneSettings {
   preset: ScenePreset;
@@ -41,8 +28,6 @@ export interface SceneSettings {
   intensity: number;
   /** How much the scene reacts to the pointer, 0–1 (0 = not at all). */
   mouse: number;
-  /** Particles only: free flow, or particles that gather into the client logo / name. */
-  form?: SceneForm;
 }
 
 export const DEFAULT_SCENE: SceneSettings = {
@@ -75,14 +60,7 @@ export type ServiceLine = 'tech' | 'design';
 
 // ---------- Elements (editable leaves) ----------
 
-export type TextRole =
-  | 'eyebrow'
-  | 'title'
-  | 'subtitle'
-  | 'body'
-  | 'label'
-  | 'quote'
-  | 'stat';
+export type TextRole = 'eyebrow' | 'title' | 'subtitle' | 'body' | 'label' | 'quote' | 'stat';
 
 /** Per-element text overrides. Anything left undefined follows the slide design. */
 export interface TextStyle {
@@ -140,6 +118,16 @@ export interface TextElement extends BaseElement {
 
 export type MockupFrame = 'browser' | 'laptop' | 'phone' | 'none';
 
+/**
+ * Crop inside the image's frame (the frame keeps the size the layout gives it): the picture fills
+ * the frame, zoomed by `zoom` (≥ 1) around the focus point x / y (0–1 of the picture; 0.5 = center).
+ */
+export interface ImageCrop {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
 export interface ImageElement extends BaseElement {
   kind: 'image';
   /** Empty string = render a generated placeholder preview. */
@@ -147,6 +135,8 @@ export interface ImageElement extends BaseElement {
   alt: string;
   frame: MockupFrame;
   href?: string;
+  /** Unset = the layout's default fit. */
+  crop?: ImageCrop;
 }
 
 export interface ButtonElement extends BaseElement {
@@ -167,12 +157,7 @@ export interface LineArtElement extends BaseElement {
   name: LineArtName;
 }
 
-export type DeckElement =
-  | TextElement
-  | ImageElement
-  | ButtonElement
-  | IconElement
-  | LineArtElement;
+export type DeckElement = TextElement | ImageElement | ButtonElement | IconElement | LineArtElement;
 
 export const ICON_NAMES = [
   'clock',
@@ -194,16 +179,7 @@ export const ICON_NAMES = [
 ] as const;
 export type IconName = (typeof ICON_NAMES)[number];
 
-export const LINEART_NAMES = [
-  'speed',
-  'mobile',
-  'security',
-  'cms',
-  'growth',
-  'commerce',
-  'globe',
-  'layers',
-] as const;
+export const LINEART_NAMES = ['speed', 'mobile', 'security', 'cms', 'growth', 'commerce', 'globe', 'layers'] as const;
 export type LineArtName = (typeof LINEART_NAMES)[number];
 
 // ---------- Blocks ----------

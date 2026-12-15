@@ -27,12 +27,15 @@ export function Switch({
       className={cx('switch-row', checked && 'on')}
       onClick={() => onChange(!checked)}
       disabled={disabled}
+      title={disabled && checked ? 'At least one stays on' : undefined}
     >
       <span className="switch-text">
         {label}
         {hint && <small>{hint}</small>}
       </span>
-      <span className="switch" aria-hidden />
+      <span className="switch" aria-hidden>
+        <i />
+      </span>
     </button>
   );
 }

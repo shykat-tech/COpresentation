@@ -7,6 +7,8 @@ import {
   AlignRight,
   Bold,
   BringToFront,
+  Check,
+  Crop,
   CaseUpper,
   Highlighter,
   ImageUp,
@@ -40,6 +42,7 @@ import {
   type TextStyle,
 } from '@pm-deck/shared';
 import { cls } from './elements';
+import { DEFAULT_CROP, MAX_ZOOM, cleanCrop } from './CropOverlay';
 import { api } from '@/lib/api';
 
 /** Font, size, weight, color, case, alignment and gradient for one text element. */
@@ -352,6 +355,9 @@ export interface EditBarProps {
   canRedo: boolean;
   onUndo: () => void;
   onRedo: () => void;
+  /** The selected image is in crop mode. */
+  cropping?: boolean;
+  onCrop?: (on: boolean) => void;
 }
 
 export function EditBar({
@@ -367,6 +373,8 @@ export function EditBar({
   canRedo,
   onUndo,
   onRedo,
+  cropping,
+  onCrop,
 }: EditBarProps) {
   const [prompt, setPrompt] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
@@ -388,10 +396,10 @@ export function EditBar({
       try {
         // Store the file in Supabase Storage; the deck keeps only its URL.
         const { url } = await api.uploadImage(dataUrl);
-        onChange({ ...element, src: url });
+        onChange(element.kind === 'image' ? { ...element, src: url, crop: undefined } : { ...element, src: url });
       } catch {
         // No storage (API offline or Supabase not set up): keep the image inline as before.
-        onChange({ ...element, src: dataUrl });
+        onChange(element.kind === 'image' ? { ...element, src: dataUrl, crop: undefined } : { ...element, src: dataUrl });
       } finally {
         setUploading(false);
       }
@@ -418,7 +426,42 @@ export function EditBar({
       {element?.kind === 'text' &&
         (typing ? <RichControls brand={brand} /> : <TextControls el={element} onChange={onChange} />)}
 
-      {element?.kind === 'image' && (
+      {element?.kind === 'image' && cropping && (
+        <div className="editbar-controls">
+          <span className="crop-hint">Drag the picture · scroll to zoom</span>
+          <label className="num-field range" title="Zoom">
+            <span>{Math.round((element.crop?.zoom ?? 1) * 100)}%</span>
+            <input
+              type="range"
+              className="ui-range"
+              min={1}
+              max={MAX_ZOOM}
+              step={0.01}
+              style={{ '--f': ((element.crop?.zoom ?? 1) - 1) / (MAX_ZOOM - 1) } as CSSProperties}
+              value={element.crop?.zoom ?? 1}
+              onChange={(e) =>
+                onChange({ ...element, crop: cleanCrop({ ...(element.crop ?? DEFAULT_CROP), zoom: Number(e.target.value) }) })
+              }
+              aria-label="Zoom"
+            />
+          </label>
+          {element.crop && (
+            <button
+              type="button"
+              className="tool-btn"
+              onClick={() => onChange({ ...element, crop: undefined })}
+              title="Show the picture as the layout places it"
+            >
+              <RotateCcw size={14} /> Reset
+            </button>
+          )}
+          <button type="button" className="tool-btn on" onClick={() => onCrop?.(false)} title="Finish cropping (Enter)">
+            <Check size={14} /> Done
+          </button>
+        </div>
+      )}
+
+      {element?.kind === 'image' && !cropping && (
         <div className="editbar-controls">
           <input
             className="field"
@@ -426,7 +469,7 @@ export function EditBar({
             defaultValue={element.src.startsWith('data:') ? '' : element.src}
             key={element.src.slice(0, 64)}
             onBlur={(e) =>
-              e.target.value !== element.src && e.target.value && onChange({ ...element, src: e.target.value })
+              e.target.value !== element.src && e.target.value && onChange({ ...element, src: e.target.value, crop: undefined })
             }
           />
           <button
@@ -451,11 +494,16 @@ export function EditBar({
             <option value="phone">Phone</option>
             <option value="none">No frame</option>
           </select>
+          {element.src && onCrop && (
+            <button type="button" className="tool-btn" onClick={() => onCrop(true)} title="Crop: move and zoom the picture inside its frame">
+              <Crop size={14} /> Crop
+            </button>
+          )}
           {element.src && (
             <button
               type="button"
               className="tool-btn"
-              onClick={() => onChange({ ...element, src: '' })}
+              onClick={() => onChange({ ...element, src: '', crop: undefined })}
               title="Remove image"
             >
               <Trash2 size={14} />

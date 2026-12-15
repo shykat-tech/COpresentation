@@ -56,11 +56,13 @@ interface Field {
   soft: number;
 }
 
+const FW = 192;
+const FH = 108;
+
 function makeField(kind: TransitionKind, dir: 1 | -1): Field {
-  const seed = Math.random() * 100;
-  const big = kind === 'pixels' || kind === 'sort';
-  const w = big ? 320 : 256;
-  const h = big ? 180 : 144;
+  const seed = 17 + (dir > 0 ? 0 : 31);
+  const w = FW;
+  const h = FH;
   const f = new Float32Array(w * h);
   const cols = 80;
   const colRand = Array.from({ length: cols }, (_, i) => hash(i, 0, seed));
@@ -73,7 +75,7 @@ function makeField(kind: TransitionKind, dir: 1 | -1): Field {
       else if (kind === 'liquid') {
         const along = dir > 0 ? nx : 1 - nx;
         v = along * 0.74 + fbm(nx * 3, ny * 3.2, seed) * 0.2 + Math.sin(ny * 11 + seed) * 0.03;
-      } else if (kind === 'pixels') v = hash(Math.floor(x / 20), Math.floor(y / 20), seed);
+      } else if (kind === 'pixels') v = hash(Math.floor(x / 12), Math.floor(y / 12), seed);
       else v = ny * 0.55 + colRand[Math.floor((x / w) * cols)] * 0.45; // sort
       f[y * w + x] = v;
     }
@@ -90,36 +92,76 @@ function makeField(kind: TransitionKind, dir: 1 | -1): Field {
 }
 
 /**
- * One transition's masks. `frame(p)` returns image URLs for the incoming layer (shows
- * where revealed) and the outgoing layer (the exact opposite).
+ * A transition's masks, drawn once and decoded up front. Building a new mask image every
+ * frame made browsers flash the layer unmasked while each new image decoded; switching
+ * between images that are already decoded doesn't.
  */
-export function createMasks(kind: TransitionKind, dir: 1 | -1) {
-  const field = makeField(kind, dir);
-  const mk = () => {
+export interface MaskSet {
+  inn: string[];
+  out: string[];
+  /** Kept so the decoded pictures stay in memory. */
+  imgs: HTMLImageElement[];
+}
+const STEPS = 40;
+const pending = new Map<string, Promise<MaskSet | null>>();
+const ready = new Map<string, MaskSet>();
+const maskKey = (kind: TransitionKind, dir: 1 | -1) => `${kind}:${dir}`;
+
+/** The masks for a transition if they are ready, else null (prepareMasks makes them). */
+export function readyMasks(kind: TransitionKind, dir: 1 | -1) {
+  return ready.get(maskKey(kind, dir)) ?? null;
+}
+
+/** Draws and decodes a transition's masks in the background (a few ms per step, between frames). */
+export function prepareMasks(kind: TransitionKind, dir: 1 | -1): Promise<MaskSet | null> {
+  const key = maskKey(kind, dir);
+  const known = pending.get(key);
+  if (known) return known;
+  const job = (async () => {
+    const field = makeField(kind, dir);
     const c = document.createElement('canvas');
     c.width = field.w;
     c.height = field.h;
-    const ctx = c.getContext('2d')!;
+    const ctx = c.getContext('2d');
+    if (!ctx) return null;
     const img = ctx.createImageData(field.w, field.h);
-    for (let i = 0; i < img.data.length; i += 4) img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
-    return { c, ctx, img };
-  };
-  const inn = mk();
-  const out = mk();
-  return {
-    frame(p: number) {
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = 255;
+    const draw = (p: number, inverse: boolean) => {
       const t = p * (1 + field.soft);
-      const { f, soft } = field;
-      const a = inn.img.data;
-      const b = out.img.data;
-      for (let i = 0; i < f.length; i++) {
-        const v = Math.min(1, Math.max(0, (t - f[i]) / soft));
-        a[i * 4 + 3] = v * 255;
-        b[i * 4 + 3] = (1 - v) * 255;
+      for (let i = 0; i < field.f.length; i++) {
+        const v = Math.min(1, Math.max(0, (t - field.f[i]) / field.soft));
+        d[i * 4 + 3] = (inverse ? 1 - v : v) * 255;
       }
-      inn.ctx.putImageData(inn.img, 0, 0);
-      out.ctx.putImageData(out.img, 0, 0);
-      return { inUrl: `url(${inn.c.toDataURL()})`, outUrl: `url(${out.c.toDataURL()})` };
-    },
-  };
+      ctx.putImageData(img, 0, 0);
+      return c.toDataURL();
+    };
+    const set: MaskSet = { inn: [], out: [], imgs: [] };
+    for (let i = 0; i <= STEPS; i++) {
+      const p = i / STEPS;
+      set.inn.push(draw(p, false));
+      set.out.push(draw(p, true));
+      if (i % 4 === 3) await new Promise((r) => setTimeout(r));
+    }
+    await Promise.all(
+      [...set.inn, ...set.out].map((src) => {
+        const im = new Image();
+        im.src = src;
+        set.imgs.push(im);
+        return im.decode().catch(() => undefined);
+      }),
+    );
+    set.inn = set.inn.map((u) => `url("${u}")`);
+    set.out = set.out.map((u) => `url("${u}")`);
+    ready.set(key, set);
+    return set;
+  })();
+  pending.set(key, job);
+  return job;
+}
+
+/** The mask images for progress p (0–1, already eased). */
+export function maskFrame(set: MaskSet, p: number) {
+  const i = Math.round(Math.min(1, Math.max(0, p)) * STEPS);
+  return { inUrl: set.inn[i], outUrl: set.out[i] };
 }
