@@ -21,6 +21,8 @@ export interface SlideStripProps {
   onSetShown: (id: string, shown: boolean) => void;
   onDelete: (id: string) => void;
   onAdd: () => void;
+  /** View only (Viewer role): open slides, nothing else. */
+  readOnly?: boolean;
 }
 
 /** Filmstrip of real slide thumbnails: click to open, drag to reorder, ⋯ or right-click for actions. */
@@ -34,6 +36,7 @@ export function SlideStrip({
   onSetShown,
   onDelete,
   onAdd,
+  readOnly = false,
 }: SlideStripProps) {
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [drag, setDrag] = useState<number | null>(null);
@@ -101,7 +104,7 @@ export function SlideStrip({
                 drop === i && drag !== null && 'drop-before',
                 drop === i + 1 && i === n - 1 && drag !== null && 'drop-after',
               )}
-              draggable
+              draggable={!readOnly}
               onDragStart={(e) => {
                 e.dataTransfer.setData(MIME, String(i));
                 e.dataTransfer.effectAllowed = 'move';
@@ -129,7 +132,7 @@ export function SlideStrip({
                 setDrag(null);
                 setDrop(null);
               }}
-              onContextMenu={(e) => openMenu(s.id, e)}
+              onContextMenu={(e) => !readOnly && openMenu(s.id, e)}
             >
               {/* A div, not a button: slides contain buttons of their own. */}
               <div
@@ -152,34 +155,40 @@ export function SlideStrip({
               <div className="strip-meta">
                 <span className="strip-num">{shownAt >= 0 ? shownAt + 1 : '–'}</span>
                 <span className="strip-label">{s.label}</span>
-                <button
-                  type="button"
-                  className={cls('strip-eye', shownAt < 0 && 'is-off')}
-                  onClick={() => onSetShown(s.id, shownAt < 0)}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  aria-pressed={shownAt < 0}
-                  aria-label={shownAt < 0 ? `Show ${s.label} in the deck` : `Hide ${s.label} from the deck`}
-                  title={shownAt < 0 ? `Show in deck (${hiddenNote(s)})` : 'Hide from deck'}
-                >
-                  {shownAt < 0 ? <EyeOff size={14} /> : <Eye size={14} />}
-                </button>
-                <button
-                  type="button"
-                  className="strip-more"
-                  onClick={(e) => openMenu(s.id, e)}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  aria-label={`Actions for ${s.label}`}
-                >
-                  <MoreHorizontal size={14} />
-                </button>
+                {!readOnly && (
+                  <>
+                    <button
+                      type="button"
+                      className={cls('strip-eye', shownAt < 0 && 'is-off')}
+                      onClick={() => onSetShown(s.id, shownAt < 0)}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      aria-pressed={shownAt < 0}
+                      aria-label={shownAt < 0 ? `Show ${s.label} in the deck` : `Hide ${s.label} from the deck`}
+                      title={shownAt < 0 ? `Show in deck (${hiddenNote(s)})` : 'Hide from deck'}
+                    >
+                      {shownAt < 0 ? <EyeOff size={14} /> : <Eye size={14} />}
+                    </button>
+                    <button
+                      type="button"
+                      className="strip-more"
+                      onClick={(e) => openMenu(s.id, e)}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      aria-label={`Actions for ${s.label}`}
+                    >
+                      <MoreHorizontal size={14} />
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           );
         })}
-        <button type="button" className="strip-add" onClick={onAdd} title="Add a slide after the current one">
-          <Plus size={18} />
-          <span>Add slide</span>
-        </button>
+        {!readOnly && (
+          <button type="button" className="strip-add" onClick={onAdd} title="Add a slide after the current one">
+            <Plus size={18} />
+            <span>Add slide</span>
+          </button>
+        )}
       </div>
 
       {menu && menuSlide && (

@@ -2,9 +2,9 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { FormEvent, useState } from 'react';
-import { BriefcaseBusiness, History, Library, Settings, Sparkles, UserRound } from 'lucide-react';
-import { setMyName, useMyName } from '@/lib/me';
+import { BriefcaseBusiness, History, Library, LogOut, Settings, Sparkles, UserRound } from 'lucide-react';
+import { ROLES } from '@pm-deck/shared';
+import { useAuth } from '@/lib/auth';
 import { CodesignMark } from './CodesignMark';
 
 const LINKS = [
@@ -16,61 +16,27 @@ const LINKS = [
 ];
 
 function WhoAmI() {
-  const name = useMyName();
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState('');
-
-  if (name === null) return <div className="whoami" />;
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!draft.trim()) return;
-    setMyName(draft);
-    setEditing(false);
-  };
-
-  if (!name || editing) {
-    return (
-      <form className="whoami is-editing" onSubmit={submit}>
-        <label htmlFor="whoami-name">Your name</label>
-        <p>Shown as “added by” and in the activity feed.</p>
-        <input
-          id="whoami-name"
-          className="field"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder="e.g. Fahim Morshed"
-          autoComplete="name"
-          maxLength={80}
-          autoFocus={editing}
-        />
-        <div className="whoami-actions">
-          <button type="submit" className="save-btn" disabled={!draft.trim()}>
-            Save
-          </button>
-          {name && (
-            <button type="button" className="tool-btn" onClick={() => setEditing(false)}>
-              Cancel
-            </button>
-          )}
-        </div>
-      </form>
-    );
-  }
-
+  const { me, signOut } = useAuth();
+  const role = ROLES.find((r) => r.value === me.role);
   return (
-    <button
-      type="button"
-      className="whoami"
-      onClick={() => {
-        setDraft(name);
-        setEditing(true);
-      }}
-      title="Change your name"
-    >
-      <UserRound size={16} />
-      <span>{name}</span>
-    </button>
+    <div className="whoami">
+      {me.avatarUrl ? (
+        // Google profile pictures are on Google's CDN; next/image would need its domain configured.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={me.avatarUrl} alt="" className="whoami-avatar" referrerPolicy="no-referrer" />
+      ) : (
+        <span className="whoami-avatar">
+          <UserRound size={15} />
+        </span>
+      )}
+      <span className="whoami-text" title={me.email}>
+        <b>{me.name || me.email}</b>
+        <small>{role?.label ?? me.role}</small>
+      </span>
+      <button type="button" className="icon-btn" onClick={signOut} aria-label="Sign out" title="Sign out">
+        <LogOut size={15} />
+      </button>
+    </div>
   );
 }
 

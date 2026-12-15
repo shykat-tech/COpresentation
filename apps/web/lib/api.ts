@@ -12,25 +12,29 @@ import type {
   NewReferenceInput,
   ReferenceItem,
   ReferencePatch,
+  Role,
+  UserProfile,
   SectionBox,
   WorkInput,
   WorkItem,
 } from '@pm-deck/shared';
-import { getMyName } from './me';
+import { accessToken, SESSION_ENDED } from './session';
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = await accessToken();
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
     headers: {
       'Content-Type': 'application/json',
-      // Who is acting, for "added by" and the activity feed (no sign-in yet).
-      'X-Actor': encodeURIComponent(getMyName()),
+      // The signed-in person; the API checks it (and their role) on every request.
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init?.headers ?? {}),
     },
     cache: 'no-store',
   });
+  if (res.status === 401 && token) window.dispatchEvent(new Event(SESSION_ENDED));
   if (!res.ok) {
     let message = `${res.status} ${res.statusText}`;
     try {
@@ -39,7 +43,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       /* not json */
     }
-    throw new Error(message);
+    throw Object.assign(new Error(message), { status: res.status });
   }
   return res.json() as Promise<T>;
 }
@@ -78,6 +82,11 @@ export interface ReferenceFacets {
 }
 
 export const api = {
+  me: () => request<UserProfile>('/me'),
+  users: () => request<UserProfile[]>('/users'),
+  setRole: (id: string, role: Role) =>
+    request<UserProfile>(`/users/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ role }) }),
+
   listDecks: () => request<DeckSummary[]>('/decks'),
   getDeck: (id: string) => request<Deck>(`/decks/${id}`),
   saveDeck: (deck: Deck) => request<Deck>(`/decks/${deck.id}`, { method: 'PUT', body: JSON.stringify(deck) }),
@@ -91,11 +100,7 @@ export const api = {
     request<DeckVersion>(`/decks/${id}/versions`, { method: 'POST', body: JSON.stringify({ name }) }),
   restoreVersion: (id: string, versionId: string) =>
     request<Deck>(`/decks/${id}/versions/${versionId}/restore`, { method: 'POST' }),
-  editElement: (body: {
-    element: DeckElement;
-    instruction: string;
-    context?: Record<string, string | undefined>;
-  }) =>
+  editElement: (body: { element: DeckElement; instruction: string; context?: Record<string, string | undefined> }) =>
     request<{ element: DeckElement }>('/ai/edit-element', { method: 'POST', body: JSON.stringify(body) }),
   aiSettings: () => request<AiSettings>('/settings/ai'),
   storageSettings: () => request<{ supabase: boolean; store: 'supabase' | 'files' }>('/settings/storage'),

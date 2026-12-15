@@ -6,6 +6,7 @@ import '@fontsource/poppins/500.css';
 import '@fontsource/poppins/600.css';
 import '@fontsource-variable/inter-tight';
 import './globals.css';
+import { AuthGate } from '@/lib/auth';
 
 export const metadata: Metadata = {
   title: 'COpresentation · COdesign',
@@ -23,7 +24,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     // Browser extensions (e.g. ColorZilla adds cz-shortcut-listen) inject attributes on
     // <html>/<body> before React loads; ignore those attribute-only mismatches.
     <html lang="en" suppressHydrationWarning>
-      <body suppressHydrationWarning>{children}</body>
+      <body suppressHydrationWarning>
+        <AuthGate>{children}</AuthGate>
+      </body>
     </html>
   );
 }

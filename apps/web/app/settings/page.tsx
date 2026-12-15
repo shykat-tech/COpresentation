@@ -2,8 +2,10 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ArrowLeft, CheckCircle2, CircleAlert, Lock } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, CircleAlert, Loader2, Lock, UserRound } from 'lucide-react';
+import { ROLES, type Role, type UserProfile } from '@pm-deck/shared';
 import { api, type AiSettings } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 
 export default function SettingsPage() {
   const [ai, setAi] = useState<AiSettings | null>(null);
@@ -11,8 +13,14 @@ export default function SettingsPage() {
   const [error, setError] = useState(false);
 
   useEffect(() => {
-    api.aiSettings().then(setAi).catch(() => setError(true));
-    api.storageSettings().then(setStorage).catch(() => setStorage(null));
+    api
+      .aiSettings()
+      .then(setAi)
+      .catch(() => setError(true));
+    api
+      .storageSettings()
+      .then(setStorage)
+      .catch(() => setStorage(null));
   }, []);
 
   return (
@@ -22,6 +30,8 @@ export default function SettingsPage() {
           <ArrowLeft size={16} /> Decks
         </Link>
         <h1>Settings</h1>
+
+        <UsersCard />
 
         <section className="setting-card">
           <div className="setting-head">
@@ -66,7 +76,7 @@ export default function SettingsPage() {
               )}
             </div>
           </div>
-          <p className="fine">{ai?.lockedReason ?? 'Only admins will be able to change the AI provider or model.'}</p>
+          <p className="fine">{ai?.lockedReason ?? 'Only Admins can change the AI provider or model.'}</p>
         </section>
 
         <section className="setting-card">
@@ -96,5 +106,111 @@ export default function SettingsPage() {
         </section>
       </main>
     </div>
+  );
+}
+
+/** People who have signed in, and their roles. Admins change roles here; others see their own. */
+function UsersCard() {
+  const { me, can, refresh } = useAuth();
+  const admin = can('admin');
+  const [users, setUsers] = useState<UserProfile[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (admin)
+      api
+        .users()
+        .then(setUsers)
+        .catch((e) => setError((e as Error).message));
+  }, [admin]);
+
+  const change = async (u: UserProfile, role: Role) => {
+    if (
+      u.id === me.id &&
+      role !== 'admin' &&
+      !window.confirm('Give up your own Admin role? You won’t be able to change roles any more.')
+    )
+      return;
+    setBusy(u.id);
+    setError(null);
+    try {
+      const saved = await api.setRole(u.id, role);
+      setUsers((list) => list?.map((x) => (x.id === saved.id ? saved : x)) ?? null);
+      if (u.id === me.id) await refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const myRole = ROLES.find((r) => r.value === me.role);
+  return (
+    <section className="setting-card">
+      <div className="setting-head">
+        <div>
+          <h2>People</h2>
+          <p>
+            {admin
+              ? 'Everyone who has signed in with a co.design Google account. New people start as PM.'
+              : `You are signed in as ${me.email}, with the ${myRole?.label ?? me.role} role. ${myRole?.desc ?? ''}.`}
+          </p>
+        </div>
+      </div>
+      {error && <p className="notice">{error}</p>}
+      {admin && (
+        <ul className="people">
+          {users === null && !error && (
+            <li className="people-empty">
+              <Loader2 size={15} className="spin" /> Loading…
+            </li>
+          )}
+          {users?.map((u) => (
+            <li key={u.id}>
+              {u.avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={u.avatarUrl} alt="" className="whoami-avatar" referrerPolicy="no-referrer" />
+              ) : (
+                <span className="whoami-avatar">
+                  <UserRound size={15} />
+                </span>
+              )}
+              <span className="whoami-text">
+                <b>
+                  {u.name || u.email}
+                  {u.id === me.id && <em> (you)</em>}
+                </b>
+                <small>
+                  {u.email}
+                  {u.lastSeenAt && ` · last seen ${new Date(u.lastSeenAt).toLocaleDateString()}`}
+                </small>
+              </span>
+              {busy === u.id && <Loader2 size={15} className="spin" />}
+              <select
+                className="field people-role"
+                value={u.role}
+                disabled={busy !== null}
+                onChange={(e) => change(u, e.target.value as Role)}
+                aria-label={`Role for ${u.name || u.email}`}
+                title={ROLES.find((r) => r.value === u.role)?.desc}
+              >
+                {ROLES.map((r) => (
+                  <option key={r.value} value={r.value}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+            </li>
+          ))}
+        </ul>
+      )}
+      {admin && (
+        <p className="fine">
+          Admin: everything, plus people and settings · PM: builds and edits decks, references and works · Viewer:
+          opens, presents and downloads decks.
+        </p>
+      )}
+    </section>
   );
 }

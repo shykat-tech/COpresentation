@@ -1,19 +1,14 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
-import type { Request } from 'express';
+import type { AuthedRequest } from '../auth/auth.module';
 
 /**
- * Who is making the request. Until sign-in lands, the web app sends the name the
- * person typed (stored in their browser) in the `X-Actor` header. This is a label for
- * the activity feed and "added by", not a security check.
+ * Who is making the request, as the name shown in "added by", "created by" and the activity
+ * feed: the signed-in person's name (set by AuthGuard from their Google account).
  */
 export const Actor = createParamDecorator((_: unknown, ctx: ExecutionContext): string => {
-  const raw = ctx.switchToHttp().getRequest<Request>().header('x-actor') ?? '';
-  let name = raw;
-  try {
-    name = decodeURIComponent(raw);
-  } catch {
-    /* keep raw */
-  }
-  name = name.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 80);
-  return name || 'Someone';
+  const user = ctx.switchToHttp().getRequest<AuthedRequest>().user;
+  return (user?.name || user?.email || 'Someone')
+    .replace(/[\u0000-\u001f]/g, '')
+    .trim()
+    .slice(0, 80);
 });

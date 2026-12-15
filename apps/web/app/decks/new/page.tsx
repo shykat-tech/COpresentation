@@ -1,5 +1,6 @@
 import { SideNav } from '@/components/app/SideNav';
 import { Wizard } from '@/components/builder/Wizard';
+import { RequireRole } from '@/components/app/RequireRole';
 
 export const metadata = { title: 'New deck · COpresentation' };
 
@@ -14,7 +15,9 @@ export default function NewDeckPage() {
             <p>Tell us about the client, research them, add the brief, and Claude writes the first draft.</p>
           </div>
         </header>
-        <Wizard />
+        <RequireRole min="pm">
+          <Wizard />
+        </RequireRole>
       </main>
     </div>
   );

@@ -5,11 +5,12 @@ import { Plus, Search } from 'lucide-react';
 import type { WorkItem } from '@pm-deck/shared';
 import { api } from '@/lib/api';
 import { SideNav } from '@/components/app/SideNav';
+import { useAuth } from '@/lib/auth';
 import { WorkEditor } from '@/components/works/WorkEditor';
 import { WorkThumb } from '@/components/works/WorkThumb';
 
-
 export default function WorksPage() {
+  const canEdit = useAuth().can('pm');
   const [works, setWorks] = useState<WorkItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState('');
@@ -39,9 +40,11 @@ export default function WorksPage() {
             <h1>Works</h1>
             <p>Our past projects. Add one here once, then switch it on in any deck under Deck → Case studies.</p>
           </div>
-          <button type="button" className="present-btn" onClick={() => setOpen('new')}>
-            <Plus size={15} /> New work
-          </button>
+          {canEdit && (
+            <button type="button" className="present-btn" onClick={() => setOpen('new')}>
+              <Plus size={15} /> New work
+            </button>
+          )}
         </header>
 
         {(works?.length ?? 0) > 6 && (
@@ -72,9 +75,7 @@ export default function WorksPage() {
                 <WorkThumb work={w} />
                 <div className="work-card-body">
                   <strong>{w.name}</strong>
-                  <span>
-                    {[w.client, w.industry, w.year].filter(Boolean).join(' · ')}
-                  </span>
+                  <span>{[w.client, w.industry, w.year].filter(Boolean).join(' · ')}</span>
                   <small>
                     {pages + 1} slide{pages ? 's' : ''}
                     {w.services.length ? ` · ${w.services.join(', ')}` : ''}

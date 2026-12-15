@@ -7,9 +7,11 @@ import { useRouter } from 'next/navigation';
 import { sampleDeck, type ActivityItem } from '@pm-deck/shared';
 import { api, type DeckSummary } from '@/lib/api';
 import { SideNav } from '@/components/app/SideNav';
+import { useAuth } from '@/lib/auth';
 import { ActivityLine, fmtDate } from '@/components/app/ActivityLine';
 
 export default function Home() {
+  const canEdit = useAuth().can('pm');
   const [decks, setDecks] = useState<DeckSummary[] | null>(null);
   const [activity, setActivity] = useState<ActivityItem[]>([]);
   const [offline, setOffline] = useState(false);
@@ -35,7 +37,10 @@ export default function Home() {
     try {
       await api.deleteDeck(d.id);
       setDecks((list) => list?.filter((x) => x.id !== d.id) ?? null);
-      api.activity(1).then(setActivity).catch(() => undefined);
+      api
+        .activity(1)
+        .then(setActivity)
+        .catch(() => undefined);
     } catch (err) {
       setActionError((err as Error).message);
     } finally {
@@ -68,9 +73,11 @@ export default function Home() {
             <h1>Decks</h1>
             <p>Every deck made here or from a PM’s Claude shows up in this list.</p>
           </div>
-          <Link href="/decks/new" className="present-btn">
-            <Plus size={15} /> New deck
-          </Link>
+          {canEdit && (
+            <Link href="/decks/new" className="present-btn">
+              <Plus size={15} /> New deck
+            </Link>
+          )}
         </header>
 
         {offline && (
@@ -99,41 +106,53 @@ export default function Home() {
           {decks === null && <div className="deck-card skeleton" />}
           {(decks ?? []).map((d) => (
             <div key={d.id} className="deck-card-wrap">
-            <Link href={`/decks/${d.id}`} className="deck-card">
-              <div className="deck-thumb">
-                {d.client.logo ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={d.client.logo} alt={`${d.client.name} logo`} className="deck-thumb-logo" />
-                ) : (
-                  <span>{d.client.name}</span>
-                )}
-              </div>
-              <div className="deck-info">
-                <strong>{d.title}</strong>
-                <span>{d.client.industry}</span>
-                <span className="by">
-                  {d.createdBy} · {d.createdVia === 'mcp' ? 'via Claude' : 'web'} · {fmtDate(d.updatedAt)}
-                </span>
-              </div>
-            </Link>
-            {!offline && (
-              <div className="deck-actions">
-                {busy === d.id ? (
-                  <span className="icon-btn" aria-label="Working">
-                    <Loader2 size={15} className="spin" />
+              <Link href={`/decks/${d.id}`} className="deck-card">
+                <div className="deck-thumb">
+                  {d.client.logo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={d.client.logo} alt={`${d.client.name} logo`} className="deck-thumb-logo" />
+                  ) : (
+                    <span>{d.client.name}</span>
+                  )}
+                </div>
+                <div className="deck-info">
+                  <strong>{d.title}</strong>
+                  <span>{d.client.industry}</span>
+                  <span className="by">
+                    {d.createdBy} · {d.createdVia === 'mcp' ? 'via Claude' : 'web'} · {fmtDate(d.updatedAt)}
                   </span>
-                ) : (
-                  <>
-                    <button type="button" className="icon-btn" onClick={() => duplicate(d)} aria-label={`Duplicate ${d.title}`} title="Duplicate">
-                      <Copy size={15} />
-                    </button>
-                    <button type="button" className="icon-btn" onClick={() => remove(d)} aria-label={`Delete ${d.title}`} title="Delete">
-                      <Trash2 size={15} />
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
+                </div>
+              </Link>
+              {!offline && canEdit && (
+                <div className="deck-actions">
+                  {busy === d.id ? (
+                    <span className="icon-btn" aria-label="Working">
+                      <Loader2 size={15} className="spin" />
+                    </span>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={() => duplicate(d)}
+                        aria-label={`Duplicate ${d.title}`}
+                        title="Duplicate"
+                      >
+                        <Copy size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={() => remove(d)}
+                        aria-label={`Delete ${d.title}`}
+                        title="Delete"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
           ))}
         </div>

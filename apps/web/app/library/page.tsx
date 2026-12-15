@@ -6,11 +6,13 @@ import { Search } from 'lucide-react';
 import type { NewReferenceInput } from '@pm-deck/shared';
 import { api, type ReferenceFilters } from '@/lib/api';
 import { SideNav } from '@/components/app/SideNav';
+import { useAuth } from '@/lib/auth';
 import { AddReferenceForm, RefCardBody, RefThumb, TagLists } from '@/components/library/parts';
 import { ReferenceDetail } from '@/components/library/ReferenceDetail';
 import { useReferences } from '@/components/library/useReferences';
 
 function Library() {
+  const canEdit = useAuth().can('pm');
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -29,7 +31,10 @@ function Library() {
   const openItem = items?.find((i) => i.id === openId) ?? extra?.find((i) => i.id === openId) ?? null;
   useEffect(() => {
     if (!openId || !items || items.some((i) => i.id === openId)) return;
-    api.getReference(openId).then((i) => setExtra([i])).catch(() => open(null));
+    api
+      .getReference(openId)
+      .then((i) => setExtra([i]))
+      .catch(() => open(null));
   }, [openId, items, open]);
 
   const add = async (input: NewReferenceInput) => {
@@ -50,7 +55,7 @@ function Library() {
         </header>
 
         <TagLists facets={facets} />
-        <AddReferenceForm onAdd={add} />
+        {canEdit && <AddReferenceForm onAdd={add} />}
 
         <div className="lib-filters" role="search">
           <label className="lib-search">
@@ -63,25 +68,45 @@ function Library() {
               aria-label="Search references"
             />
           </label>
-          <select className="field" value={filters.siteType ?? ''} onChange={(e) => set({ siteType: e.target.value })} aria-label="Site type">
+          <select
+            className="field"
+            value={filters.siteType ?? ''}
+            onChange={(e) => set({ siteType: e.target.value })}
+            aria-label="Site type"
+          >
             <option value="">All site types</option>
             {(facets?.siteTypes ?? []).map((v) => (
               <option key={v}>{v}</option>
             ))}
           </select>
-          <select className="field" value={filters.industry ?? ''} onChange={(e) => set({ industry: e.target.value })} aria-label="Industry">
+          <select
+            className="field"
+            value={filters.industry ?? ''}
+            onChange={(e) => set({ industry: e.target.value })}
+            aria-label="Industry"
+          >
             <option value="">All industries</option>
             {(facets?.industries ?? []).map((v) => (
               <option key={v}>{v}</option>
             ))}
           </select>
-          <select className="field" value={filters.section ?? ''} onChange={(e) => set({ section: e.target.value })} aria-label="Section">
+          <select
+            className="field"
+            value={filters.section ?? ''}
+            onChange={(e) => set({ section: e.target.value })}
+            aria-label="Section"
+          >
             <option value="">All sections</option>
             {(facets?.sections ?? []).map((v) => (
               <option key={v}>{v}</option>
             ))}
           </select>
-          <select className="field" value={filters.service ?? ''} onChange={(e) => set({ service: e.target.value })} aria-label="Service">
+          <select
+            className="field"
+            value={filters.service ?? ''}
+            onChange={(e) => set({ service: e.target.value })}
+            aria-label="Service"
+          >
             <option value="">Tech &amp; design</option>
             <option value="tech">Tech</option>
             <option value="design">Design</option>
@@ -111,7 +136,9 @@ function Library() {
         <div className="lib-grid">
           {items === null && !error && [0, 1, 2].map((i) => <div key={i} className="lib-card skeleton" />)}
           {items?.length === 0 && (
-            <p className="empty">{filtered ? 'Nothing matches these filters.' : 'No references yet. Add the first link above.'}</p>
+            <p className="empty">
+              {filtered ? 'Nothing matches these filters.' : 'No references yet. Add the first link above.'}
+            </p>
           )}
           {items?.map((item) => (
             <button key={item.id} type="button" className="lib-card" onClick={() => open(item.id)}>

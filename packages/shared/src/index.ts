@@ -4,3 +4,4 @@ export * from './sample';
 export * from './builder';
 export * from './works';
 export * from './rich';
+export * from './auth';

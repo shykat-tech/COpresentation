@@ -16,9 +16,30 @@ const noSampleDeck: Plugin = {
   name: 'no-sample-deck',
   setup(b) {
     b.onResolve({ filter: /^\.\/sample$/ }, (args) =>
-      args.importer.includes(`${path.sep}packages${path.sep}shared${path.sep}`) ? { path: 'sample-stub', namespace: 'stub' } : undefined,
+      args.importer.includes(`${path.sep}packages${path.sep}shared${path.sep}`)
+        ? { path: 'sample-stub', namespace: 'stub' }
+        : undefined,
     );
-    b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export const sampleDeck = undefined;', loader: 'js' }));
+    b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({
+      contents: 'export const sampleDeck = undefined;',
+      loader: 'js',
+    }));
+  },
+};
+
+/**
+ * Sign-in has no place in a file sent to a client: the session module (and the Supabase client
+ * with it) is replaced with a signed-out stub.
+ */
+const noSession: Plugin = {
+  name: 'no-session',
+  setup(b) {
+    b.onResolve({ filter: /^(\.\/session|@\/lib\/session)$/ }, () => ({ path: 'session-stub', namespace: 'session' }));
+    b.onLoad({ filter: /.*/, namespace: 'session' }, () => ({
+      contents:
+        "export const getSupabase = () => null; export const accessToken = async () => null; export const SESSION_ENDED = 'pmdeck:session-ended';",
+      loader: 'js',
+    }));
   },
 };
 
@@ -44,7 +65,7 @@ export async function GET() {
         'process.env.NODE_ENV': '"production"',
         'process.env.NEXT_PUBLIC_API_URL': '""',
       },
-      plugins: [noSampleDeck],
+      plugins: [noSampleDeck, noSession],
       logLevel: 'silent',
     });
     const file = (ext: string) => out.outputFiles.find((f) => f.path.endsWith(ext))?.text ?? '';

@@ -88,6 +88,15 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   toggle service-specific slides.
 - **References**: items carry url, siteName, siteType, section, service, addedBy, tier
   (primary on slide; secondary/tertiary in the "More references" drawer).
+- **Sign-in & roles**: the web app signs in with Google through Supabase Auth (`lib/session.ts` = browser client,
+  PKCE; `lib/auth.tsx` = `AuthGate` around the app + `useAuth().can(role)`) and sends the access token to the API.
+  `apps/api/src/auth` checks it on **every** route (global guard): the email must be in `ALLOWED_EMAIL_DOMAINS`;
+  the role comes from table `profiles` (migration 0006), created on first sign-in (`ADMIN_EMAILS` → admin, others
+  `DEFAULT_ROLE`, pm). Default rights: GET needs viewer, anything else pm; `@MinRole('admin')` for people/settings,
+  `@Public()` to opt out. `@Actor()` = the signed-in person's name. Viewers get read-only screens (no panels,
+  strip actions, new/edit buttons). Admins change roles in Settings → People; the last Admin can't be demoted.
+  Without Supabase configured, sign-in is off and everyone is a local admin. The client player has no sign-in
+  (the session module is stubbed out of its bundle, like the sample deck).
 - **Schema changes**: update `packages/shared`, add a migration step in `normalizeDeck`, keep old decks loading.
 - **Autosave**: slide edits commit after 500ms, DeckEditor queues one PUT at a time (600ms debounce); flush before
   download, delete, restore, tab hide. Save state shows in the top bar.
@@ -108,9 +117,9 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
 
 - ✅ M1 deck renderer prototype; ✅ M1.1 per-slide themes, scenes + sliders, text styling, logo/award
   images, brand hero (co.design hero style), descender fix.
-- ✅ M2 (without auth): Supabase decks/storage, reference library (screenshot → section pick → crop),
-  "Add from library" on references slides, activity feed. People are plain names typed once in the browser
-  (`X-Actor` header) — a label, not security. RLS is on with no policies; only the API (secret key) has access.
+- ✅ M2: Supabase decks/storage, reference library (screenshot → section pick → crop),
+  "Add from library" on references slides, activity feed. RLS is on with no policies; only the API (secret key)
+  has access.
 - ✅ M3 deck builder: `/decks/new` wizard (client → research quick/focused/deep → brief → generate).
   Generation starts from the sample deck as COdesign's template: COdesign slides are kept, `SLIDE_SPECS` in
   `builder.service.ts` lists the client-specific slides Claude rewrites. `builder/fill.ts` turns a template slide
@@ -122,7 +131,8 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   Deck → Case studies switches a work on/off: `workSlides()` in `packages/shared/src/works.ts` copies it into
   slides (`caseStudy` cover + one `caseGallery` per gallery, tagged `workId`); editing those slides never changes
   the library. Cover layouts split/bleed/full/centered, gallery layouts in `GALLERY_SLOTS`.
-- ⏭ Next: auth & roles (Supabase Auth + Google, @co.design, Admin/PM/Viewer) — see `docs/next-milestone.md`.
+- ✅ Auth & roles: Google sign-in through Supabase Auth, @co.design only, Admin / PM / Viewer (see Core concepts).
+- ⏭ Next: user-id columns next to the name columns (created_by / added_by / actor), MCP server.
 - Later: MCP server so PMs can
   generate decks from their own Claude (decks appear on the dashboard as "<PM> generated a deck
   for <client> via Claude"), case-study library, more line art / scene presets, model switching
