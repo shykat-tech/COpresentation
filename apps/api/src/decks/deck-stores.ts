@@ -4,7 +4,10 @@ import * as path from 'path';
 import type { Deck } from '@pm-deck/shared';
 import type { SupabaseService } from '../supabase/supabase.service';
 
-export type DeckSummary = Pick<Deck, 'id' | 'title' | 'client' | 'createdBy' | 'createdVia' | 'updatedAt'>;
+export type DeckSummary = Pick<
+  Deck,
+  'id' | 'title' | 'client' | 'createdBy' | 'createdById' | 'createdVia' | 'updatedAt'
+>;
 
 /** Raw storage only: validation, migration and activity live in DecksService. */
 export interface DeckStore {
@@ -30,11 +33,12 @@ export class FileDeckStore implements DeckStore {
     const decks = await Promise.all(names.map((n) => this.get(n.replace(/\.json$/, ''))));
     return decks
       .filter((d): d is Deck => d !== null)
-      .map(({ id, title, client, createdBy, createdVia, updatedAt }) => ({
+      .map(({ id, title, client, createdBy, createdById, createdVia, updatedAt }) => ({
         id,
         title,
         client,
         createdBy,
+        ...(createdById ? { createdById } : {}),
         createdVia,
         updatedAt,
       }));
@@ -68,6 +72,7 @@ interface DeckRow {
   title: string;
   client: Deck['client'];
   created_by: string;
+  created_by_id: string | null;
   created_via: Deck['createdVia'];
   theme: Deck['theme'];
   settings: Deck['settings'];
@@ -82,6 +87,7 @@ const fromRow = (r: DeckRow): Deck => ({
   title: r.title,
   client: r.client,
   createdBy: r.created_by,
+  ...(r.created_by_id ? { createdById: r.created_by_id } : {}),
   createdVia: r.created_via,
   updatedAt: r.updated_at,
   theme: r.theme,
@@ -101,7 +107,7 @@ export class SupabaseDeckStore implements DeckStore {
   async list() {
     const { data, error } = await this.supabase.db
       .from('decks')
-      .select('id, title, client, created_by, created_via, updated_at')
+      .select('id, title, client, created_by, created_by_id, created_via, updated_at')
       .order('updated_at', { ascending: false });
     if (error) this.fail('list decks', error.message || error.code || 'unknown error');
     return (data as DeckRow[]).map((r) => ({
@@ -109,6 +115,7 @@ export class SupabaseDeckStore implements DeckStore {
       title: r.title,
       client: r.client,
       createdBy: r.created_by,
+      ...(r.created_by_id ? { createdById: r.created_by_id } : {}),
       createdVia: r.created_via,
       updatedAt: r.updated_at,
     }));
@@ -128,6 +135,7 @@ export class SupabaseDeckStore implements DeckStore {
         title: deck.title,
         client: deck.client,
         created_by: deck.createdBy,
+        created_by_id: deck.createdById ?? null,
         created_via: deck.createdVia,
         theme: deck.theme,
         settings: deck.settings,

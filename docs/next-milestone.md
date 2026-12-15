@@ -4,7 +4,7 @@
 - ✅ Done without auth: Supabase foundation (decks, reference_items, activity, `assets` bucket), deck store
   on Supabase with JSON import, reference library, pick references into decks, activity feed.
 - ✅ Auth & roles done (2026-12-15): Google sign-in, @co.design only, Admin/PM/Viewer, `profiles` table, API guard,
-  read-only UI for viewers, Settings → People. Still open from this list: user-id columns next to the name columns.
+  read-only UI for viewers, Settings → People. User-id columns next to the name columns done (migration 0007, 2026-12-15).
 - (was) Remaining: **2. Auth & roles**. Decided: new Supabase project (done), Supabase Auth + Google restricted to
   `@co.design`, roles Admin / PM / Viewer. Google Cloud OAuth client + Supabase provider setup still to do;
   redirect URI `https://pbivzwiypksjqfkfxzan.supabase.co/auth/v1/callback`. When adding auth: `profiles` table,

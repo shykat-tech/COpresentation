@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Get, Module, Param, Post } from '@nestjs/common';
 import type { BuilderInput, ClientResearch, ResearchDepth } from '@pm-deck/shared';
-import { Actor } from '../common/actor';
+import { Actor, type ActorRef } from '../common/actor';
 import { AiModule } from '../ai/ai.module';
 import { DecksModule } from '../decks/decks.module';
 import { ReferencesModule } from '../references/references.module';
@@ -23,7 +23,7 @@ export class BuilderController {
   }
 
   @Post('generate')
-  generate(@Body() body: { input: BuilderInput; research?: ClientResearch | null }, @Actor() actor: string) {
+  generate(@Body() body: { input: BuilderInput; research?: ClientResearch | null }, @Actor() actor: ActorRef) {
     return this.builder.startGenerate(body, actor);
   }
 

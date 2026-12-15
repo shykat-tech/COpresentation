@@ -11,6 +11,7 @@ import { ContentNode, Deck, DeckVersion, isElement, normalizeDeck, sampleDeck } 
 import { SupabaseService } from '../supabase/supabase.service';
 import { AssetsService } from '../assets/assets.module';
 import { ActivityService } from '../activity/activity.module';
+import { named, type ActorRef } from '../common/actor';
 import { DECKS_DIR, DeckStore, DeckSummary, FileDeckStore, SupabaseDeckStore } from './deck-stores';
 import { FileVersionStore, SupabaseVersionStore, VersionStore } from './version-stores';
 
@@ -67,7 +68,7 @@ export class DecksService {
     return normalizeDeck(deck);
   }
 
-  async save(id: string, deck: Deck, actor: string): Promise<Deck> {
+  async save(id: string, deck: Deck, actor: ActorRef): Promise<Deck> {
     if (!validId(id)) throw new BadRequestException('Invalid deck id');
     if (!deck || deck.id !== id || !Array.isArray(deck.slides)) {
       throw new BadRequestException('Body must be a deck with a matching id');
@@ -77,7 +78,9 @@ export class DecksService {
     const existed = before !== null;
     // Keep the state from before this burst of edits, so "go back to before I changed that" always works.
     if (before) await this.autoVersion(before, actor);
-    const saved = await this.write(deck);
+    // Who created it is the server's record, never the client's: keep it from before (or this person, if new).
+    const createdById = before ? before.createdById : (actor.id ?? undefined);
+    const saved = await this.write({ ...deck, createdById });
     await this.activity.record(actor, existed ? 'deck.updated' : 'deck.created', 'deck', id, {
       title: saved.title,
       client: saved.client?.name,
@@ -87,13 +90,24 @@ export class DecksService {
   }
 
   /** Save a brand-new deck (deck builder, duplicate). Fails if the id is taken. */
-  async create(deck: Deck, actor: string, from: 'builder' | 'duplicate'): Promise<Deck> {
+  async create(deck: Deck, actor: ActorRef, from: 'builder' | 'duplicate'): Promise<Deck> {
     if (!validId(deck.id)) throw new BadRequestException('Invalid deck id');
     await this.ensureSeed();
     if (await this.store.get(deck.id)) throw new BadRequestException(`Deck ${deck.id} already exists`);
-    const saved = await this.write({ ...deck, createdBy: deck.createdBy || actor });
+    const saved = await this.write({
+      ...deck,
+      createdBy: deck.createdBy || actor.name,
+      createdById: deck.createdById ?? actor.id ?? undefined,
+    });
     await this.versions
-      .add({ deckId: saved.id, name: 'Original', auto: false, createdBy: actor, deck: saved })
+      .add({
+        deckId: saved.id,
+        name: 'Original',
+        auto: false,
+        createdBy: actor.name,
+        createdById: actor.id ?? undefined,
+        deck: saved,
+      })
       .catch((err) => this.log.warn(`Could not keep the original version of ${saved.id}: ${(err as Error).message}`));
     await this.activity.record(actor, 'deck.created', 'deck', saved.id, {
       title: saved.title,
@@ -104,14 +118,15 @@ export class DecksService {
     return saved;
   }
 
-  async duplicate(id: string, actor: string): Promise<Deck> {
+  async duplicate(id: string, actor: ActorRef): Promise<Deck> {
     const source = await this.get(id);
     return this.create(
       {
         ...source,
         id: newDeckId(source.client.name),
         title: `${source.title} (copy)`,
-        createdBy: actor,
+        createdBy: actor.name,
+        createdById: actor.id ?? undefined,
         createdVia: 'web',
       },
       actor,
@@ -119,7 +134,7 @@ export class DecksService {
     );
   }
 
-  async remove(id: string, actor: string): Promise<{ ok: true }> {
+  async remove(id: string, actor: ActorRef): Promise<{ ok: true }> {
     const deck = await this.get(id);
     await this.store.remove(id);
     await this.activity.record(actor, 'deck.deleted', 'deck', id, { title: deck.title, client: deck.client?.name });
@@ -145,7 +160,7 @@ export class DecksService {
   }
 
   /** A named snapshot of the deck as it is now ("Sent to client"). */
-  async saveVersion(id: string, name: string, actor: string): Promise<DeckVersion> {
+  async saveVersion(id: string, name: string, actor: ActorRef): Promise<DeckVersion> {
     const label =
       typeof name === 'string'
         ? name
@@ -155,11 +170,18 @@ export class DecksService {
         : '';
     if (!label) throw new BadRequestException('Give the version a name');
     const deck = await this.get(id);
-    return this.versions.add({ deckId: id, name: label, auto: false, createdBy: actor, deck });
+    return this.versions.add({
+      deckId: id,
+      name: label,
+      auto: false,
+      createdBy: actor.name,
+      createdById: actor.id ?? undefined,
+      deck,
+    });
   }
 
   /** Put a snapshot back. The current state is kept as a version first, so a restore can be undone. */
-  async restoreVersion(id: string, versionId: string, actor: string): Promise<Deck> {
+  async restoreVersion(id: string, versionId: string, actor: ActorRef): Promise<Deck> {
     const { version, deck: snapshot } = await this.getVersion(id, versionId);
     const current = await this.get(id);
     const when = new Date(version.createdAt).toISOString().slice(0, 16).replace('T', ' ');
@@ -167,10 +189,18 @@ export class DecksService {
       deckId: id,
       name: `Before restoring ${version.name ? `“${version.name}”` : `autosave of ${when} UTC`}`,
       auto: false,
-      createdBy: actor,
+      createdBy: actor.name,
+      createdById: actor.id ?? undefined,
       deck: current,
     });
-    const saved = await this.write({ ...snapshot, id, research: current.research, brief: current.brief });
+    const saved = await this.write({
+      ...snapshot,
+      id,
+      createdBy: current.createdBy,
+      createdById: current.createdById,
+      research: current.research,
+      brief: current.brief,
+    });
     await this.activity.record(actor, 'deck.updated', 'deck', id, {
       title: saved.title,
       client: saved.client?.name,
@@ -179,12 +209,19 @@ export class DecksService {
   }
 
   /** Snapshot `deck` if the newest version is older than the interval; prune old automatic ones. */
-  private async autoVersion(deck: Deck, actor: string) {
+  private async autoVersion(deck: Deck, actor: ActorRef) {
     try {
       const list = await this.versions.list(deck.id);
       const newest = list[0] ? Date.parse(list[0].createdAt) : 0;
       if (Date.now() - newest < AUTO_VERSION_EVERY_MS) return;
-      await this.versions.add({ deckId: deck.id, name: '', auto: true, createdBy: actor, deck });
+      await this.versions.add({
+        deckId: deck.id,
+        name: '',
+        auto: true,
+        createdBy: actor.name,
+        createdById: actor.id ?? undefined,
+        deck,
+      });
       const stale = list.filter((v) => v.auto).slice(AUTO_VERSIONS_KEPT - 1);
       await this.versions.remove(
         deck.id,
@@ -251,7 +288,7 @@ export class DecksService {
             updatedAt: raw.updatedAt || new Date().toISOString(),
           }),
         );
-        await this.activity.record(saved.createdBy || 'Someone', 'deck.imported', 'deck', saved.id, {
+        await this.activity.record(named(saved.createdBy, saved.createdById), 'deck.imported', 'deck', saved.id, {
           title: saved.title,
           client: saved.client?.name,
           via: saved.createdVia,

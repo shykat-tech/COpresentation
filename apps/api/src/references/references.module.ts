@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Module, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import type { NewReferenceInput, ReferencePatch, SectionBox } from '@pm-deck/shared';
-import { Actor } from '../common/actor';
+import { Actor, type ActorRef } from '../common/actor';
 import { AiModule } from '../ai/ai.module';
 import { ActivityModule } from '../activity/activity.module';
 import { ReferencesService } from './references.service';
@@ -33,7 +33,7 @@ export class ReferencesController {
   }
 
   @Post()
-  create(@Body() body: NewReferenceInput, @Actor() actor: string) {
+  create(@Body() body: NewReferenceInput, @Actor() actor: ActorRef) {
     return this.refs.create(body, actor);
   }
 

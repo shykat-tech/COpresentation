@@ -1,4 +1,10 @@
-import { BadRequestException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import sharp from 'sharp';
 import type {
   NewReferenceInput,
@@ -11,6 +17,7 @@ import type {
 import { ASSET_BUCKET, SupabaseService } from '../supabase/supabase.service';
 import { AiService } from '../ai/ai.service';
 import { ActivityService } from '../activity/activity.module';
+import type { ActorRef } from '../common/actor';
 import { assertPublicUrl, ScreenshotService } from './screenshot.service';
 
 interface Row {
@@ -22,6 +29,7 @@ interface Row {
   service: ServiceLine;
   industry: string;
   added_by: string;
+  added_by_id: string | null;
   rating: number | null;
   notes: string;
   shot_status: ReferenceItem['shotStatus'];
@@ -48,11 +56,18 @@ export interface ReferenceFilters {
 const text = (v: unknown, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : undefined);
 
 /** Only plain letters, digits, spaces and a few separators reach PostgREST filter strings. */
-const safeTerm = (v: string) => v.replace(/[^\p{L}\p{N} .&'/-]/gu, ' ').trim().slice(0, 80);
+const safeTerm = (v: string) =>
+  v
+    .replace(/[^\p{L}\p{N} .&'/-]/gu, ' ')
+    .trim()
+    .slice(0, 80);
 
 /** Pick a section without AI: match the hint words, otherwise the first big block under the nav. */
 export function heuristicPick(sections: PageSection[], hint: string): { index: number; label: string } {
-  const words = hint.toLowerCase().split(/\W+/).filter((w) => w.length > 2);
+  const words = hint
+    .toLowerCase()
+    .split(/\W+/)
+    .filter((w) => w.length > 2);
   if (words.length) {
     let best = -1;
     let bestScore = 0;
@@ -66,13 +81,14 @@ export function heuristicPick(sections: PageSection[], hint: string): { index: n
     if (best >= 0) return { index: best, label: hint };
   }
   const index = firstContent(sections);
-  return { index, label: hint || (index === 0 || sections[index].box.y < 1000 ? 'Hero' : sections[index].heading || 'Section') };
+  return {
+    index,
+    label: hint || (index === 0 || sections[index].box.y < 1000 ? 'Hero' : sections[index].heading || 'Section'),
+  };
 }
 
 function firstContent(sections: PageSection[]): number {
-  const i = sections.findIndex(
-    (s) => s.box.height >= 300 && !/^(header|nav|footer)/.test(s.tag),
-  );
+  const i = sections.findIndex((s) => s.box.height >= 300 && !/^(header|nav|footer)/.test(s.tag));
   return i >= 0 ? i : 0;
 }
 
@@ -100,6 +116,7 @@ export class ReferencesService {
     service: r.service,
     industry: r.industry,
     addedBy: r.added_by,
+    ...(r.added_by_id ? { addedById: r.added_by_id } : {}),
     rating: r.rating ?? undefined,
     notes: r.notes,
     shotStatus: r.shot_status,
@@ -165,7 +182,7 @@ export class ReferencesService {
     return data as Row;
   }
 
-  async create(input: NewReferenceInput, actor: string): Promise<ReferenceItem> {
+  async create(input: NewReferenceInput, actor: ActorRef): Promise<ReferenceItem> {
     const url = await assertPublicUrl(text(input?.url, 2000) ?? '');
     const { data, error } = await this.db
       .from('reference_items')
@@ -178,7 +195,8 @@ export class ReferencesService {
         industry: text(input.industry, 80) ?? '',
         rating: this.rating(input.rating),
         notes: text(input.notes, 2000) ?? '',
-        added_by: actor,
+        added_by: actor.name,
+        added_by_id: actor.id,
       })
       .select('*')
       .single();

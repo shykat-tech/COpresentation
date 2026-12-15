@@ -280,6 +280,8 @@ export interface Deck {
   title: string;
   client: DeckClient;
   createdBy: string;
+  /** Signed-in person (profiles.id); set by the API, absent for older entries and local mode. */
+  createdById?: string;
   createdVia: 'web' | 'mcp';
   updatedAt: string;
   theme: DeckTheme;
@@ -325,6 +327,8 @@ export interface ReferenceItem {
   /** Client industry it suits, used to filter when picking references for a deck. */
   industry: string;
   addedBy: string;
+  /** Signed-in person (profiles.id); set by the API, absent for older entries and local mode. */
+  addedById?: string;
   /** 1–5. */
   rating?: number;
   notes: string;
@@ -365,6 +369,8 @@ export type ActivityVerb = 'deck.created' | 'deck.updated' | 'deck.imported' | '
 export interface ActivityItem {
   id: number;
   actor: string;
+  /** Signed-in person (profiles.id); set by the API, absent for older entries and local mode. */
+  actorId?: string;
   verb: ActivityVerb;
   targetType: 'deck' | 'reference';
   targetId: string;
@@ -382,6 +388,8 @@ export interface DeckVersion {
   name: string;
   auto: boolean;
   createdBy: string;
+  /** Signed-in person (profiles.id); set by the API, absent for older entries and local mode. */
+  createdById?: string;
   createdAt: string;
   /** Number of slides in the snapshot, for the list. */
   slides: number;

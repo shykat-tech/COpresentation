@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Post, Put } from '@nestjs/common';
 import type { Deck } from '@pm-deck/shared';
-import { Actor } from '../common/actor';
+import { Actor, type ActorRef } from '../common/actor';
 import { DecksService } from './decks.service';
 
 @Controller('decks')
@@ -18,17 +18,17 @@ export class DecksController {
   }
 
   @Put(':id')
-  save(@Param('id') id: string, @Body() deck: Deck, @Actor() actor: string) {
+  save(@Param('id') id: string, @Body() deck: Deck, @Actor() actor: ActorRef) {
     return this.decks.save(id, deck, actor);
   }
 
   @Post(':id/duplicate')
-  duplicate(@Param('id') id: string, @Actor() actor: string) {
+  duplicate(@Param('id') id: string, @Actor() actor: ActorRef) {
     return this.decks.duplicate(id, actor);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string, @Actor() actor: string) {
+  remove(@Param('id') id: string, @Actor() actor: ActorRef) {
     return this.decks.remove(id, actor);
   }
 
@@ -38,7 +38,7 @@ export class DecksController {
   }
 
   @Post(':id/versions')
-  saveVersion(@Param('id') id: string, @Body() body: { name?: unknown }, @Actor() actor: string) {
+  saveVersion(@Param('id') id: string, @Body() body: { name?: unknown }, @Actor() actor: ActorRef) {
     return this.decks.saveVersion(id, typeof body?.name === 'string' ? body.name : '', actor);
   }
 
@@ -48,7 +48,7 @@ export class DecksController {
   }
 
   @Post(':id/versions/:versionId/restore')
-  restore(@Param('id') id: string, @Param('versionId') versionId: string, @Actor() actor: string) {
+  restore(@Param('id') id: string, @Param('versionId') versionId: string, @Actor() actor: ActorRef) {
     return this.decks.restoreVersion(id, versionId, actor);
   }
 

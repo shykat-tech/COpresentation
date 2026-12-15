@@ -69,6 +69,7 @@ interface VersionRow {
   name: string;
   auto: boolean;
   created_by: string;
+  created_by_id: string | null;
   created_at: string;
   slide_count: number;
   deck?: Deck;
@@ -80,6 +81,7 @@ const fromRow = (r: VersionRow): DeckVersion => ({
   name: r.name,
   auto: r.auto,
   createdBy: r.created_by,
+  ...(r.created_by_id ? { createdById: r.created_by_id } : {}),
   createdAt: r.created_at,
   slides: r.slide_count,
 });
@@ -96,7 +98,7 @@ export class SupabaseVersionStore implements VersionStore {
   async list(deckId: string) {
     const { data, error } = await this.supabase.db
       .from('deck_versions')
-      .select('id, deck_id, name, auto, created_by, created_at, slide_count')
+      .select('id, deck_id, name, auto, created_by, created_by_id, created_at, slide_count')
       .eq('deck_id', deckId)
       .order('created_at', { ascending: false });
     if (error) this.fail('list versions', error.message || error.code || 'unknown error');
@@ -125,10 +127,11 @@ export class SupabaseVersionStore implements VersionStore {
         name: meta.name,
         auto: meta.auto,
         created_by: meta.createdBy,
+        created_by_id: meta.createdById ?? null,
         slide_count: deck.slides.length,
         deck,
       })
-      .select('id, deck_id, name, auto, created_by, created_at, slide_count')
+      .select('id, deck_id, name, auto, created_by, created_by_id, created_at, slide_count')
       .single();
     if (error) this.fail('save version', error.message || error.code || 'unknown error');
     return fromRow(data as VersionRow);

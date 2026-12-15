@@ -22,6 +22,7 @@ import { DecksService, newDeckId } from '../decks/decks.service';
 import { ReferencesService } from '../references/references.service';
 import { PageRead, ScreenshotService } from '../references/screenshot.service';
 import { FillRules, mergeView, toView } from './fill';
+import type { ActorRef } from '../common/actor';
 
 const DEPTH: Record<ResearchDepth, { searches: number; label: string; effort: 'medium' | 'high' }> = {
   quick: { searches: 0, label: 'Quick', effort: 'medium' },
@@ -44,7 +45,11 @@ const SLIDE_SPECS: { id: string; guide: string; rules?: FillRules }[] = [
     rules: { only: ['custom'] },
     guide: 'custom.title: "Why COdesign for <Client>". custom.body: 1–2 sentences on why COdesign fits this client.',
   },
-  { id: 's-div-1', rules: { only: ['desc'] }, guide: 'desc: one short line on what this section covers for this client.' },
+  {
+    id: 's-div-1',
+    rules: { only: ['desc'] },
+    guide: 'desc: one short line on what this section covers for this client.',
+  },
   {
     id: 's-brief',
     guide:
@@ -52,14 +57,19 @@ const SLIDE_SPECS: { id: string; guide: string; rules?: FillRules }[] = [
   },
   {
     id: 's-tone',
-    guide: 'Two voice options for the new website, each with a sample line. note: a line on the tagline or messaging work.',
+    guide:
+      'Two voice options for the new website, each with a sample line. note: a line on the tagline or messaging work.',
   },
   {
     id: 's-build',
     guide:
       'Our recommendation. Keep the three options (static, immersive, e-commerce or another type that fits better) and set chosen=true on exactly one: the one we recommend.',
   },
-  { id: 's-div-3', rules: { only: ['desc'] }, guide: 'desc: one short line, e.g. "Work we think fits <Client>, section by section".' },
+  {
+    id: 's-div-3',
+    rules: { only: ['desc'] },
+    guide: 'desc: one short line, e.g. "Work we think fits <Client>, section by section".',
+  },
   {
     id: 's-sitemap',
     guide: 'The proposed sitemap: 4–6 top-level sections, each with 2–5 child pages, specific to this client.',
@@ -313,11 +323,21 @@ websiteIssues and opportunities are about the client's current website and digit
       return `- ${v('item')}: ${v('days')} days, ${v('cost')} BDT`;
     });
     const scope = deck.slides
-      .filter((s) => !s.hidden && ['brief', 'whatWeBuild', 'features', 'feature', 'sitemap', 'techStack', 'workflow', 'budget'].includes(s.block))
+      .filter(
+        (s) =>
+          !s.hidden &&
+          ['brief', 'whatWeBuild', 'features', 'feature', 'sitemap', 'techStack', 'workflow', 'budget'].includes(
+            s.block,
+          ),
+      )
       .map((s) => `### ${s.label}\n${slideText(s.content).slice(0, 2500)}`)
       .join('\n\n');
     const research = deck.research
-      ? JSON.stringify({ summary: deck.research.summary, businessLines: deck.research.businessLines, opportunities: deck.research.opportunities })
+      ? JSON.stringify({
+          summary: deck.research.summary,
+          businessLines: deck.research.businessLines,
+          opportunities: deck.research.opportunities,
+        })
       : '';
     const out = await this.ai.json<BudgetSuggestion>({
       system: `You estimate timelines and budgets for COdesign, a web, app and design agency in Bangladesh. Prices are in BDT, excluding VAT.
@@ -362,7 +382,7 @@ ${rateRows.join('\n')}`,
     return { rows, note: out.note ?? '' };
   }
 
-  startGenerate(body: { input: BuilderInput; research?: ClientResearch | null }, actor: string): BuildJob {
+  startGenerate(body: { input: BuilderInput; research?: ClientResearch | null }, actor: ActorRef): BuildJob {
     this.requireAi();
     const input = cleanInput(body?.input);
     const research = body?.research ?? undefined;
@@ -382,7 +402,10 @@ ${rateRows.join('\n')}`,
           system: `${VOICE}
 You plan a pitch deck for a prospective client: the project, our positioning and what we recommend building.
 Use the brief first, then the research. Don't invent facts about the client. Never mention prices or amounts.`,
-          content: [{ type: 'text', text: context }, { type: 'text', text: 'Plan the pitch.' }],
+          content: [
+            { type: 'text', text: context },
+            { type: 'text', text: 'Plan the pitch.' },
+          ],
           schema: STRATEGY_SCHEMA,
           effort: 'high',
         }),
@@ -560,14 +583,15 @@ function cleanInput(raw: unknown): BuilderInput {
   };
 }
 
-function templateDeck(input: BuilderInput, actor: string): Deck {
+function templateDeck(input: BuilderInput, actor: ActorRef): Deck {
   const base = structuredClone(sampleDeck);
   return {
     ...base,
     id: newDeckId(input.client.name),
     title: input.client.name,
     client: input.client,
-    createdBy: actor,
+    createdBy: actor.name,
+    createdById: actor.id ?? undefined,
     createdVia: 'web',
     updatedAt: new Date().toISOString(),
     theme: { ...base.theme, brand: { primary: input.brandColor ?? base.theme.brand.primary } },

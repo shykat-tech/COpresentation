@@ -132,7 +132,10 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   slides (`caseStudy` cover + one `caseGallery` per gallery, tagged `workId`); editing those slides never changes
   the library. Cover layouts split/bleed/full/centered, gallery layouts in `GALLERY_SLOTS`.
 - ✅ Auth & roles: Google sign-in through Supabase Auth, @co.design only, Admin / PM / Viewer (see Core concepts).
-- ⏭ Next: user-id columns next to the name columns (created_by / added_by / actor), MCP server.
+- ✅ User ids next to the names (migration 0007): `created_by_id` (decks, deck_versions), `added_by_id`
+  (reference_items, works), `actor_id` (activity), from `@Actor()` (`ActorRef {id, name}`). A deck's creator id is
+  server-owned: saves keep the stored one, whatever the client sends; restores keep it too.
+- ⏭ Next: MCP server.
 - Later: MCP server so PMs can
   generate decks from their own Claude (decks appear on the dashboard as "<PM> generated a deck
   for <client> via Claude"), case-study library, more line art / scene presets, model switching

@@ -47,12 +47,17 @@ export interface WorkItem {
   coverLayout: WorkCoverLayout;
   galleries: WorkGallery[];
   addedBy: string;
+  /** Signed-in person (profiles.id); set by the API, absent for older entries and local mode. */
+  addedById?: string;
   createdAt: string;
   updatedAt: string;
 }
 
 export type WorkInput = Partial<
-  Pick<WorkItem, 'name' | 'client' | 'services' | 'industry' | 'year' | 'url' | 'color' | 'cover' | 'coverLayout' | 'galleries'>
+  Pick<
+    WorkItem,
+    'name' | 'client' | 'services' | 'industry' | 'year' | 'url' | 'color' | 'cover' | 'coverLayout' | 'galleries'
+  >
 >;
 
 const text = (role: TextElement['role'], value: string): TextElement => ({ kind: 'text', role, value });
@@ -86,25 +91,25 @@ export function workSlides(work: WorkItem): Slide[] {
   };
   const galleries = work.galleries
     .filter((g) => g.images.some(Boolean))
-    .map(
-      (g, i): Slide => ({
-        ...base,
-        id: `w-${tag}-g${i + 1}`,
-        block: 'caseGallery',
-        label: `Case · ${work.name} · ${i + 2}`,
-        surface: 'dark',
-        layout: { variant: g.layout },
-        content: {
-          images: g.images.filter(Boolean).map((src, j) => image(src, `${work.name} screen ${j + 1}`)),
-        },
-      }),
-    );
+    .map((g, i): Slide => ({
+      ...base,
+      id: `w-${tag}-g${i + 1}`,
+      block: 'caseGallery',
+      label: `Case · ${work.name} · ${i + 2}`,
+      surface: 'dark',
+      layout: { variant: g.layout },
+      content: {
+        images: g.images.filter(Boolean).map((src, j) => image(src, `${work.name} screen ${j + 1}`)),
+      },
+    }));
   return [cover, ...galleries];
 }
 
 /** Where switched-on works go: after the last case study, else after awards, else before the first divider. */
 export function workInsertIndex(slides: Slide[]): number {
-  const lastCase = slides.map((s) => s.block).reduce((at, b, i) => (b === 'caseStudy' || b === 'caseGallery' ? i : at), -1);
+  const lastCase = slides
+    .map((s) => s.block)
+    .reduce((at, b, i) => (b === 'caseStudy' || b === 'caseGallery' ? i : at), -1);
   if (lastCase >= 0) return lastCase + 1;
   const awards = slides.findIndex((s) => s.block === 'awards');
   if (awards >= 0) return awards + 1;

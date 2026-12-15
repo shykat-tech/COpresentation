@@ -1,6 +1,7 @@
 import { Controller, Get, Injectable, Logger, Module, Query } from '@nestjs/common';
 import type { ActivityItem, ActivityVerb } from '@pm-deck/shared';
 import { SupabaseService } from '../supabase/supabase.service';
+import type { ActorRef } from '../common/actor';
 
 /** Repeated edits to the same deck by the same person within this window update one entry. */
 const COALESCE_MS = 30 * 60 * 1000;
@@ -8,6 +9,7 @@ const COALESCE_MS = 30 * 60 * 1000;
 interface Row {
   id: number;
   actor: string;
+  actor_id: string | null;
   verb: ActivityVerb;
   target_type: ActivityItem['targetType'];
   target_id: string;
@@ -18,6 +20,7 @@ interface Row {
 const toItem = (r: Row): ActivityItem => ({
   id: r.id,
   actor: r.actor,
+  ...(r.actor_id ? { actorId: r.actor_id } : {}),
   verb: r.verb,
   targetType: r.target_type,
   targetId: r.target_id,
@@ -32,7 +35,7 @@ export class ActivityService {
 
   /** Never throws: a failed feed entry must not fail the action it describes. */
   async record(
-    actor: string,
+    actor: ActorRef,
     verb: ActivityVerb,
     targetType: ActivityItem['targetType'],
     targetId: string,
@@ -48,7 +51,7 @@ export class ActivityService {
           .select('id')
           .eq('verb', verb)
           .eq('target_id', targetId)
-          .eq('actor', actor)
+          .eq(actor.id ? 'actor_id' : 'actor', actor.id ?? actor.name)
           .gte('created_at', since)
           .order('created_at', { ascending: false })
           .limit(1);
@@ -59,7 +62,7 @@ export class ActivityService {
       }
       const { error } = await db
         .from('activity')
-        .insert({ actor, verb, target_type: targetType, target_id: targetId, meta });
+        .insert({ actor: actor.name, actor_id: actor.id, verb, target_type: targetType, target_id: targetId, meta });
       if (error) throw error;
     } catch (err) {
       this.log.warn(`Could not record ${verb} ${targetId}: ${(err as Error).message}`);

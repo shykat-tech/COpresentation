@@ -22,7 +22,7 @@ import {
   type WorkInput,
   type WorkItem,
 } from '@pm-deck/shared';
-import { Actor } from '../common/actor';
+import { Actor, type ActorRef } from '../common/actor';
 import { SupabaseService } from '../supabase/supabase.service';
 
 interface Row {
@@ -38,6 +38,7 @@ interface Row {
   cover_layout: string;
   galleries: WorkGallery[];
   added_by: string;
+  added_by_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -58,7 +59,10 @@ export function cleanWork(input: WorkInput): Partial<Row> {
   const client = str(input.client, 120);
   if (client !== undefined) out.client = client;
   if (Array.isArray(input.services)) {
-    out.services = input.services.map((s) => str(s, 80) ?? '').filter(Boolean).slice(0, 8);
+    out.services = input.services
+      .map((s) => str(s, 80) ?? '')
+      .filter(Boolean)
+      .slice(0, 8);
   }
   for (const key of ['industry', 'year', 'url'] as const) {
     const v = str(input[key], key === 'url' ? 500 : 80);
@@ -108,6 +112,7 @@ export class WorksService {
       : 'split',
     galleries: r.galleries ?? [],
     addedBy: r.added_by,
+    ...(r.added_by_id ? { addedById: r.added_by_id } : {}),
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   });
@@ -117,7 +122,11 @@ export class WorksService {
   }
 
   async list(): Promise<WorkItem[]> {
-    const { data, error } = await this.db.from('works').select('*').order('updated_at', { ascending: false }).limit(500);
+    const { data, error } = await this.db
+      .from('works')
+      .select('*')
+      .order('updated_at', { ascending: false })
+      .limit(500);
     if (error) this.fail('list works', error.message);
     return (data as Row[]).map(this.toItem);
   }
@@ -130,12 +139,12 @@ export class WorksService {
     return this.toItem(data as Row);
   }
 
-  async create(input: WorkInput, actor: string): Promise<WorkItem> {
+  async create(input: WorkInput, actor: ActorRef): Promise<WorkItem> {
     const row = cleanWork(input ?? {});
     if (!row.name) throw new BadRequestException('Give the work a name');
     const { data, error } = await this.db
       .from('works')
-      .insert({ ...row, added_by: actor })
+      .insert({ ...row, added_by: actor.name, added_by_id: actor.id })
       .select('*')
       .single();
     if (error) this.fail('save the work', error.message);
@@ -180,7 +189,7 @@ export class WorksController {
   }
 
   @Post()
-  create(@Body() body: WorkInput, @Actor() actor: string) {
+  create(@Body() body: WorkInput, @Actor() actor: ActorRef) {
     return this.works.create(body, actor);
   }
 
