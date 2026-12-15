@@ -12,7 +12,11 @@ export interface BlockLayouts {
 export const LAYOUTS: Partial<Record<BlockType, BlockLayouts>> = {
   cover: {
     variants: [
-      { value: 'auto', label: 'Auto', hint: 'Follows the slide style: split for Premium/Immersive, centered for Regular' },
+      {
+        value: 'auto',
+        label: 'Auto',
+        hint: 'Follows the slide style: split for Premium/Immersive, centered for Regular',
+      },
       { value: 'split', label: 'Split', hint: 'Text left, line art right' },
       { value: 'centered', label: 'Centered', hint: 'Everything centered; line art faint behind the text' },
       { value: 'bottom', label: 'Bottom', hint: 'Editorial: title anchored bottom-left' },
@@ -52,9 +56,11 @@ export const LAYOUTS: Partial<Record<BlockType, BlockLayouts>> = {
   },
   references: {
     variants: [
-      { value: 'grid', label: 'Grid', hint: 'Side by side' },
-      { value: 'showcase', label: 'Showcase', hint: 'First one large, the rest beside it' },
+      { value: 'grid', label: 'Grid', hint: 'Cards side by side' },
+      { value: 'showcase', label: 'Spotlight', hint: 'One large with its story; the others wait beside it' },
       { value: 'list', label: 'List', hint: 'Image and details in rows' },
+      { value: 'focus', label: 'One at a time', hint: 'Big, with arrows: walk through each pick' },
+      { value: 'mood', label: 'Moodboard', hint: 'Frameless pictures in a bento wall' },
     ],
     borders: true,
   },
@@ -98,6 +104,6 @@ export function layoutOf(slide: Slide): { variant: string; borders: boolean; art
   const opts = LAYOUTS[slide.block];
   const variant = opts?.variants.some((v) => v.value === slide.layout?.variant)
     ? slide.layout!.variant!
-    : opts?.variants[0]?.value ?? 'default';
+    : (opts?.variants[0]?.value ?? 'default');
   return { variant, borders: slide.layout?.borders !== false, art: slide.layout?.art !== false };
 }

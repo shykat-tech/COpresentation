@@ -90,7 +90,15 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   (long = brandHero + about, short = brandHero, custom, off), clientele, awards. Services tech|design
   toggle service-specific slides.
 - **References**: items carry url, siteName, siteType, section, service, addedBy, tier
-  (primary on slide; secondary/tertiary in the "More references" drawer).
+  (primary on slide; secondary/tertiary in the "More references" drawer). Slide refs are built by `refContent()`
+  (`packages/shared/src/refs.ts`): text site/section/why (library notes) + image, plus `shot` (full-page screenshot),
+  `box` (the section on it) and `anchor` (section heading for `liveUrl`'s `#:~:text=` link). Block in
+  `blocks/references.tsx`: layouts grid / showcase (labelled Spotlight) / list / focus (One at a time) / mood
+  (Moodboard); `slide.layout.refs` (`RefDisplay`: frame, columns, site, why, viewer, live). "See it on the page" =
+  `RefViewer` inside the slide (full page, section highlighted; Esc closes only the viewer). Old slide refs get
+  why/shot/box fetched once when opened in the editor. Library: a PM can upload their own picture
+  (`PUT /references/:id/image`, `custom_image`, migration 0008; recapture keeps it) or go back to the automatic one
+  (`DELETE`).
 - **Sign-in & roles**: the web app signs in with Google through Supabase Auth (`lib/session.ts` = browser client,
   PKCE; `lib/auth.tsx` = `AuthGate` around the app + `useAuth().can(role)`) and sends the access token to the API.
   `apps/api/src/auth` checks it on **every** route (global guard): the email must be in `ALLOWED_EMAIL_DOMAINS`;

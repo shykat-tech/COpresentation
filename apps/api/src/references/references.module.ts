@@ -47,6 +47,18 @@ export class ReferencesController {
     return this.refs.setSection(id, body);
   }
 
+  /** Use an uploaded picture instead of the screenshot crop: `{ dataUrl }`. */
+  @Put(':id/image')
+  setImage(@Param('id') id: string, @Body() body: { dataUrl?: unknown }) {
+    return this.refs.setImage(id, body?.dataUrl);
+  }
+
+  /** Back to the automatic picture. */
+  @Delete(':id/image')
+  resetImage(@Param('id') id: string) {
+    return this.refs.resetImage(id);
+  }
+
   @Post(':id/recapture')
   recapture(@Param('id') id: string) {
     return this.refs.recapture(id);

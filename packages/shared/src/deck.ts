@@ -242,6 +242,25 @@ export interface SlideLayout {
   borders?: boolean;
   /** Show the slide's line art (default true). */
   art?: boolean;
+  /** References slide: frame, columns and which details show (see refDisplay). */
+  refs?: Partial<RefDisplay>;
+}
+
+/** How the references slide shows its pictures. 'auto' keeps each picture's own frame. */
+export type RefFrame = 'auto' | 'browser' | 'laptop' | 'none';
+
+export interface RefDisplay {
+  frame: RefFrame;
+  /** Grid columns; 0 = as many as there are references, up to 3. */
+  columns: 0 | 2 | 3 | 4;
+  /** Site name and type under each reference. */
+  site: boolean;
+  /** "Why we like it" text. */
+  why: boolean;
+  /** "See it on the page" (full-page view with the section highlighted). */
+  viewer: boolean;
+  /** Link to the live site (to the section where the browser supports it). */
+  live: boolean;
 }
 
 export interface DeckTheme {
@@ -343,6 +362,8 @@ export interface ReferenceItem {
   sections?: PageSection[];
   /** True when the current section box came from the AI / auto pick rather than a person. */
   autoPicked?: boolean;
+  /** True when someone uploaded their own picture instead of the screenshot crop. */
+  customImage?: boolean;
   createdAt: string;
   updatedAt: string;
 }

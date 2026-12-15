@@ -8,6 +8,7 @@ import {
   DEFAULT_SCENE,
   DEFAULT_TRANSITION,
   RELATIONSHIP_PRESETS,
+  refDisplay,
   resolveLayer,
   settingHiding,
   type AccentMode,
@@ -15,6 +16,7 @@ import {
   type ClienteleMode,
   type Deck,
   type IntroMode,
+  type RefDisplay,
   type Relationship,
   type ScenePreset,
   type ServiceLine,
@@ -615,6 +617,77 @@ function LayoutRows({ slide, onSlide }: { slide: Slide; onSlide: (patch: Partial
           />
         </Row>
       )}
+      {slide.block === 'references' && <RefRows slide={slide} variant={cur.variant} onSlide={onSlide} />}
+    </>
+  );
+}
+
+/** References slide: picture frame, columns and what each reference shows. */
+function RefRows({
+  slide,
+  variant,
+  onSlide,
+}: {
+  slide: Slide;
+  variant: string;
+  onSlide: (patch: Partial<Slide>) => void;
+}) {
+  const d = refDisplay(slide);
+  const set = (patch: Partial<RefDisplay>) =>
+    onSlide({
+      layout: { ...slide.layout, variant: slide.layout?.variant ?? variant, refs: { ...slide.layout?.refs, ...patch } },
+    });
+  return (
+    <>
+      {variant !== 'mood' && (
+        <Row label="Frame" hint="Around the section pictures. Auto keeps each picture's own.">
+          <Seg<RefDisplay['frame']>
+            value={d.frame}
+            options={[
+              { value: 'auto', label: 'Auto' },
+              { value: 'browser', label: 'Browser' },
+              { value: 'laptop', label: 'Laptop' },
+              { value: 'none', label: 'Plain' },
+            ]}
+            onChange={(frame) => set({ frame })}
+          />
+        </Row>
+      )}
+      {variant === 'grid' && (
+        <Row label="Columns">
+          <Seg<string>
+            value={String(d.columns)}
+            options={[
+              { value: '0', label: 'Auto' },
+              { value: '2', label: '2' },
+              { value: '3', label: '3' },
+              { value: '4', label: '4' },
+            ]}
+            onChange={(v) => set({ columns: Number(v) as RefDisplay['columns'] })}
+          />
+        </Row>
+      )}
+      <div className="switches">
+        <Switch label="Site name and type" checked={d.site} onChange={(site) => set({ site })} />
+        <Switch
+          label="Why we like it"
+          hint="The notes from the library, editable on the slide."
+          checked={d.why}
+          onChange={(why) => set({ why })}
+        />
+        <Switch
+          label="See it on the page"
+          hint="Shows the whole page with the section highlighted. While presenting, clicking a picture opens it too."
+          checked={d.viewer}
+          onChange={(viewer) => set({ viewer })}
+        />
+        <Switch
+          label="Live site link"
+          hint="Opens the site, scrolled to the section where the browser supports it."
+          checked={d.live}
+          onChange={(live) => set({ live })}
+        />
+      </div>
     </>
   );
 }

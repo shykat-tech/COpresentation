@@ -40,6 +40,7 @@ interface Row {
   page_size: ReferenceItem['pageSize'] | null;
   sections: PageSection[] | null;
   auto_picked: boolean;
+  custom_image: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -127,6 +128,7 @@ export class ReferencesService {
     pageSize: r.page_size ?? undefined,
     sections: r.sections ?? undefined,
     autoPicked: r.auto_picked,
+    ...(r.custom_image ? { customImage: true } : {}),
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   });
@@ -233,8 +235,67 @@ export class ReferencesService {
     const full = await this.download(row.screenshot_path);
     const { path, box: clamped } = await this.crop(row.id, full, box, row.page_size);
     const old = row.section_path;
-    const item = await this.save(id, { section_path: path, section_box: clamped, auto_picked: false });
+    const item = await this.save(id, {
+      section_path: path,
+      section_box: clamped,
+      auto_picked: false,
+      custom_image: false,
+    });
     if (old && old !== path) await this.db.storage.from(ASSET_BUCKET).remove([old]);
+    return item;
+  }
+
+  /** Use an uploaded picture (a `data:image/…;base64,` URL) instead of the screenshot crop. */
+  async setImage(id: string, dataUrl: unknown): Promise<ReferenceItem> {
+    const row = await this.row(id);
+    const m = typeof dataUrl === 'string' ? /^data:image\/(png|jpeg|webp|gif);base64,(.+)$/i.exec(dataUrl) : null;
+    if (!m) throw new BadRequestException('Send a PNG, JPEG, WebP or GIF image');
+    const input = Buffer.from(m[2], 'base64');
+    if (input.length > 20 * 1024 * 1024) throw new BadRequestException('The image is larger than 20 MB');
+    let bytes: Buffer;
+    try {
+      // Same treatment as screenshots: at most 2400px wide; WebP keeps transparency.
+      bytes = await sharp(input, { animated: false })
+        .rotate()
+        .resize({ width: 2400, withoutEnlargement: true })
+        .webp({ quality: 85 })
+        .toBuffer();
+    } catch {
+      throw new BadRequestException('That file could not be read as an image');
+    }
+    const path = await this.supabase.upload(`refs/${id}/custom-${Date.now()}.webp`, bytes, 'image/webp');
+    const old = row.section_path;
+    const item = await this.save(id, {
+      section_path: path,
+      custom_image: true,
+      auto_picked: false,
+      // An upload also rescues a reference whose screenshot failed.
+      ...(row.shot_status !== 'ready' ? { shot_status: 'ready' as const, shot_error: null } : {}),
+    });
+    if (old && old !== path) await this.db.storage.from(ASSET_BUCKET).remove([old]);
+    return item;
+  }
+
+  /** Drop the uploaded picture: crop the section from the screenshot again (or retake it). */
+  async resetImage(id: string): Promise<ReferenceItem> {
+    const row = await this.row(id);
+    if (!row.custom_image) return this.toItem(row);
+    const old = row.section_path;
+    if (row.screenshot_path && row.page_size && row.section_box) {
+      const full = await this.download(row.screenshot_path);
+      const { path, box } = await this.crop(row.id, full, row.section_box, row.page_size);
+      const item = await this.save(id, { section_path: path, section_box: box, custom_image: false });
+      if (old && old !== path) await this.db.storage.from(ASSET_BUCKET).remove([old]);
+      return item;
+    }
+    const item = await this.save(id, {
+      section_path: null,
+      custom_image: false,
+      shot_status: 'pending',
+      shot_error: null,
+    });
+    if (old) await this.db.storage.from(ASSET_BUCKET).remove([old]);
+    void this.process(id, false);
     return item;
   }
 
@@ -321,7 +382,10 @@ export class ReferencesService {
         }
       }
       const box = cap.sections[pick.index]?.box ?? { x: 0, y: 0, width: cap.pageSize.width, height: 900 };
-      const { path, box: clamped } = await this.crop(id, cap.image, box, cap.pageSize);
+      // Someone's uploaded picture stays; only the screenshot and section box are refreshed.
+      const { path, box: clamped } = row.custom_image
+        ? { path: row.section_path, box }
+        : await this.crop(id, cap.image, box, cap.pageSize);
       const old = row.section_path;
 
       await this.save(id, {
@@ -332,7 +396,7 @@ export class ReferencesService {
         section_box: clamped,
         page_size: cap.pageSize,
         sections: cap.sections,
-        auto_picked: true,
+        auto_picked: !row.custom_image,
         ...(row.section ? {} : { section: pick.label }),
         ...(useTitle && cap.title ? { site_name: cap.title.split(/\s[|–—-]\s/)[0].slice(0, 120) } : {}),
       });

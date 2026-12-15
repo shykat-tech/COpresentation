@@ -38,6 +38,7 @@ import type {
   IconName,
   ImageElement,
   LineArtElement,
+  MockupFrame,
   TextElement,
   TextStyle,
 } from '@pm-deck/shared';
@@ -292,13 +293,24 @@ export function T({
 
 // ---------- Image (always shown inside a device mockup) ----------
 
-export function Img({ p, className, label }: { p: string; className?: string; label?: string }) {
+export function Img({
+  p,
+  className,
+  label,
+  frame,
+}: {
+  p: string;
+  className?: string;
+  label?: string;
+  /** Overrides the picture's own frame (a slide-wide choice). */
+  frame?: MockupFrame;
+}) {
   const ctx = useSlide();
   const el = ctx.get<ImageElement>(p);
   if (!el || el.kind !== 'image') return null;
   return (
     <Selectable p={p} box={el.box} className={cls('el-image', className)}>
-      <Mockup frame={el.frame} src={el.src} alt={el.alt} label={label ?? el.alt} crop={el.crop} />
+      <Mockup frame={frame ?? el.frame} src={el.src} alt={el.alt} label={label ?? el.alt} crop={el.crop} />
     </Selectable>
   );
 }

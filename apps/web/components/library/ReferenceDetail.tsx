@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { CircleAlert, ExternalLink, Loader2, RefreshCw, Sparkles, Trash2, X } from 'lucide-react';
+import { CircleAlert, ExternalLink, ImageUp, Loader2, RefreshCw, Sparkles, Trash2, Undo2, X } from 'lucide-react';
 import type { ReferenceItem, ReferencePatch, SectionBox, ServiceLine } from '@pm-deck/shared';
 import { api } from '@/lib/api';
+import { prepareImage } from '@/lib/images';
 import { RefThumb, Stars } from './parts';
 
 interface Props {
@@ -11,6 +12,103 @@ interface Props {
   onChange: (item: ReferenceItem) => void;
   onDelete: (id: string) => void;
   onClose: () => void;
+}
+
+/**
+ * The picture decks use for this reference: the automatic section crop, or one you upload
+ * (a better crop, a design detail, or a page the screenshot couldn't reach). Drop a file on it too.
+ */
+function ImageSource({ item, onChange }: { item: ReferenceItem; onChange: (item: ReferenceItem) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState<'upload' | 'reset' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [over, setOver] = useState(false);
+
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) return setError('Use a PNG, JPEG, WebP or GIF image.');
+    setBusy('upload');
+    setError(null);
+    try {
+      onChange(await api.setReferenceImage(item.id, await prepareImage(file)));
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const reset = async () => {
+    setBusy('reset');
+    setError(null);
+    try {
+      onChange(await api.resetReferenceImage(item.id));
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="ref-image-source">
+      <div
+        className={over ? 'ref-drop is-over' : 'ref-drop'}
+        onDragOver={(e) => {
+          if (!e.dataTransfer.types.includes('Files')) return;
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setOver(false);
+          upload(e.dataTransfer.files[0]);
+        }}
+      >
+        <RefThumb item={item} />
+        {busy === 'upload' && (
+          <div className="ref-drop-busy">
+            <Loader2 size={18} className="spin" /> Uploading…
+          </div>
+        )}
+        {over && <div className="ref-drop-busy">Drop to use this picture</div>}
+      </div>
+      <div className="ref-image-actions">
+        {item.customImage ? (
+          <span className="ref-image-badge">Your own picture</span>
+        ) : item.shotStatus === 'ready' && item.autoPicked ? (
+          <span className="fine-note">
+            <Sparkles size={13} /> Picked automatically
+          </span>
+        ) : (
+          <span />
+        )}
+        <input
+          ref={input}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif"
+          hidden
+          onChange={(e) => {
+            upload(e.target.files?.[0]);
+            e.target.value = '';
+          }}
+        />
+        <button type="button" className="tool-btn sm" onClick={() => input.current?.click()} disabled={busy !== null}>
+          <ImageUp size={14} /> {item.customImage ? 'Replace picture' : 'Upload your own'}
+        </button>
+        {item.customImage && (
+          <button type="button" className="tool-btn sm" onClick={reset} disabled={busy !== null}>
+            {busy === 'reset' ? <Loader2 size={14} className="spin" /> : <Undo2 size={14} />} Use the automatic one
+          </button>
+        )}
+      </div>
+      {error && (
+        <p className="form-error" role="alert">
+          <CircleAlert size={14} /> {error}
+        </p>
+      )}
+    </div>
+  );
 }
 
 /** Full-page screenshot with the blocks found on the page; click one to use it as the section image. */
@@ -44,7 +142,11 @@ function SectionPicker({ item, onChange }: { item: ReferenceItem; onChange: (ite
     <section className="sec-picker">
       <div className="sec-picker-head">
         <h3>Section on the page</h3>
-        <p>Click a block to use it instead, or fine-tune the edges below.</p>
+        <p>
+          {item.customImage
+            ? 'Decks show your uploaded picture. Picking a block here switches back to a crop of the page.'
+            : 'Click a block to use it instead, or fine-tune the edges below.'}
+        </p>
       </div>
       <div className="sec-scroll">
         <div className="sec-page" style={{ aspectRatio: `${page.width} / ${page.height}` }}>
@@ -187,13 +289,10 @@ export function ReferenceDetail({ item, onChange, onDelete, onClose }: Props) {
           </button>
         </header>
 
-        <RefThumb item={item} />
-        {item.shotStatus === 'ready' && item.autoPicked && (
-          <p className="fine-note">
-            <Sparkles size={13} /> Picked automatically. Change it below if another part of the page is better.
-          </p>
+        <ImageSource item={item} onChange={onChange} />
+        {item.shotStatus === 'failed' && item.shotError && (
+          <p className="form-error">{item.shotError} You can still upload a picture of the section yourself.</p>
         )}
-        {item.shotStatus === 'failed' && item.shotError && <p className="form-error">{item.shotError}</p>}
 
         <div className="lib-fields">
           <label>
@@ -276,7 +375,12 @@ export function ReferenceDetail({ item, onChange, onDelete, onClose }: Props) {
         {item.shotStatus === 'ready' && <SectionPicker item={item} onChange={onChange} />}
 
         <footer className="lib-detail-foot">
-          <button type="button" className="tool-btn" onClick={recapture} disabled={busy !== null || item.shotStatus === 'pending'}>
+          <button
+            type="button"
+            className="tool-btn"
+            onClick={recapture}
+            disabled={busy !== null || item.shotStatus === 'pending'}
+          >
             <RefreshCw size={14} className={busy === 'recapture' ? 'spin' : undefined} /> Retake screenshot
           </button>
           <button type="button" className="tool-btn danger" onClick={remove} disabled={busy !== null}>

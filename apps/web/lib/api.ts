@@ -130,6 +130,11 @@ export const api = {
     request<ReferenceItem>(`/references/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
   setReferenceSection: (id: string, body: { index?: number; box?: SectionBox }) =>
     request<ReferenceItem>(`/references/${id}/section`, { method: 'PUT', body: JSON.stringify(body) }),
+  /** Use an uploaded picture (data URL) instead of the screenshot crop. */
+  setReferenceImage: (id: string, dataUrl: string) =>
+    request<ReferenceItem>(`/references/${id}/image`, { method: 'PUT', body: JSON.stringify({ dataUrl }) }),
+  /** Back to the automatic picture. */
+  resetReferenceImage: (id: string) => request<ReferenceItem>(`/references/${id}/image`, { method: 'DELETE' }),
   recaptureReference: (id: string) => request<ReferenceItem>(`/references/${id}/recapture`, { method: 'POST' }),
   deleteReference: (id: string) => request<{ ok: true }>(`/references/${id}`, { method: 'DELETE' }),
 

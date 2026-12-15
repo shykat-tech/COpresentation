@@ -11,6 +11,7 @@ import {
   JobStep,
   RELATIONSHIP_PRESETS,
   ReferenceItem,
+  refContent,
   ResearchDepth,
   sampleDeck,
   ServiceLine,
@@ -511,16 +512,9 @@ ${JSON.stringify(fill.view, null, 2)}`,
     }
     items.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.createdAt.localeCompare(a.createdAt));
     const picked = items.slice(0, 9);
-    const refs: ContentNode[] = picked.map((item, i) => ({
-      refId: item.id,
-      tier: i < 3 ? 'primary' : i < 6 ? 'secondary' : 'tertiary',
-      siteType: item.siteType,
-      url: item.url,
-      addedBy: item.addedBy,
-      site: { kind: 'text', role: 'label', value: item.siteName },
-      section: { kind: 'text', role: 'subtitle', value: item.section || 'Section' },
-      image: { kind: 'image', src: item.sectionUrl ?? '', alt: `${item.siteName}: ${item.section}`, frame: 'browser' },
-    }));
+    const refs: ContentNode[] = picked.map((item, i) =>
+      refContent(item, i < 3 ? 'primary' : i < 6 ? 'secondary' : 'tertiary'),
+    );
     const intro = slide.content.intro as Content | undefined;
     return {
       ...slide,
