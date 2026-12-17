@@ -493,6 +493,48 @@ Return ONLY JSON: {"index": <number>, "label": "<2-5 word section name, e.g. Imm
           stroke: color(r.stroke, original.stroke),
         };
       }
+      case 'table': {
+        // Words and rows / columns; the look stays the PM's.
+        const rows = Array.isArray(r.rows)
+          ? (r.rows as unknown[])
+              .slice(0, 30)
+              .filter(Array.isArray)
+              .map((row) => (row as unknown[]).slice(0, 12).map((c) => (typeof c === 'string' || typeof c === 'number' ? String(c).slice(0, 400) : '')))
+          : original.rows;
+        return { ...original, rows: rows.length ? rows : original.rows };
+      }
+      case 'chart': {
+        const TYPES = ['column', 'bar', 'line', 'area', 'donut', 'pie'];
+        const labels = Array.isArray(r.labels)
+          ? (r.labels as unknown[]).slice(0, 24).map((l) => String(l ?? '').slice(0, 60))
+          : original.labels;
+        const series = Array.isArray(r.series)
+          ? (r.series as unknown[])
+              .slice(0, 6)
+              .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
+              .map((x, i) => ({
+                name: str(x.name, original.series[i]?.name ?? `Series ${i + 1}`).slice(0, 60),
+                values: Array.isArray(x.values)
+                  ? (x.values as unknown[]).slice(0, 24).map((v) => (Number.isFinite(Number(v)) ? Number(v) : 0))
+                  : (original.series[i]?.values ?? []),
+                ...(original.series[i]?.color ? { color: original.series[i].color } : {}),
+              }))
+          : original.series;
+        return {
+          ...original,
+          type: TYPES.includes(r.type as string) ? (r.type as typeof original.type) : original.type,
+          labels,
+          series: series.length ? series : original.series,
+          prefix: typeof r.prefix === 'string' ? r.prefix.slice(0, 6) : original.prefix,
+          suffix: typeof r.suffix === 'string' ? r.suffix.slice(0, 6) : original.suffix,
+        };
+      }
+      case 'embed':
+        return {
+          ...original,
+          autoplay: typeof r.autoplay === 'boolean' ? r.autoplay : original.autoplay,
+          loop: typeof r.loop === 'boolean' ? r.loop : original.loop,
+        };
     }
   }
 }

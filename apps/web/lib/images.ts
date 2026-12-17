@@ -36,3 +36,13 @@ export async function prepareImage(file: File): Promise<string> {
 export async function uploadFile(file: File): Promise<string> {
   return (await api.uploadImage(await prepareImage(file))).url;
 }
+
+/** Largest video clip the upload takes (the API's JSON limit is 25 MB, base64 adds a third). */
+export const MAX_VIDEO_BYTES = 18 * 1024 * 1024;
+
+/** Upload a short video clip (MP4 / WebM); returns its public URL. */
+export async function uploadVideo(file: File): Promise<string> {
+  if (!/^video\/(mp4|webm)$/.test(file.type)) throw new Error('Use an MP4 or WebM video');
+  if (file.size > MAX_VIDEO_BYTES) throw new Error('The video is larger than 18 MB: paste a YouTube, Vimeo or Loom link instead');
+  return (await api.uploadImage(await readDataUrl(file))).url;
+}

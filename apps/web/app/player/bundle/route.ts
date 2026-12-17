@@ -44,6 +44,21 @@ const noSession: Plugin = {
 };
 
 /**
+ * Editor-only tools the player never runs: background removal (an ONNX model runtime, ~1 MB of JS that esbuild
+ * would inline from its dynamic import) is replaced with a stub.
+ */
+const noEditorTools: Plugin = {
+  name: 'no-editor-tools',
+  setup(b) {
+    b.onResolve({ filter: /^@\/lib\/bgRemove$/ }, () => ({ path: 'bg-stub', namespace: 'editor-tools' }));
+    b.onLoad({ filter: /.*/, namespace: 'editor-tools' }, () => ({
+      contents: "export const removeBackgroundOf = async () => { throw new Error('Not available here'); };",
+      loader: 'js',
+    }));
+  },
+};
+
+/**
  * The deck player (JS + CSS, fonts inlined) for "Download for client".
  * Built on request with esbuild so it always matches the current renderer; cached outside dev.
  */
@@ -65,7 +80,7 @@ export async function GET() {
         'process.env.NODE_ENV': '"production"',
         'process.env.NEXT_PUBLIC_API_URL': '""',
       },
-      plugins: [noSampleDeck, noSession],
+      plugins: [noSampleDeck, noSession, noEditorTools],
       logLevel: 'silent',
     });
     const file = (ext: string) => out.outputFiles.find((f) => f.path.endsWith(ext))?.text ?? '';

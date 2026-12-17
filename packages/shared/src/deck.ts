@@ -107,7 +107,28 @@ export interface TextStyle {
   leading?: number;
   /** Longest line, in characters (e.g. 20 … 90). */
   measure?: number;
+  /** Text effects (edit bar "Effects"). */
+  shadow?: TextShadow;
+  /** Shadow / glow color; unset = black for shadows, the text color for glows. */
+  shadowColor?: string;
+  /** Outline width in em (0.005–0.08). */
+  outline?: number;
+  /** Outline color; unset = the text color. */
+  outlineColor?: string;
+  /** Only the outline shows (needs `outline`). */
+  hollow?: boolean;
+  /** A rounded box behind the text, in this color. */
+  highlight?: string;
 }
+
+export type TextShadow = 'soft' | 'lift' | 'hard' | 'glow' | 'neon';
+export const TEXT_SHADOWS: { id: TextShadow; label: string }[] = [
+  { id: 'soft', label: 'Soft' },
+  { id: 'lift', label: 'Lift' },
+  { id: 'hard', label: 'Hard' },
+  { id: 'glow', label: 'Glow' },
+  { id: 'neon', label: 'Neon' },
+];
 
 /**
  * Free placement on top of the block layout (Canva-style move / resize / rotate).
@@ -163,6 +184,8 @@ interface BaseElement {
   link?: string;
   anim?: ElementAnim;
   lock?: ElementLock;
+  /** Elements with the same group id are selected, moved and styled together (Ctrl+G). */
+  group?: string;
 }
 
 export interface TextElement extends BaseElement {
@@ -192,8 +215,19 @@ export interface ImageCrop {
   zoom: number;
 }
 
+/** A QR code drawn as a picture (Insert → QR code); the picture is regenerated when these change. */
+export interface QrCode {
+  url: string;
+  /** Dots; default near-black. */
+  fg?: string;
+  /** Background; 'transparent' = none; default white. */
+  bg?: string;
+}
+
 export interface ImageElement extends BaseElement {
   kind: 'image';
+  /** Set on QR codes: the link and colors the picture was drawn from. */
+  qr?: QrCode;
   /** Empty string = render a generated placeholder preview. */
   src: string;
   alt: string;
@@ -353,7 +387,74 @@ export interface LineArtElement extends BaseElement {
   name: LineArtName;
 }
 
-export type DeckElement = TextElement | ImageElement | ButtonElement | IconElement | LineArtElement | ShapeElement;
+/** A table (Insert → Table): rows of plain-text cells; the first row can be a header. */
+export interface TableElement extends BaseElement {
+  kind: 'table';
+  rows: string[][];
+  /** First row is a header (default true). */
+  header?: boolean;
+  /** First column is a header too. */
+  headCol?: boolean;
+  look?: 'lines' | 'grid' | 'zebra' | 'cards';
+  /** Header fill: 'accent' (default), 'fg', '' = none, or a color. */
+  headFill?: string;
+  /** Text size multiplier (0.6–2). */
+  scale?: number;
+  align?: 'left' | 'center' | 'right';
+}
+
+export type ChartType = 'column' | 'bar' | 'line' | 'area' | 'donut' | 'pie';
+export interface ChartSeries {
+  name: string;
+  values: number[];
+  /** Unset = from the slide's accent (a palette for several series). */
+  color?: string;
+}
+/** A chart drawn as SVG from its data (Insert → Chart; edit bar "Data"). */
+export interface ChartElement extends BaseElement {
+  kind: 'chart';
+  type: ChartType;
+  labels: string[];
+  series: ChartSeries[];
+  /** Show the values on the chart (default true). */
+  values?: boolean;
+  legend?: boolean;
+  /** Grid lines behind bars / lines (default true). */
+  grid?: boolean;
+  /** Put before (e.g. "$") or after (e.g. "%") the values. */
+  prefix?: string;
+  suffix?: string;
+  /** Text size multiplier (0.6–2). */
+  scale?: number;
+}
+
+/** A video or embedded page (Insert → Video / embed): YouTube, Vimeo, Loom, Figma, a video file or any page. */
+export interface EmbedElement extends BaseElement {
+  kind: 'embed';
+  url: string;
+  /** Plays by itself when the slide shows (muted, as browsers require). */
+  autoplay?: boolean;
+  loop?: boolean;
+  /** Corner radius, % of slide width. */
+  radius?: number;
+  /** Picture shown in the editor and before it plays (set for video files and unknown pages). */
+  poster?: string;
+}
+
+export type DeckElement =
+  | TextElement
+  | ImageElement
+  | ButtonElement
+  | IconElement
+  | LineArtElement
+  | ShapeElement
+  | TableElement
+  | ChartElement
+  | EmbedElement;
+
+/** Elements sized by their box's width and height (shapes, tables, charts, embeds), not by scale or text. */
+export const sizedByBox = (el: { kind: string }): boolean =>
+  el.kind === 'shape' || el.kind === 'table' || el.kind === 'chart' || el.kind === 'embed';
 
 export const ICON_NAMES = [
   'clock',
@@ -471,6 +572,10 @@ export interface Slide {
   cards?: CardStyle;
   /** Set on slides made from a work in the works library (switching the work off removes them). */
   workId?: string;
+  /** This slide starts a section of the deck with this name (filmstrip / grid headers; editor only). */
+  section?: string;
+  /** Speaker notes: only the presenter sees them (presenter view); never in the client export. */
+  notes?: string;
   content: Content;
 }
 
@@ -519,9 +624,13 @@ export interface DeckTheme {
   fonts?: { display?: string; body?: string };
   /** Background scenes uploaded as HTML for this deck (slides pick one with scene.preset 'custom'). */
   scenes?: CustomScene[];
+  /** The brand kit last applied (brand kits library); its colors show as swatches in the color pickers. */
+  brandKit?: { id: string; name: string; colors: string[] };
 }
 
 export interface DeckSettings {
+  /** Review / approval state (top bar). Unset = draft. */
+  review?: import('./collab').DeckReview;
   relationship: Relationship;
   intro: IntroMode;
   clientele: ClienteleMode;

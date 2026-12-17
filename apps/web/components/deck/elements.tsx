@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { Chart, Embed, Table } from './dataElements';
 import type {
   ClipboardEvent,
   CSSProperties,
@@ -169,7 +170,7 @@ function linked(el: DeckElement, ctx: Ctx, node: ReactNode): ReactNode {
 }
 
 /** Wrapper that makes a non-text element clickable / selectable / movable in edit mode. */
-function Selectable({
+export function Selectable({
   p,
   el,
   children,
@@ -240,9 +241,36 @@ export function textStyle(st: TextStyle | undefined): {
   if (st.tracking !== undefined) style.letterSpacing = `${st.tracking}em`;
   if (st.leading !== undefined) style.lineHeight = st.leading;
   if (st.measure !== undefined) style.maxWidth = `${st.measure}ch`;
+  // Effects. Shadows are drop-shadow filters (they also work on gradient text); sizes in em follow the text size.
+  /** 'accent' / 'fg' follow the slide's colors. */
+  const col = (c: string | undefined) => (c === 'accent' ? 'var(--accent)' : c === 'fg' ? 'var(--fg)' : c);
+  if (st.shadow) {
+    const c = col(st.shadowColor);
+    const fx: Record<string, string> = {
+      soft: `drop-shadow(0 0.04em 0.14em ${c ?? 'rgba(0,0,0,.45)'})`,
+      lift: `drop-shadow(0 0.08em 0.06em ${c ?? 'rgba(0,0,0,.35)'}) drop-shadow(0 0.25em 0.4em ${c ?? 'rgba(0,0,0,.3)'})`,
+      hard: `drop-shadow(0.05em 0.05em 0 ${c ?? 'rgba(0,0,0,.85)'})`,
+      glow: `drop-shadow(0 0 0.22em ${c ?? 'color-mix(in srgb, currentColor 70%, transparent)'})`,
+      neon: `drop-shadow(0 0 0.04em ${c ?? 'currentColor'}) drop-shadow(0 0 0.18em ${c ?? 'currentColor'}) drop-shadow(0 0 0.5em ${c ?? 'currentColor'})`,
+    };
+    if (fx[st.shadow]) style.filter = fx[st.shadow];
+  }
+  if (st.outline) {
+    v['WebkitTextStroke'] = `${st.outline}em ${col(st.outlineColor) ?? 'currentColor'}`;
+    v['paintOrder'] = 'stroke fill';
+  }
+  if (st.highlight) {
+    v['--hl'] = col(st.highlight)!;
+  }
   return {
     style,
-    className: cls(st.color && 't-colored', st.gradient === true && 't-grad-on', st.gradient === false && 't-grad-off'),
+    className: cls(
+      st.color && 't-colored',
+      st.gradient === true && 't-grad-on',
+      st.gradient === false && 't-grad-off',
+      !!st.outline && st.hollow && 't-hollow',
+      st.highlight && 't-hl',
+    ),
   };
 }
 
@@ -513,7 +541,7 @@ export function Art({ p, className }: { p: string; className?: string }) {
 
 // ---------- Shape (Insert → Shape) ----------
 
-const shapeColor = (c: string | undefined) =>
+export const shapeColor = (c: string | undefined) =>
   c === 'accent' ? 'var(--accent)' : c === 'fg' ? 'var(--fg)' : c || 'transparent';
 
 export function Shape({ p, className }: { p: string; className?: string }) {
@@ -640,6 +668,12 @@ export function FreeLayer() {
             return <Art key={i} p={p} className="free-el" />;
           case 'button':
             return <Btn key={i} p={p} className="free-el" />;
+          case 'table':
+            return <Table key={i} p={p} className="free-el" />;
+          case 'chart':
+            return <Chart key={i} p={p} className="free-el" />;
+          case 'embed':
+            return <Embed key={i} p={p} className="free-el" />;
           default:
             return null;
         }

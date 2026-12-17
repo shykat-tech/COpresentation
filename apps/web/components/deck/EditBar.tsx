@@ -62,6 +62,15 @@ import {
   Underline,
   Undo2,
   Scissors,
+  Group,
+  Ungroup,
+  Sparkle,
+  QrCode as QrCodeIcon,
+  Layers,
+  ChevronUp,
+  Square,
+  Camera,
+  Eraser,
 } from 'lucide-react';
 import {
   ANIM_KINDS,
@@ -94,18 +103,24 @@ import {
   type MockupFrame,
   type TextElement,
   type TextStyle,
+  TEXT_SHADOWS,
+  type QrCode,
 } from '@pm-deck/shared';
 import { FontSelect } from '@/components/controls';
 import { cls } from './elements';
+import { qrDataUrl } from '@/lib/qr';
+import { ChartControls, EmbedControls, TableControls } from './DataControls';
 import { DEFAULT_CROP, MAX_ZOOM, cleanCrop } from './CropOverlay';
 import type { BackgroundActions, EditActions } from './SlideView';
 import type { InsertKind } from './insert';
 import { api } from '@/lib/api';
 import { useMockupLibrary } from '@/lib/mockups';
 import { Mockup } from './Mockup';
+import { StockPhotoDialog } from './StockPhotos';
+import { removeBackgroundOf } from '@/lib/bgRemove';
 
 /** A button that opens a small panel under the edit bar; closes on a click elsewhere. */
-function Pop({
+export function Pop({
   label,
   icon,
   on,
@@ -321,7 +336,7 @@ function MockupPicker({
 }
 
 /** Labelled slider row for pop panels. */
-function Range({
+export function Range({
   label,
   value,
   min,
@@ -403,6 +418,170 @@ function SpacingControls({ el, onChange }: { el: TextElement; onChange: (el: Dec
           onClick={() => set({ tracking: undefined, leading: undefined, measure: undefined })}
         >
           <RotateCcw size={13} /> Reset spacing
+        </button>
+      )}
+    </Pop>
+  );
+}
+
+/** A QR code: its link and colors (the picture is redrawn from them). */
+function QrControls({
+  el,
+  onChange,
+}: {
+  el: Extract<DeckElement, { kind: 'image' }>;
+  onChange: (el: DeckElement) => void;
+}) {
+  const qr = el.qr!;
+  const set = (patch: Partial<QrCode>) => {
+    const next = { ...qr, ...patch };
+    if (!next.url.trim()) return;
+    onChange({ ...el, qr: next, src: qrDataUrl(next), crop: undefined });
+  };
+  const bg = qr.bg ?? '#ffffff';
+  return (
+    <div className="editbar-controls">
+      <span className="chip">
+        <QrCodeIcon size={14} /> QR code
+      </span>
+      <input
+        className="field qr-url"
+        placeholder="https://… link the code opens"
+        defaultValue={qr.url}
+        key={qr.url}
+        onBlur={(e) => e.target.value.trim() !== qr.url && set({ url: e.target.value.trim() })}
+        onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+      />
+      <label className="swatch on" title="Dots color">
+        <input type="color" value={qr.fg ?? '#111114'} onChange={(e) => set({ fg: e.target.value })} />
+        <span style={{ background: qr.fg ?? '#111114' }} />
+      </label>
+      <div className="seg-mini">
+        <button type="button" className={cls(bg === '#ffffff' && 'on')} onClick={() => set({ bg: undefined })}>
+          White
+        </button>
+        <button type="button" className={cls(bg === 'transparent' && 'on')} onClick={() => set({ bg: 'transparent' })}>
+          No background
+        </button>
+      </div>
+      <label className={cls('swatch', bg !== '#ffffff' && bg !== 'transparent' && 'on')} title="Background color">
+        <input type="color" value={bg.startsWith('#') ? bg : '#ffffff'} onChange={(e) => set({ bg: e.target.value })} />
+        <span style={{ background: bg.startsWith('#') && bg !== '#ffffff' ? bg : 'conic-gradient(#f43f5e,#f59e0b,#22c55e,#3b82f6,#a855f7,#f43f5e)' }} />
+      </label>
+    </div>
+  );
+}
+
+/** A color for a text effect: automatic, the slide's accent / text color, or picked. */
+export function EffectColor({
+  label,
+  value,
+  onChange,
+  auto = 'Auto',
+}: {
+  label: string;
+  value: string | undefined;
+  onChange: (v: string | undefined) => void;
+  auto?: string;
+}) {
+  const v = value ?? '';
+  const custom = v.startsWith('#') || v.startsWith('rgb');
+  const choices = [
+    { value: '', label: auto },
+    { value: 'accent', label: 'Accent' },
+    { value: 'fg', label: 'Text' },
+  ];
+  return (
+    <div className="pop-row">
+      <span>{label}</span>
+      <div className="seg-mini">
+        {choices.map((c) => (
+          <button
+            key={c.label}
+            type="button"
+            className={cls(!custom && v === c.value && 'on')}
+            onClick={() => onChange(c.value || undefined)}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+      <label className={cls('swatch', custom && 'on')} title={`${label}: pick a color`}>
+        <input type="color" value={custom && v.startsWith('#') ? v : '#000000'} onChange={(e) => onChange(e.target.value)} />
+        <span style={{ background: custom ? v : 'conic-gradient(#f43f5e,#f59e0b,#22c55e,#3b82f6,#a855f7,#f43f5e)' }} />
+      </label>
+    </div>
+  );
+}
+
+/** Shadow / glow, outline (or hollow letters) and a highlight box behind the text. */
+function TextEffects({ el, onChange }: { el: TextElement; onChange: (el: DeckElement) => void }) {
+  const st = el.style ?? {};
+  const set = (patch: Partial<TextStyle>) => onChange({ ...el, style: clean({ ...st, ...patch }) });
+  const on = !!(st.shadow || st.outline || st.highlight);
+  return (
+    <Pop icon={<Sparkle size={14} />} label="Effects" title="Shadow, glow, outline and highlight" on={on}>
+      <div className="pop-row">
+        <span>Shadow</span>
+        <div className="seg-mini fx-shadows">
+          <button type="button" className={cls(!st.shadow && 'on')} onClick={() => set({ shadow: undefined, shadowColor: undefined })}>
+            None
+          </button>
+          {TEXT_SHADOWS.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              className={cls(st.shadow === s.id && 'on', 'fx-' + s.id)}
+              onClick={() => set({ shadow: s.id })}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {st.shadow && (
+        <EffectColor label="Shadow color" value={st.shadowColor} onChange={(shadowColor) => set({ shadowColor })} />
+      )}
+      <Range
+        label="Outline"
+        value={st.outline ?? 0}
+        min={0}
+        max={0.08}
+        step={0.005}
+        fmt={(v) => (v ? `${Math.round(v * 1000) / 10}` : 'off')}
+        onChange={(v) => set({ outline: v || undefined, ...(v ? {} : { hollow: undefined, outlineColor: undefined }) })}
+      />
+      {!!st.outline && (
+        <>
+          <EffectColor label="Outline color" value={st.outlineColor} onChange={(outlineColor) => set({ outlineColor })} />
+          <label className="pop-check">
+            <input type="checkbox" checked={!!st.hollow} onChange={(e) => set({ hollow: e.target.checked || undefined })} />
+            Hollow letters (outline only)
+          </label>
+        </>
+      )}
+      <EffectColor
+        label="Highlight"
+        value={st.highlight}
+        onChange={(highlight) => set({ highlight })}
+        auto="None"
+      />
+      {on && (
+        <button
+          type="button"
+          className="tool-btn"
+          onClick={() =>
+            set({
+              shadow: undefined,
+              shadowColor: undefined,
+              outline: undefined,
+              outlineColor: undefined,
+              hollow: undefined,
+              highlight: undefined,
+            })
+          }
+        >
+          <RotateCcw size={13} /> Remove effects
         </button>
       )}
     </Pop>
@@ -1221,15 +1400,95 @@ function ItemControls({ actions }: { actions: EditActions }) {
   );
 }
 
+const LAYER_ICON: Record<string, React.ReactNode> = {
+  text: <Type size={13} />,
+  image: <ImageIcon size={13} />,
+  shape: <Square size={13} />,
+  icon: <Sparkle size={13} />,
+  button: <MousePointerClick size={13} />,
+};
+
+/** Every element on the slide, front first: select, reorder, switch off, lock. */
+function LayersPop({ actions, selected }: { actions: EditActions; selected: string | null }) {
+  const sel = new Set([selected, ...actions.multi].filter(Boolean) as string[]);
+  return (
+    <Pop icon={<Layers size={14} />} label="Layers" title="Every element on the slide: select, reorder, hide, lock" className="layers-pop">
+      <div className="layers-head">
+        <span>Front</span>
+        <small>Shift-click to select several</small>
+      </div>
+      <ul className="layers-list">
+        {actions.layers.map((l) => (
+          <li key={l.path} className={cls(sel.has(l.path) && 'on', l.hidden && 'is-off', l.group && 'in-group')}>
+            <button
+              type="button"
+              className="layer-name"
+              onClick={(e) => actions.selectLayer(l.path, e.shiftKey)}
+              title={l.path}
+            >
+              <span className="layer-ico">{LAYER_ICON[l.kind] ?? <Square size={13} />}</span>
+              <span className="layer-label">{l.label}</span>
+              {l.deco && <em>template</em>}
+              {l.group && <em>group</em>}
+            </button>
+            <span className="layer-acts">
+              <button type="button" onClick={() => actions.layerZ(l.path, 'up')} title="Bring forward" aria-label="Bring forward">
+                <ChevronUp size={13} />
+              </button>
+              <button type="button" onClick={() => actions.layerZ(l.path, 'down')} title="Send backward" aria-label="Send backward">
+                <ChevronDown size={13} />
+              </button>
+              <button
+                type="button"
+                className={cls(l.hidden && 'on')}
+                onClick={() => actions.layerToggle(l.path, 'hidden')}
+                title={l.hidden ? 'Switch on' : 'Switch off'}
+                aria-label={l.hidden ? 'Switch on' : 'Switch off'}
+              >
+                {l.hidden ? <EyeOff size={13} /> : <Eye size={13} />}
+              </button>
+              <button
+                type="button"
+                className={cls(l.locked && 'on')}
+                onClick={() => actions.layerToggle(l.path, 'lock')}
+                disabled={l.admin && !actions.isAdmin}
+                title={l.admin ? 'Brand lock (admins only)' : l.locked ? 'Unlock' : 'Lock'}
+                aria-label={l.locked ? 'Unlock' : 'Lock'}
+              >
+                {l.locked ? <Lock size={13} /> : <Unlock size={13} />}
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="layers-head">
+        <span>Back</span>
+      </div>
+    </Pop>
+  );
+}
+
 const INSERTS: { kind: InsertKind; label: string }[] = [
   { kind: 'heading', label: 'Heading' },
   { kind: 'text', label: 'Text' },
   { kind: 'image', label: 'Image' },
   { kind: 'icon', label: 'Icon' },
+  { kind: 'qr', label: 'QR code' },
+  { kind: 'table', label: 'Table' },
+  { kind: 'chart', label: 'Chart' },
+  { kind: 'embed', label: 'Video' },
 ];
 
 function InsertMenu({ actions }: { actions: EditActions }) {
+  const [photos, setPhotos] = useState(false);
   return (
+    <>
+    {photos && (
+      <StockPhotoDialog
+        onClose={() => setPhotos(false)}
+        onPick={(p) => actions.insert('image', undefined, { src: p.src, alt: p.alt })}
+      />
+    )}
     <Pop
       icon={<PlusSquare size={14} />}
       label="Insert"
@@ -1251,6 +1510,17 @@ function InsertMenu({ actions }: { actions: EditActions }) {
             {it.label}
           </button>
         ))}
+        <button
+          type="button"
+          className="insert-btn"
+          onClick={(e) => {
+            (e.currentTarget.closest('details') as HTMLDetailsElement | null)?.removeAttribute('open');
+            setPhotos(true);
+          }}
+        >
+          <span className="insert-ico ins-photo" aria-hidden />
+          Photo
+        </button>
       </div>
       <div className="insert-sub">Shapes · drop a picture on one to clip it</div>
       <ShapeGrid onPick={(k) => actions.insert(k)} />
@@ -1268,6 +1538,7 @@ function InsertMenu({ actions }: { actions: EditActions }) {
         </button>
       )}
     </Pop>
+    </>
   );
 }
 
@@ -1280,7 +1551,15 @@ function GroupControls({ actions, count }: { actions: EditActions; count: number
   );
   return (
     <div className="editbar-controls group-controls">
-      <span className="item-label">{count} selected</span>
+      <span className="item-label">{actions.grouped ? `Group of ${count}` : `${count} selected`}</span>
+      <button
+        type="button"
+        className={cls('tool-btn', actions.grouped && 'on')}
+        onClick={actions.grouped ? actions.ungroup : actions.makeGroup}
+        title={actions.grouped ? 'Ungroup (Ctrl+Shift+G)' : 'Group: select, move and style them as one (Ctrl+G)'}
+      >
+        {actions.grouped ? <Ungroup size={14} /> : <Group size={14} />} {actions.grouped ? 'Ungroup' : 'Group'}
+      </button>
       <A k="left" title="Align left edges" icon={<AlignStartVertical size={14} />} />
       <A k="hcenter" title="Align centers (horizontal)" icon={<AlignCenterVertical size={14} />} />
       <A k="right" title="Align right edges" icon={<AlignEndVertical size={14} />} />
@@ -1310,7 +1589,16 @@ function GroupControls({ actions, count }: { actions: EditActions; count: number
 }
 
 /** Font, size, weight, color, case, alignment and gradient for one text element. */
-function TextControls({ el, onChange }: { el: TextElement; onChange: (el: DeckElement) => void }) {
+function TextControls({
+  el,
+  onChange,
+  palette = [],
+}: {
+  el: TextElement;
+  onChange: (el: DeckElement) => void;
+  /** Brand kit colors (deck.theme.brandKit). */
+  palette?: string[];
+}) {
   const st = el.style ?? {};
   const set = (patch: Partial<TextStyle>) => {
     const next: TextStyle = { ...st, ...patch };
@@ -1365,6 +1653,21 @@ function TextControls({ el, onChange }: { el: TextElement; onChange: (el: DeckEl
           }}
         />
       </label>
+      {palette.length > 0 && (
+        <span className="kit-dots" role="group" aria-label="Brand kit colors">
+          {palette.slice(0, 6).map((c) => (
+            <button
+              key={c}
+              type="button"
+              className={cls(st.color?.toLowerCase() === c.toLowerCase() && 'on')}
+              style={{ background: c }}
+              onClick={() => set({ color: c })}
+              title={`Brand kit color ${c}`}
+              aria-label={`Brand kit color ${c}`}
+            />
+          ))}
+        </span>
+      )}
       <button
         type="button"
         className={cls('tog', st.italic && 'on')}
@@ -1634,6 +1937,9 @@ const KIND_LABEL: Record<DeckElement['kind'], string> = {
   icon: 'Icon',
   lineart: 'Line art',
   shape: 'Shape',
+  table: 'Table',
+  chart: 'Chart',
+  embed: 'Video',
 };
 
 
@@ -1645,6 +1951,8 @@ export interface EditBarProps {
   /** The selected text is being typed in: show selection formatting instead of whole-text styles. */
   typing: boolean;
   brand: string;
+  /** Brand kit colors applied to the deck: swatches in the color pickers. */
+  palette?: string[];
   canUndo: boolean;
   canRedo: boolean;
   onUndo: () => void;
@@ -1673,6 +1981,7 @@ export function EditBar({
   onChange,
   typing,
   brand,
+  palette = [],
   canUndo,
   canRedo,
   onUndo,
@@ -1690,6 +1999,30 @@ export function EditBar({
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [uploading, setUploading] = useState(false);
+  const [photosOpen, setPhotosOpen] = useState(false);
+  /** Background removal running: share done (model download), or null. */
+  const [cutting, setCutting] = useState<number | null>(null);
+  const [cutError, setCutError] = useState<string | null>(null);
+  const cutBg = async () => {
+    if (element?.kind !== 'image' || !element.src) return;
+    const before = element;
+    setCutting(0);
+    setCutError(null);
+    try {
+      const dataUrl = await removeBackgroundOf(before.src, (p) => setCutting(p));
+      let src = dataUrl;
+      try {
+        src = (await api.uploadImage(dataUrl)).url;
+      } catch {
+        /* no storage: keep it inline, the API moves it on save */
+      }
+      onChange({ ...before, src });
+    } catch (e) {
+      setCutError((e as Error).message || 'Could not remove the background');
+    } finally {
+      setCutting(null);
+    }
+  };
   // The shared mockup library, for the frame picker (loaded once a picture is selected).
   const library = useMockupLibrary(element?.kind === 'image');
   const upload = (file: File | undefined) => {
@@ -1735,6 +2068,7 @@ export function EditBar({
       </div>
 
       {!typing && !cropping && <InsertMenu actions={actions} />}
+      {!typing && !cropping && <LayersPop actions={actions} selected={path} />}
 
       {!element && background && <BackgroundControls bg={background} brand={brandColor} />}
 
@@ -1780,8 +2114,9 @@ export function EditBar({
           <RichControls brand={brand} />
         ) : (
           <>
-            <TextControls el={element} onChange={onChange} />
+            <TextControls el={element} onChange={onChange} palette={palette} />
             <SpacingControls el={element} onChange={onChange} />
+            <TextEffects el={element} onChange={onChange} />
           </>
         ))}
 
@@ -1820,7 +2155,12 @@ export function EditBar({
         </div>
       )}
 
-      {!locked && element?.kind === 'image' && !cropping && (
+      {!locked && element?.kind === 'image' && element.qr && !cropping && <QrControls el={element} onChange={onChange} />}
+      {!locked && element?.kind === 'table' && !typing && <TableControls el={element} onChange={onChange} />}
+      {!locked && element?.kind === 'chart' && <ChartControls el={element} onChange={onChange} />}
+      {!locked && element?.kind === 'embed' && <EmbedControls el={element} onChange={onChange} />}
+
+      {!locked && element?.kind === 'image' && !element.qr && !cropping && (
         <div className="editbar-controls">
           <input
             className="field"
@@ -1842,6 +2182,27 @@ export function EditBar({
             {uploading ? 'Uploading…' : 'Upload'}
           </button>
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} />
+          <button type="button" className="tool-btn" onClick={() => setPhotosOpen(true)} title="Free photos from Unsplash">
+            <Camera size={14} /> Photos
+          </button>
+          {photosOpen && (
+            <StockPhotoDialog
+              onClose={() => setPhotosOpen(false)}
+              onPick={(p) => onChange({ ...element, src: p.src, alt: p.alt, crop: undefined })}
+            />
+          )}
+          {element.src && (
+            <button
+              type="button"
+              className="tool-btn"
+              onClick={cutBg}
+              disabled={cutting !== null}
+              title={cutError ?? 'Remove the background (runs in your browser; the first time downloads the model)'}
+            >
+              {cutting !== null ? <Loader2 size={14} className="spin" /> : <Eraser size={14} />}{' '}
+              {cutting !== null ? (cutting > 0 && cutting < 0.95 ? `Loading ${Math.round(cutting * 100)}%` : 'Removing…') : cutError ? 'Retry' : 'Remove bg'}
+            </button>
+          )}
           <MockupPicker el={element} library={library} onChange={onChange} />
           {sceneOf(element.frame, element.mockup) && <MockupLookControls el={element} onChange={onChange} />}
           <span className="flip-btns" role="group" aria-label="Flip">
@@ -1891,7 +2252,7 @@ export function EditBar({
           <ShapeControls el={element} onChange={onChange} onUnclip={actions.unclip} />
         ))}
       {!locked && element?.kind === 'shape' && element.text?.value && !typing && (
-        <TextControls el={element.text} onChange={(t) => t.kind === 'text' && onChange({ ...element, text: t })} />
+        <TextControls el={element.text} onChange={(t) => t.kind === 'text' && onChange({ ...element, text: t })} palette={palette} />
       )}
 
       {!locked && element?.kind === 'button' && (

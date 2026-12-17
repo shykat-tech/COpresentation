@@ -14,12 +14,16 @@ import {
   Plus,
   Square,
   Trash2,
+  LayoutGrid,
+  Bookmark,
+  X,
 } from 'lucide-react';
 import { settingHiding, type Deck, type Slide } from '@pm-deck/shared';
 import { cls } from './elements';
 import { Thumb } from './Thumb';
 
 const THUMB_W = 148;
+const GRID_W = 232;
 /** A copied slide (filmstrip menu), kept while moving between decks. */
 let slideClip: Slide | null = null;
 const MIME = 'application/x-deck-slide';
@@ -42,6 +46,11 @@ export interface SlideStripProps {
   onInsert?: (at: number, kind: 'blank' | 'template') => void;
   /** View only (Viewer role): open slides, nothing else. */
   readOnly?: boolean;
+  /** Grid view: all slides as bigger tiles, wrapping (the filmstrip's grid button). */
+  grid?: boolean;
+  onToggleGrid?: () => void;
+  /** Start / rename (name) or end (undefined) a section at this slide. */
+  onSection?: (id: string, name: string | undefined) => void;
 }
 
 /** Filmstrip of real slide thumbnails: click to open, drag to reorder, ⋯ or right-click for actions. */
@@ -58,7 +67,13 @@ export function SlideStrip({
   onInsert,
   onPaste,
   readOnly = false,
+  grid = false,
+  onToggleGrid,
+  onSection,
 }: SlideStripProps) {
+  const thumbW = grid ? GRID_W : THUMB_W;
+  /** The section whose name is being typed (slide id). */
+  const [naming, setNaming] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   /** The + between two slides was clicked: where the new slide goes. */
   const [gap, setGap] = useState<{ at: number; x: number; y: number } | null>(null);
@@ -113,12 +128,62 @@ export function SlideStrip({
     return gate ? `Hidden: ${gate.reason}` : 'Hidden';
   };
 
+  /** Slides in each section (from its first slide to the next section). */
+  const sectionSize = (i: number) => {
+    let k = i + 1;
+    while (k < n && !deck.slides[k].section) k++;
+    return k - i;
+  };
+
   return (
-    <nav className="strip" aria-label="Slides">
+    <nav className={cls('strip', grid && 'is-grid')} aria-label="Slides">
       <div className="strip-list" ref={listRef}>
+        {grid && !deck.slides[0]?.section && <div className="strip-section is-auto">Slides</div>}
         {deck.slides.map((s, i) => {
           const shownAt = visible.indexOf(s);
-          return (
+          const head =
+            s.section !== undefined ? (
+              <div className="strip-section" key={`sec-${s.id}`}>
+                <Bookmark size={12} />
+                {naming === s.id && !readOnly ? (
+                  <input
+                    autoFocus
+                    defaultValue={s.section}
+                    onBlur={(e) => {
+                      onSection?.(s.id, e.target.value.trim() || 'Section');
+                      setNaming(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                      if (e.key === 'Escape') setNaming(null);
+                    }}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    className="strip-section-name"
+                    onClick={() => !readOnly && setNaming(s.id)}
+                    title={readOnly ? s.section : 'Rename the section'}
+                  >
+                    {s.section || 'Section'}
+                  </button>
+                )}
+                <small>{sectionSize(i)}</small>
+                {!readOnly && onSection && (
+                  <button
+                    type="button"
+                    className="strip-section-x"
+                    onClick={() => onSection(s.id, undefined)}
+                    title="Remove the section (keeps its slides)"
+                    aria-label="Remove the section"
+                  >
+                    <X size={12} />
+                  </button>
+                )}
+              </div>
+            ) : null;
+          return [
+            head,
             <div
               key={s.id}
               data-strip={s.id}
@@ -193,7 +258,7 @@ export function SlideStrip({
                 aria-label={shownAt < 0 ? `${s.label} (${hiddenNote(s)})` : s.label}
                 title={shownAt < 0 ? `${s.label} · ${hiddenNote(s)}` : s.label}
               >
-                <Thumb deck={deck} slide={s} visible={visible} number={shownAt + 1 || i + 1} width={THUMB_W} />
+                <Thumb deck={deck} slide={s} visible={visible} number={shownAt + 1 || i + 1} width={thumbW} />
                 {shownAt < 0 && (
                   <span className="strip-hidden">
                     <EyeOff size={13} /> Hidden
@@ -228,8 +293,8 @@ export function SlideStrip({
                   </>
                 )}
               </div>
-            </div>
-          );
+            </div>,
+          ];
         })}
         {!readOnly && (
           <button type="button" className="strip-add" onClick={onAdd} title="Add a slide after the current one">
@@ -238,6 +303,18 @@ export function SlideStrip({
           </button>
         )}
       </div>
+      {onToggleGrid && (
+        <button
+          type="button"
+          className={cls('strip-grid-btn', grid && 'on')}
+          onClick={onToggleGrid}
+          title={grid ? 'Back to the filmstrip' : 'See all slides in a grid'}
+          aria-pressed={grid}
+        >
+          {grid ? <X size={16} /> : <LayoutGrid size={16} />}
+          <span>{grid ? 'Close grid' : 'Grid'}</span>
+        </button>
+      )}
 
       {gap && onInsert && (
         <div
@@ -294,6 +371,21 @@ export function SlideStrip({
                 <ClipboardPaste size={14} /> Paste slide after
               </button>
             </>
+          )}
+          {onSection && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                if (menuSlide.section === undefined) {
+                  onSection(menu.id, 'New section');
+                  setNaming(menu.id);
+                } else setNaming(menu.id);
+                setMenu(null);
+              }}
+            >
+              <Bookmark size={14} /> {menuSlide.section === undefined ? 'Start a section here' : 'Rename section'}
+            </button>
           )}
           <button type="button" role="menuitem" onClick={() => (onSetShown(menu.id, !menuShown), setMenu(null))}>
             {menuShown ? <EyeOff size={14} /> : <Eye size={14} />} {menuShown ? 'Hide from deck' : 'Show in deck'}

@@ -13,6 +13,9 @@ const PLACEHOLDER: Record<DeckElement['kind'], string> = {
   icon: 'Ask AI, e.g. “pick an icon that means security”',
   lineart: 'Ask AI, e.g. “use something about growth”',
   shape: 'Ask AI, e.g. “use a softer color”',
+  table: 'Ask AI, e.g. “add a row for maintenance” or “fill in a realistic timeline”',
+  chart: 'Ask AI, e.g. “show growth over 5 years” or “make it a donut”',
+  embed: 'Ask AI, e.g. “turn autoplay on”',
 };
 const SLIDE_PLACEHOLDER = 'Ask AI about this slide, e.g. “make it more confident” or “shorter, for a CEO”';
 
@@ -54,12 +57,18 @@ export function AskAI({
       if (s && d) {
         const h = host.getBoundingClientRect();
         const r = s.getBoundingClientRect();
-        const key = `${r.left - h.left + r.width / 2}|${h.bottom - r.bottom}|${r.width}`;
+        // Zoomed in, the slide can be bigger than the canvas: stay on its visible part.
+        const left = Math.max(r.left, h.left);
+        const right = Math.min(r.right, h.right);
+        const cx = (left + right) / 2 - h.left;
+        const bottom = Math.max(0, h.bottom - r.bottom) + 20;
+        const w = Math.max(0, right - left);
+        const key = `${cx}|${bottom}|${w}`;
         if (key !== last) {
           last = key;
-          d.style.left = `${r.left - h.left + r.width / 2}px`;
-          d.style.bottom = `${h.bottom - r.bottom + 20}px`;
-          d.style.setProperty('--slide-w', `${r.width}px`);
+          d.style.left = `${cx}px`;
+          d.style.bottom = `${bottom}px`;
+          d.style.setProperty('--slide-w', `${w}px`);
         }
       }
       raf = requestAnimationFrame(tick);

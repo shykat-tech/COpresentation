@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -17,9 +17,18 @@ import {
   PanelLeft,
   PanelRight,
   Play,
+  Presentation,
+  Search,
+  Keyboard,
+  ZoomIn,
+  MessageSquare,
+  Share2,
+  ZoomOut,
+  StickyNote,
 } from 'lucide-react';
 import {
   DEFAULT_TRANSITION,
+  mergeDecks,
   normalizeDeck,
   sampleDeck,
   slideSteps,
@@ -41,6 +50,12 @@ import { cls } from './elements';
 import { HistoryDrawer } from './HistoryDrawer';
 import { SlideStrip } from './SlideStrip';
 import { PresentStage } from './PresentStage';
+import { PresenterView, openPresenterWindow } from './PresenterView';
+import { FindReplace } from './FindReplace';
+import { ShortcutsSheet } from './ShortcutsSheet';
+import { PrintDeck } from './PrintDeck';
+import { CommentLayer, CommentsPanel, PresenceAvatars, ReviewControl, SamePlaceNote, ShareDialog, useComments, useDeckLive } from './Collab';
+import { openPopup } from '@/lib/popup';
 import { SlideView } from './SlideView';
 
 type Status = 'loading' | 'saved' | 'saving' | 'offline' | 'error';
@@ -64,11 +79,60 @@ export function DeckEditor({ deckId }: { deckId: string }) {
   const [status, setStatus] = useState<Status>('loading');
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [mode, setMode] = useState<'edit' | 'present'>('edit');
+  /** The presenter view's window, while presenting with it. */
+  const [presenterWin, setPresenterWin] = useState<Window | null>(null);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [findOpen, setFindOpen] = useState(false);
+  const [keysOpen, setKeysOpen] = useState(false);
+  const [printWin, setPrintWin] = useState<Window | null>(null);
+  const [dlOpen, setDlOpen] = useState(false);
+  const [gridOpen, setGridOpen] = useState(false);
+  const [commentsOn, setCommentsOn] = useState(false);
+  const [activeComment, setActiveComment] = useState<string | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
+  const comments = useComments(deckId, commentsOn);
+  const openComments = (comments.items ?? []).filter((c) => !c.parentId && !c.resolved).length;
+  /** Canvas zoom: 1 = the slide fits the canvas. */
+  const [zoom, setZoom] = useState(1);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  /** Zooms around a point of the canvas (client px; default its center), keeping that point still. */
+  const zoomTo = useCallback((z: number, at?: { x: number; y: number }) => {
+    const el = scrollRef.current;
+    setZoom((old) => {
+      const next = Math.round(Math.min(4, Math.max(0.5, z)) * 100) / 100;
+      if (el && next !== old) {
+        const r = el.getBoundingClientRect();
+        const px = (at?.x ?? r.left + r.width / 2) - r.left;
+        const py = (at?.y ?? r.top + r.height / 2) - r.top;
+        const k = next / old;
+        const sx = (el.scrollLeft + px) * k - px;
+        const sy = (el.scrollTop + py) * k - py;
+        requestAnimationFrame(() => el.scrollTo(sx, sy));
+      }
+      return next;
+    });
+  }, []);
+  // Ctrl + wheel / pinch zooms the canvas (not the page).
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      zoomTo(zoomRef.current * Math.exp(-e.deltaY * 0.0025), { x: e.clientX, y: e.clientY });
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  });
+
   const [preview, setPreview] = useState<{ slides: Slide[]; index: number } | null>(null);
   const previewTimers = useRef<number[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(null);
   // Moving to another slide (or leaving) stops a preview.
   useEffect(() => {
+    setZoom(1);
     setPreview(null);
     previewTimers.current.forEach(clearTimeout);
   }, [currentId]);
@@ -88,6 +152,13 @@ export function DeckEditor({ deckId }: { deckId: string }) {
   const pending = useRef(false);
   /** Saves run one after another, so the server never gets an older deck after a newer one. */
   const queue = useRef<Promise<void>>(Promise.resolve());
+  /** The deck as last agreed with the server (loaded, saved, or pulled from a teammate): the base of a merge. */
+  const baseRef = useRef<Deck | null>(null);
+  /** A teammate saved since we last synced: merge their deck in before our next save. */
+  const remoteNewer = useRef(false);
+  const announceRef = useRef<() => void>(() => {});
+  const statusRef = useRef<Status>('loading');
+  statusRef.current = status;
   /** Saves the open slide's edits into the deck right away (set by SlideView). */
   const flushSlide = useRef<(() => void) | null>(null);
 
@@ -104,6 +175,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
       .then((d) => {
         const n = normalizeDeck(d);
         deckRef.current = n;
+        baseRef.current = n;
         setDeck(n);
         setStatus('saved');
       })
@@ -122,9 +194,21 @@ export function DeckEditor({ deckId }: { deckId: string }) {
     saveTimer.current = null;
     if (!pending.current || offline.current || !deckRef.current) return queue.current;
     pending.current = false;
-    const snapshot = deckRef.current;
     queue.current = queue.current
-      .then(() => api.saveDeck(snapshot))
+      .then(async () => {
+        let snapshot = deckRef.current!;
+        // A teammate saved meanwhile: keep their changes to slides we didn't touch.
+        if (remoteNewer.current && baseRef.current) {
+          remoteNewer.current = false;
+          const theirs = normalizeDeck(await api.getDeck(deckId));
+          snapshot = mergeDecks(baseRef.current, snapshot, theirs);
+          deckRef.current = snapshot;
+          setDeck(snapshot);
+        }
+        await api.saveDeck(snapshot);
+        baseRef.current = snapshot;
+        announceRef.current();
+      })
       .then(() => {
         if (!pending.current) {
           setStatus('saved');
@@ -189,6 +273,36 @@ export function DeckEditor({ deckId }: { deckId: string }) {
   const visibleNumber = current ? visible.indexOf(current) + 1 : 0;
 
   const goTo = useCallback((id: string) => setCurrentId(id), []);
+
+  // ---------- live editing ----------
+  const pullRemote = useCallback(async () => {
+    const idle = () => !pending.current && statusRef.current !== 'saving';
+    if (!idle()) {
+      remoteNewer.current = true;
+      return;
+    }
+    try {
+      const theirs = normalizeDeck(await api.getDeck(deckId));
+      // Started editing while it loaded: merge at the next save instead.
+      if (!idle()) {
+        remoteNewer.current = true;
+        return;
+      }
+      remoteNewer.current = false;
+      deckRef.current = theirs;
+      baseRef.current = theirs;
+      setDeck(theirs);
+    } catch {
+      remoteNewer.current = true;
+    }
+  }, [deckId]);
+  const live = useDeckLive({
+    deckId,
+    me: auth.me,
+    slideId: mode === 'edit' ? currentId ?? deck?.slides[0]?.id : undefined,
+    onRemoteSave: () => void pullRemote(),
+  });
+  announceRef.current = live.announceSave;
   /** Presenting: click steps revealed on a slide (elements animated "on click"). Other slides start at 0. */
   const [build, setBuild] = useState<{ id: string; n: number } | null>(null);
   const buildStep = build && build.id === current?.id ? build.n : 0;
@@ -212,7 +326,24 @@ export function DeckEditor({ deckId }: { deckId: string }) {
   // ---------- keyboard + swipe ----------
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.shiftKey && e.code === 'KeyF' && mode === 'edit') {
+        e.preventDefault();
+        setFindOpen(true);
+        return;
+      }
+      if (mod && mode === 'edit' && !e.altKey && ['Equal', 'NumpadAdd', 'Minus', 'NumpadSubtract', 'Digit0', 'Numpad0'].includes(e.code)) {
+        e.preventDefault();
+        if (e.code === 'Digit0' || e.code === 'Numpad0') setZoom(1);
+        else zoomTo((zoomRef.current ?? 1) * (e.code === 'Equal' || e.code === 'NumpadAdd' ? 1.25 : 0.8));
+        return;
+      }
       if (isTyping(e.target) || historyOpen || adding) return;
+      if (e.key === '?' && mode === 'edit') {
+        e.preventDefault();
+        setKeysOpen((o) => !o);
+        return;
+      }
       if (['ArrowRight', 'PageDown', ' '].includes(e.key)) {
         e.preventDefault();
         step(1);
@@ -223,13 +354,18 @@ export function DeckEditor({ deckId }: { deckId: string }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [step, historyOpen, adding]);
+  }, [step, historyOpen, adding, mode]);
 
   const touch = useRef<number | null>(null);
 
   // ---------- present mode ----------
-  const present = async () => {
+  const present = async (withPresenter = false) => {
     flushSlide.current?.();
+    if (withPresenter) {
+      const w = openPresenterWindow();
+      if (w) setPresenterWin(w);
+      else setExportNote('The browser blocked the presenter window. Allow pop-ups for this site and try again.');
+    }
     setMode('present');
     if (current?.hidden) setCurrentId(visible[0]?.id ?? null);
     try {
@@ -240,6 +376,10 @@ export function DeckEditor({ deckId }: { deckId: string }) {
   };
   const exitPresent = useCallback(() => {
     setMode('edit');
+    setPresenterWin((w) => {
+      if (w && !w.closed) w.close();
+      return null;
+    });
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }, []);
   useEffect(() => {
@@ -253,6 +393,14 @@ export function DeckEditor({ deckId }: { deckId: string }) {
     window.addEventListener('keydown', onEsc);
     return () => window.removeEventListener('keydown', onEsc);
   }, [mode, exitPresent]);
+
+  const closePresenter = useCallback(() => setPresenterWin(null), []);
+  const closePrint = useCallback(() => {
+    setPrintWin((w) => {
+      if (w && !w.closed) w.close();
+      return null;
+    });
+  }, []);
 
   if (!deck || !current) {
     return <div className="loading">Loading deck…</div>;
@@ -334,6 +482,13 @@ export function DeckEditor({ deckId }: { deckId: string }) {
     });
   };
 
+  /** PDF: a print window with every shown slide (the browser's "Save as PDF"). */
+  const downloadPdf = async () => {
+    const w = openPopup('copresentation-print', 'popup,width=1340,height=860');
+    if (!w) return setExportNote('The browser blocked the PDF window. Allow pop-ups for this site and try again.');
+    await flushAll();
+    setPrintWin(w);
+  };
   const download = async () => {
     await flushAll();
     setExporting(true);
@@ -419,6 +574,17 @@ export function DeckEditor({ deckId }: { deckId: string }) {
           step={buildStep}
           goTo={goTo}
         />
+        {presenterWin && (
+          <PresenterView
+            win={presenterWin}
+            deck={deck}
+            slides={visible}
+            index={Math.max(0, visible.indexOf(current))}
+            step={buildStep}
+            onStep={step}
+            onClose={closePresenter}
+          />
+        )}
         <div className="present-controls">
           <button type="button" onClick={() => step(-1)} aria-label="Previous slide">
             <ChevronLeft size={18} />
@@ -429,6 +595,19 @@ export function DeckEditor({ deckId }: { deckId: string }) {
           <button type="button" onClick={() => step(1)} aria-label="Next slide">
             <ChevronRight size={18} />
           </button>
+          {!presenterWin && (
+            <button
+              type="button"
+              onClick={() => {
+                const w = openPresenterWindow();
+                if (w) setPresenterWin(w);
+              }}
+              aria-label="Open presenter view"
+              title="Presenter view: notes, next slide and timer in a second window"
+            >
+              <Presentation size={16} />
+            </button>
+          )}
           <button type="button" onClick={exitPresent} aria-label="Exit presentation">
             <Minimize2 size={16} />
           </button>
@@ -460,7 +639,14 @@ export function DeckEditor({ deckId }: { deckId: string }) {
     );
 
   return (
-    <div className={cls('editor', canEdit && leftOpen && 'has-left', canEdit && rightOpen && 'has-right')}>
+    <div
+      className={cls(
+        'editor',
+        canEdit && leftOpen && 'has-left',
+        ((canEdit && rightOpen) || commentsOn) && 'has-right',
+        commentsOn && 'is-commenting',
+      )}
+    >
       <header className="topbar">
         <div className="topbar-start">
           <Link href="/" className="icon-btn" aria-label="All decks" title="All decks">
@@ -484,23 +670,91 @@ export function DeckEditor({ deckId }: { deckId: string }) {
             </span>
           </div>
           {canEdit ? saveState : <span className="save-state">View only</span>}
+          <PresenceAvatars peers={live.peers} slides={deck.slides} onGoTo={goTo} />
+          <ReviewControl
+            review={deck.settings.review}
+            me={auth.me}
+            readOnly={!canEdit}
+            onChange={(review) => persist((d) => ({ ...d, settings: { ...d.settings, review } }))}
+          />
         </div>
         <div className="topbar-actions">
+          <button
+            type="button"
+            className={cls('icon-btn cmt-btn', commentsOn && 'on')}
+            onClick={() => setCommentsOn((o) => !o)}
+            title="Comments: pin notes on slides, @mention teammates"
+            aria-label="Comments"
+            aria-pressed={commentsOn}
+          >
+            <MessageSquare size={17} />
+            {openComments > 0 && <span className="cmt-count">{openComments}</span>}
+          </button>
+          <button
+            type="button"
+            className={cls('icon-btn', findOpen && 'on')}
+            onClick={() => setFindOpen((o) => !o)}
+            title="Find and replace (Ctrl+Shift+F)"
+            aria-label="Find and replace"
+          >
+            <Search size={17} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setKeysOpen(true)}
+            title="Keyboard shortcuts (?)"
+            aria-label="Keyboard shortcuts"
+          >
+            <Keyboard size={17} />
+          </button>
           {canEdit && (
             <button type="button" className="bar-btn" onClick={() => setHistoryOpen(true)} title="Version history">
               <History size={16} /> <span>History</span>
             </button>
           )}
-          <button
-            type="button"
-            className="bar-btn"
-            onClick={download}
-            disabled={exporting}
-            title="One HTML file the client can open offline"
-          >
-            {exporting ? <Loader2 size={16} className="spin" /> : <Download size={16} />}{' '}
-            <span>{exporting ? 'Packing…' : 'Download'}</span>
-          </button>
+<div className="dl-menu">
+            <button
+              type="button"
+              className={cls('bar-btn', dlOpen && 'on')}
+              onClick={() => setDlOpen((o) => !o)}
+              disabled={exporting}
+              aria-expanded={dlOpen}
+              title="Download the deck for the client"
+            >
+              {exporting ? <Loader2 size={16} className="spin" /> : <Download size={16} />}{' '}
+              <span>{exporting ? 'Packing…' : 'Download'}</span>
+            </button>
+            {dlOpen && (
+              <>
+                <div className="dl-scrim" onPointerDown={() => setDlOpen(false)} />
+                <div className="dl-pop" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setDlOpen(false);
+                      download();
+                    }}
+                  >
+                    <strong>Interactive HTML</strong>
+                    <span>One file that opens offline: live backgrounds, transitions, animations.</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setDlOpen(false);
+                      downloadPdf();
+                    }}
+                  >
+                    <strong>PDF</strong>
+                    <span>One page per slide, for email and printing. Choose “Save as PDF” in the print dialog.</span>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
           {canEdit && (
             <button
               type="button"
@@ -512,7 +766,19 @@ export function DeckEditor({ deckId }: { deckId: string }) {
               <PanelRight size={18} />
             </button>
           )}
-          <button type="button" className="present-btn" onClick={present}>
+          <button type="button" className="bar-btn" onClick={() => setShareOpen(true)} title="Share a link with the client and see who watched">
+            <Share2 size={16} /> <span>Share</span>
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => present(true)}
+            title="Presenter view: present here, with notes, the next slide and a timer in a second window"
+            aria-label="Present with presenter view"
+          >
+            <Presentation size={18} />
+          </button>
+          <button type="button" className="present-btn" onClick={() => present()}>
             <Play size={15} /> Present
           </button>
         </div>
@@ -530,7 +796,31 @@ export function DeckEditor({ deckId }: { deckId: string }) {
       <main className="workspace">
         {canEdit && leftOpen && <DeckPanel deck={deck} onDeck={persist} onGoTo={goTo} onPreview={previewTransition} />}
         <div className="stage-col">
-          <div className="stage-frame">{stage}</div>
+          <div className={cls('stage-frame', zoom !== 1 && 'is-zoomed')} style={{ '--zoom': zoom } as CSSProperties}>
+            <div className="stage-scroll" ref={scrollRef}>
+              {stage}
+            </div>
+            <SamePlaceNote peers={live.peers} slideId={current?.id} />
+            <div className="zoom-ctl" role="group" aria-label="Zoom">
+              <button type="button" onClick={() => zoomTo(zoom * 0.8)} disabled={zoom <= 0.5} aria-label="Zoom out" title="Zoom out (Ctrl −)">
+                <ZoomOut size={15} />
+              </button>
+              <button type="button" className="zoom-val" onClick={() => setZoom(1)} title="Fit the slide (Ctrl 0)">
+                {zoom === 1 ? 'Fit' : `${Math.round(zoom * 100)}%`}
+              </button>
+              <button type="button" onClick={() => zoomTo(zoom * 1.25)} disabled={zoom >= 4} aria-label="Zoom in" title="Zoom in (Ctrl +)">
+                <ZoomIn size={15} />
+              </button>
+            </div>
+          </div>
+          <SpeakerNotes
+            key={current.id}
+            notes={current.notes ?? ''}
+            open={notesOpen}
+            onOpen={setNotesOpen}
+            readOnly={!canEdit}
+            onChange={(notes) => patchSlideById(current.id, { notes: notes || undefined })}
+          />
           <div className="stage-nav">
             <button type="button" className="icon-btn" onClick={() => step(-1)} aria-label="Previous slide">
               <ChevronLeft size={18} />
@@ -541,7 +831,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
             <button type="button" className="icon-btn" onClick={() => step(1)} aria-label="Next slide">
               <ChevronRight size={18} />
             </button>
-            <button type="button" className="icon-btn" onClick={present} aria-label="Present full screen">
+            <button type="button" className="icon-btn" onClick={() => present()} aria-label="Present full screen">
               <Maximize2 size={16} />
             </button>
           </div>
@@ -549,7 +839,13 @@ export function DeckEditor({ deckId }: { deckId: string }) {
             deck={deck}
             visible={visible}
             currentId={current.id}
-            onSelect={goTo}
+            onSelect={(id) => {
+              goTo(id);
+              setGridOpen(false);
+            }}
+            grid={gridOpen}
+            onToggleGrid={() => setGridOpen((g) => !g)}
+            onSection={(id, name) => patchSlideById(id, { section: name })}
             onMove={moveSlide}
             onDuplicate={duplicateSlide}
             onSetShown={setShown}
@@ -577,7 +873,20 @@ export function DeckEditor({ deckId }: { deckId: string }) {
             readOnly={!canEdit}
           />
         </div>
-        {canEdit && rightOpen && (
+        {commentsOn && (
+          <CommentsPanel
+            deck={deck}
+            slide={current}
+            state={comments}
+            me={auth.me}
+            active={activeComment}
+            onActive={setActiveComment}
+            onGoTo={goTo}
+            onClose={() => setCommentsOn(false)}
+          />
+        )}
+        {commentsOn && <CommentLayer slide={current} state={comments} active={activeComment} onActive={setActiveComment} />}
+        {!commentsOn && canEdit && rightOpen && (
           <SlidePanel
             onPreview={previewTransition}
             deck={deck}
@@ -596,6 +905,29 @@ export function DeckEditor({ deckId }: { deckId: string }) {
         )}
       </main>
 
+      {findOpen && (
+        <FindReplace
+          deck={deck}
+          currentId={current.id}
+          readOnly={!canEdit}
+          onGoTo={goTo}
+          onClose={() => setFindOpen(false)}
+          onReplace={(apply) => {
+            flushSlide.current?.();
+            persist(apply);
+          }}
+        />
+      )}
+      {keysOpen && <ShortcutsSheet onClose={() => setKeysOpen(false)} />}
+      {shareOpen && <ShareDialog deck={deck} readOnly={!canEdit} onClose={() => setShareOpen(false)} />}
+      {printWin && (
+        <PrintDeck
+          deck={deckRef.current ?? deck}
+          slides={visibleSlides(deckRef.current ?? deck)}
+          win={printWin}
+          onDone={closePrint}
+        />
+      )}
       {adding && (
         <AddSlideDialog
           deck={deck}
@@ -619,6 +951,65 @@ export function DeckEditor({ deckId }: { deckId: string }) {
             setDeck(restored);
             setStatus('saved');
             setSavedAt(new Date());
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Speaker notes for the open slide: a slim bar under the canvas that opens into a text box. */
+function SpeakerNotes({
+  notes,
+  open,
+  onOpen,
+  onChange,
+  readOnly,
+}: {
+  notes: string;
+  open: boolean;
+  onOpen: (open: boolean) => void;
+  onChange: (notes: string) => void;
+  readOnly: boolean;
+}) {
+  const [text, setText] = useState(notes);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latest = useRef({ text, onChange });
+  latest.current = { text, onChange };
+  // Typing commits after a pause; leaving the slide commits right away.
+  useEffect(
+    () => () => {
+      if (timer.current) {
+        clearTimeout(timer.current);
+        latest.current.onChange(latest.current.text);
+      }
+    },
+    [],
+  );
+  const preview = notes.trim().split('\n')[0];
+  return (
+    <div className={cls('notes-bar', open && 'is-open')}>
+      <button type="button" className="notes-toggle" onClick={() => onOpen(!open)} aria-expanded={open}>
+        <StickyNote size={14} />
+        <strong>Speaker notes</strong>
+        {!open && <span>{preview || (readOnly ? 'No notes' : 'Add what to say on this slide · only you see them')}</span>}
+        <ChevronLeft size={14} className="notes-chev" />
+      </button>
+      {open && (
+        <textarea
+          className="notes-input"
+          value={text}
+          readOnly={readOnly}
+          autoFocus={!readOnly && !text}
+          placeholder="What to say on this slide. Shown in presenter view, never to the client."
+          onChange={(e) => {
+            const v = e.target.value;
+            setText(v);
+            if (timer.current) clearTimeout(timer.current);
+            timer.current = setTimeout(() => {
+              timer.current = null;
+              onChange(v);
+            }, 400);
           }}
         />
       )}

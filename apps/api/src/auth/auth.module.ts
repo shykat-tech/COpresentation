@@ -198,6 +198,12 @@ export class UsersController {
     return user;
   }
 
+  /** Teammates' names (any role): @mentions in comments, reviewers. */
+  @Get('team')
+  async team() {
+    return (await this.auth.list()).map((u) => ({ id: u.id, name: u.name, role: u.role }));
+  }
+
   @Get('users')
   @MinRole('admin')
   list() {

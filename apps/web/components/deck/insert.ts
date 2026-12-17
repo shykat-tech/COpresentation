@@ -1,6 +1,7 @@
 import type { DeckElement, ShapeKind } from '@pm-deck/shared';
+import { qrDataUrl } from '@/lib/qr';
 
-export type InsertKind = 'heading' | 'text' | 'image' | 'icon' | ShapeKind;
+export type InsertKind = 'heading' | 'text' | 'image' | 'icon' | 'qr' | 'table' | 'chart' | 'embed' | ShapeKind;
 
 /**
  * A new free element, roughly centred (each next one a little lower-right so they don't stack exactly).
@@ -15,6 +16,34 @@ export function newFreeElement(kind: InsertKind, n: number): DeckElement {
       return { kind: 'text', role: 'body', value: 'Your text', box: { x: 32 + k, y: 44 + k, w: 36 } };
     case 'image':
       return { kind: 'image', src: '', alt: '', frame: 'none', box: { x: 34 + k, y: 28 + k, w: 32 } };
+    case 'qr': {
+      const qr = { url: 'https://co.design' };
+      // Square: 14% of 1280 wide = 179px.
+      return { kind: 'image', src: qrDataUrl(qr), alt: 'QR code', frame: 'none', qr, box: { x: 43 + k, y: 32 + k, w: 14 } };
+    }
+    case 'table':
+      return {
+        kind: 'table',
+        rows: [
+          ['Phase', 'What we do', 'Weeks'],
+          ['Discovery', 'Workshops, research, sitemap', '2'],
+          ['Design', 'Wireframes, UI, prototype', '4'],
+          ['Build', 'Development, CMS, QA', '6'],
+        ],
+        look: 'lines',
+        box: { x: 20 + k, y: 26 + k, w: 60, h: 44 },
+      };
+    case 'chart':
+      return {
+        kind: 'chart',
+        type: 'column',
+        labels: ['2022', '2023', '2024', '2025'],
+        series: [{ name: 'Online sales', values: [120, 180, 260, 410] }],
+        suffix: 'k',
+        box: { x: 25 + k, y: 22 + k, w: 50, h: 56 },
+      };
+    case 'embed':
+      return { kind: 'embed', url: '', radius: 1, box: { x: 25 + k, y: 22 + k, w: 50, h: 50 } };
     case 'icon':
       return { kind: 'icon', name: 'sparkles', box: { x: 48 + k, y: 45 + k } };
     case 'rect':

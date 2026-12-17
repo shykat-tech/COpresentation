@@ -16,6 +16,8 @@ import {
   itemLevels,
   keepMeta,
   flipped,
+  groupMembers,
+  setGroup,
   cleanBox,
   moveItem,
   removeItem,
@@ -257,7 +259,7 @@ export interface EditActions {
   free: boolean;
   duplicateFree: () => void;
   removeFree: () => void;
-  insert: (kind: InsertKind) => void;
+  insert: (kind: InsertKind, at?: { x: number; y: number }, patch?: Partial<DeckElement>) => void;
   setHidden: (hidden: boolean) => void;
   setLock: (lock: ElementLock | undefined) => void;
   isAdmin: boolean;
@@ -282,6 +284,52 @@ export interface EditActions {
    * slider (no undo step; the gesture's first call, without `live`, takes one).
    */
   opacity: (value: number, live?: boolean) => void;
+  /** Every element on the slide, front first (Layers list). */
+  layers: LayerRow[];
+  /** Select an element from the Layers list (additive = add it to the selection). */
+  selectLayer: (path: string, additive?: boolean) => void;
+  /** Layer order: to the front / back, or one step. */
+  layerZ: (path: string, to: 'front' | 'back' | 'up' | 'down') => void;
+  /** Switch an element off / on, or lock / unlock it, from the Layers list. */
+  layerToggle: (path: string, what: 'hidden' | 'lock') => void;
+  /** The selection is one whole group. */
+  grouped: boolean;
+  /** Group everything selected (Ctrl+G) / take the selection's group apart (Ctrl+Shift+G). */
+  makeGroup: () => void;
+  ungroup: () => void;
+}
+
+export interface LayerRow {
+  path: string;
+  kind: DeckElement['kind'];
+  label: string;
+  hidden: boolean;
+  locked: boolean;
+  /** Brand lock (only admins change it). */
+  admin: boolean;
+  group?: string;
+  free: boolean;
+  deco: boolean;
+}
+
+/** A short name for an element in the Layers list. */
+function layerLabel(el: DeckElement, path: string): string {
+  const short = (t: string) => (t.length > 34 ? `${t.slice(0, 32).trim()}…` : t) || 'Empty text';
+  switch (el.kind) {
+    case 'text':
+      if (el.value.trim() === '{n}') return 'Slide number';
+      return short(el.value.replace(/\{client\}/g, 'Client').replace(/\{(\w+)\}/g, '$1').replace(/\s+/g, ' ').trim());
+    case 'button':
+      return `Button · ${short(el.label)}`;
+    case 'image':
+      return el.qr ? 'QR code' : el.alt ? `Picture · ${short(el.alt)}` : path.startsWith('deco.') ? 'Logo' : 'Picture';
+    case 'shape':
+      return el.text?.value ? `Shape · ${short(el.text.value)}` : `Shape · ${el.shape}`;
+    case 'icon':
+      return `Icon · ${el.name}`;
+    default:
+      return path.split('.').pop() ?? 'Element';
+  }
 }
 
 /** Edits are saved this long after the last change. */
@@ -493,6 +541,39 @@ export function SlideView({
   const redo = useCallback(() => travel(future, past), [travel]);
 
   const startTyping = useCallback((path: string | null, point?: { x: number; y: number }) => {
+    // Tables: type into one cell (the one under the double-click, or a given `table.rows.r.c`).
+    const cellPath = path?.match(/^(.*)\.rows\.(\d+)\.(\d+)$/);
+    const tablePath = cellPath ? cellPath[1] : path;
+    const table = tablePath ? getAt(draftRef.current, tablePath) : null;
+    if (tablePath && isElement(table) && table.kind === 'table') {
+      let cell = cellPath ? `${cellPath[2]}.${cellPath[3]}` : null;
+      if (!cell && point) {
+        const frames = Array.from(document.querySelectorAll<HTMLElement>('.xf-box, .xf'));
+        const before = frames.map((f) => f.style.pointerEvents);
+        frames.forEach((f) => (f.style.pointerEvents = 'none'));
+        const hit = document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>('[data-cell]');
+        frames.forEach((f, i) => (f.style.pointerEvents = before[i]));
+        cell = hit?.dataset.cell ?? null;
+      }
+      if (!cell) return;
+      const target = `${tablePath}.rows.${cell}`;
+      setSelected(tablePath);
+      setBgSel(false);
+      setEditingPath(target);
+      requestAnimationFrame(() => {
+        const node = slideRef.current?.querySelector<HTMLElement>(
+          `[data-table="${CSS.escape(tablePath)}"] [data-cell="${cell}"]`,
+        );
+        if (!node) return;
+        node.focus();
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const sel = window.getSelection();
+        sel?.removeAllRanges();
+        sel?.addRange(range);
+      });
+      return;
+    }
     // Typing into a shape: its text is made on the first double-click, the shape stays selected.
     const owner = path?.endsWith('.text') ? path.slice(0, -5) : null;
     const shape = owner ? getAt(draftRef.current, owner) : null;
@@ -537,7 +618,10 @@ export function SlideView({
       }
       setSelected(path);
       if (path) setBgSel(false);
-      if (!path || !multi.includes(path)) setMulti([]);
+      // A grouped element brings its whole group along.
+      const members = path ? groupMembers(draftRef.current, path) : [];
+      if (members.length > 1) setMulti(members.filter((p) => p !== path));
+      else if (!path || !multi.includes(path)) setMulti([]);
       if (path !== editingPath) setEditingPath(null);
       setError(null);
     },
@@ -551,6 +635,7 @@ export function SlideView({
     vars: { client: deck.client.name, n: number },
     ai: editable ? ai : null,
     goTo,
+    still: !!still,
   };
 
   const selectedEl = selected ? (getAt(content, selected) as ContentNode) : null;
@@ -614,9 +699,9 @@ export function SlideView({
 
   const freeList = () => (getAt(draftRef.current, FREE_KEY) as DeckElement[] | undefined) ?? [];
   const insert = useCallback(
-    (kind: InsertKind, at?: { x: number; y: number }) => {
+    (kind: InsertKind, at?: { x: number; y: number }, patch?: Partial<DeckElement>) => {
       const list = freeList();
-      const el = newFreeElement(kind, list.length);
+      const el = { ...newFreeElement(kind, list.length), ...patch } as DeckElement;
       // Double-click on the slide: the text starts where the pointer is.
       if (at && el.box)
         el.box = { ...el.box, x: clamp(at.x - 1, 0, 100 - (el.box.w ?? 20)), y: clamp(at.y - 3, 0, 94) };
@@ -649,6 +734,7 @@ export function SlideView({
     const b = element.box ?? {};
     const copy = withBox(structuredClone(element), { ...b, x: (b.x ?? 0) + 2, y: (b.y ?? 0) + 3 });
     if (copy.lock) delete copy.lock;
+    delete copy.group;
     replace(setAt(draftRef.current, FREE_KEY, [...list, copy]));
     setSelected(`${FREE_KEY}.${list.length}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -935,8 +1021,15 @@ export function SlideView({
     clip.pasted[slide.id] = n + 1;
     const step = clip.from === slide.id ? n + 1 : n;
     const list = freeList();
+    // Pasted group members stay grouped, as a new group of their own.
+    const regroup = new Map<string, string>();
     const added = clip.items.map(({ el, box }) => {
       const copy = structuredClone(el);
+      if (copy.group) {
+        if (!regroup.has(copy.group)) regroup.set(copy.group, `g${Math.random().toString(36).slice(2, 8)}`);
+        copy.group = regroup.get(copy.group);
+        if (clip.items.filter((it) => it.el.group === el.group).length < 2) delete copy.group;
+      }
       return withBox(copy, { ...box, x: (box.x ?? 0) + step * 2, y: (box.y ?? 0) + step * 3 });
     });
     replace(setAt(draftRef.current, FREE_KEY, [...list, ...added]));
@@ -1150,8 +1243,92 @@ export function SlideView({
   const cardLevel = levels.find((lv) => slideRef.current?.querySelector(`[data-item="${CSS.escape(lv.path)}"]`));
   const cardPath = cardLevel ? `${cardLevel.path}.${CARD_KEY}` : null;
 
+  const selPaths = selected ? [selected, ...multi] : [];
+  const selGroup = (() => {
+    if (selPaths.length < 2) return false;
+    const first = getAt(draft, selPaths[0]);
+    const id = isElement(first) ? first.group : undefined;
+    if (!id) return false;
+    const members = groupMembers(draft, selPaths[0]);
+    return members.length === selPaths.length && selPaths.every((p) => members.includes(p));
+  })();
+  const layers: LayerRow[] = (() => {
+    if (!editable) return [];
+    const rows: (LayerRow & { z: number; i: number })[] = [];
+    let i = 0;
+    walkElements(draft, (el, p) => {
+      rows.push({
+        path: p,
+        kind: el.kind,
+        label: layerLabel(el, p),
+        hidden: !!el.hidden,
+        locked: !!el.lock,
+        admin: el.lock === 'admin',
+        group: el.group,
+        free: p.startsWith(`${FREE_KEY}.`),
+        deco: p.startsWith('deco.'),
+        z: el.box?.z ?? 0,
+        i: i++,
+      });
+    });
+    // Front first: higher layer, then later in the slide (drawn on top).
+    return rows.sort((a, b) => b.z - a.z || b.i - a.i).map(({ z: _z, i: _i, ...row }) => row);
+  })();
   const actions: EditActions = {
     opacity: setOpacity,
+    layers,
+    selectLayer: (p, additive) => {
+      setEditingPath(null);
+      setBgSel(false);
+      if (additive && selected && p !== selected) {
+        setMulti((m) => (m.includes(p) ? m.filter((x) => x !== p) : [...m, p]));
+        return;
+      }
+      setSelected(p);
+      const members = groupMembers(draftRef.current, p);
+      setMulti(members.length > 1 ? members.filter((x) => x !== p) : []);
+    },
+    layerZ: (p, to) => {
+      const el = getAt(draftRef.current, p);
+      if (!isElement(el)) return;
+      const zs: number[] = [];
+      walkElements(draftRef.current, (e) => zs.push(e.box?.z ?? 0));
+      const cur = el.box?.z ?? 0;
+      const z =
+        to === 'front' ? Math.min(20, Math.max(...zs) + 1) : to === 'back' ? 0 : to === 'up' ? Math.min(20, cur + 1) : Math.max(0, cur - 1);
+      if (z === cur && to !== 'back') return;
+      // Send to back: everything else moves up one, so it really ends behind them.
+      let next = draftRef.current;
+      if (to === 'back')
+        walkElements(next, (e, q) => {
+          if (q !== p && (e.box?.z ?? 0) <= cur) next = setAt(next, q, withBox(e, { ...(e.box ?? {}), z: Math.min(20, (e.box?.z ?? 0) + 1) }));
+        });
+      next = setAt(next, p, withBox(el, { ...(el.box ?? {}), z }));
+      replace(next);
+    },
+    layerToggle: (p, what) => {
+      const el = getAt(draftRef.current, p);
+      if (!isElement(el)) return;
+      if (el.lock === 'admin' && !isAdmin) return;
+      const copy = { ...el } as DeckElement;
+      if (what === 'hidden') {
+        if (copy.hidden) delete copy.hidden;
+        else copy.hidden = true;
+      } else if (copy.lock) delete copy.lock;
+      else copy.lock = 'pm';
+      replace(setAt(draftRef.current, p, copy));
+    },
+    grouped: selGroup,
+    makeGroup: () => {
+      const paths = selPaths.filter((p) => isElement(getAt(draftRef.current, p)));
+      if (paths.length < 2) return;
+      replace(setGroup(draftRef.current, paths, `g${Math.random().toString(36).slice(2, 8)}`));
+    },
+    ungroup: () => {
+      const paths = selPaths.flatMap((p) => groupMembers(draftRef.current, p));
+      if (!paths.length) return;
+      replace(setGroup(draftRef.current, [...new Set(paths)], null));
+    },
     items: levels,
     item: itemOp,
     card: cardPath ? { path: cardPath, style: getAt(draft, cardPath) as CardStyle | undefined } : null,
@@ -1225,6 +1402,13 @@ export function SlideView({
         e.preventDefault();
         e.stopImmediatePropagation();
         redo();
+        return;
+      }
+      if (mod && e.code === 'KeyG') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.shiftKey) actionsRef.current.ungroup();
+        else actionsRef.current.makeGroup();
         return;
       }
       const el = elementRef.current;
@@ -1579,7 +1763,10 @@ export function SlideView({
     });
   };
 
-  const typingSel = !!editingPath && !!selected && (editingPath === selected || editingPath === `${selected}.text`);
+  const typingSel =
+    !!editingPath &&
+    !!selected &&
+    (editingPath === selected || editingPath === `${selected}.text` || editingPath.startsWith(`${selected}.rows.`));
   const Block = BLOCKS[slide.block];
   const showBar = editable;
   const cards = cardVars(slide.cards);
@@ -1600,6 +1787,7 @@ export function SlideView({
               locked={elementLocked}
               typing={typingSel}
               brand={deck.theme.brand.primary}
+              palette={deck.theme.brandKit?.colors}
               canUndo={past.current.length > 0}
               canRedo={future.current.length > 0}
               onUndo={undo}

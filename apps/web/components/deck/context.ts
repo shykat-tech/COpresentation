@@ -34,6 +34,8 @@ export interface SlideCtx {
   /** Ask AI at work on these elements (glow), or just finished with them (afterglow). */
   ai: { paths: string[]; done: boolean } | null;
   goTo: (slideId: string) => void;
+  /** A thumbnail or print page: no live players (videos, embeds) and no motion. */
+  still?: boolean;
 }
 
 export const SlideContext = createContext<SlideCtx | null>(null);

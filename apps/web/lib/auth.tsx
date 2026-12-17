@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import { roleAtLeast, type Role, type UserProfile } from '@pm-deck/shared';
 import { CodesignMark } from '@/components/app/CodesignMark';
@@ -39,6 +40,8 @@ type Status =
  */
 export function AuthGate({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>({ kind: 'loading' });
+  /** Share links (/p/<token>) are for clients: no sign-in. */
+  const isPublic = usePathname()?.startsWith('/p/') ?? false;
 
   const load = useCallback(async () => {
     const sb = getSupabase();
@@ -65,6 +68,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (isPublic) return;
     load();
     const sb = getSupabase();
     const sub = sb?.auth.onAuthStateChange((event) => {
@@ -83,6 +87,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     setStatus({ kind: 'signed-out' });
   }, []);
 
+  if (isPublic) return <>{children}</>;
   if (status.kind === 'loading')
     return (
       <div className="loading">

@@ -10,3 +10,7 @@ export * from './edit';
 export * from './fonts';
 export * from './mockups';
 export * from './decor';
+export * from './find';
+export * from './embed';
+export * from './collab';
+export * from './client';

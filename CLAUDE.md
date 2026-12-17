@@ -37,10 +37,13 @@ e-commerce), with **design services** as optional add-ons.
   - `player/main.tsx` + `app/player/bundle/route.ts` + `lib/exportDeck.ts` — "Download for client": esbuild bundles a
     present-only player; the export inlines it, the fonts, images and a scrubbed deck (shown slides only, no research,
     brief or addedBy) into one offline HTML file. The sample deck is stubbed out of that bundle: keep it that way.
+  - `components/deck/Player.tsx` — the present-only player (keys, swipe, click steps, full screen), shared by the client
+    export (`player/main.tsx`) and share links (`app/p/[token]/page.tsx`, no sign-in: `AuthGate` skips `/p/`).
 - `apps/api` — NestJS 11. Modules: `supabase` (global client, secret key), `mockups` (mockup library CRUD), `decks` (Supabase store, JSON-file
   fallback when Supabase isn't configured; first run imports `data/decks/*.json`), `assets` (image uploads →
   Storage bucket `assets`), `references` (library CRUD, Playwright screenshots, section pick + crop with sharp),
-  `activity` (dashboard feed), `works` (works library CRUD), `ai` (Claude: edit-element, edit-slide, pickSection, `json()` structured outputs,
+  `activity` (dashboard feed), `works` (works library CRUD), `collab` (brand kits, comments, share links + view stats, Unsplash proxy; needs
+  Supabase, answers 503 otherwise), `ai` (Claude: edit-element, edit-slide, pickSection, `json()` structured outputs,
   `research()` with web search), `builder` (deck builder: site inspect, research jobs, generate jobs), `settings`.
 - `supabase/migrations` — SQL, applied in order by `npm run db:migrate` (needs `SUPABASE_DB_URL`). Newer Supabase
   projects don't auto-grant table access: every new table needs an explicit `grant ... to service_role`.
@@ -58,7 +61,8 @@ npm run dev:web   # :3000
 npm run db:migrate                     # apply supabase/migrations
 npm run browsers -w @pm-deck/api       # one-time: Chromium for reference screenshots
 ```
-Env: `apps/api/.env` (ANTHROPIC_API_KEY, CLAUDE_MODEL, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_DB_URL),
+Env: `apps/api/.env` (ANTHROPIC_API_KEY, CLAUDE_MODEL, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_DB_URL,
+UNSPLASH_ACCESS_KEY for photo search),
 `apps/web/.env.local` (NEXT_PUBLIC_API_URL, NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY).
 ```
 Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `POST /api/decks/doreen-corporate/reset`.
@@ -190,6 +194,31 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   strip actions, new/edit buttons). Admins change roles in Settings → People; the last Admin can't be demoted.
   Without Supabase configured, sign-in is off and everyone is a local admin. The client player has no sign-in
   (the session module is stubbed out of its bundle, like the sample deck).
+- **Presenting & output**: `Slide.notes` (Speaker notes bar under the canvas) and `PresenterView.tsx` (a popup window,
+  React portal + `lib/popup.ts` copying the styles: timer, current / next slide, notes; keys in it drive the deck).
+  PDF = `PrintDeck.tsx`: every shown slide as a 1280×720 page in a popup, then the browser's print (grain is hidden
+  in print: blend modes made Chrome rasterize every page). `clientDeck()` (shared `client.ts`) scrubs a deck for the
+  client (export and share links): no notes, sections, review, brand kit, research, hidden elements.
+- **Editor tools**: Find & replace (`FindReplace.tsx`, shared `find.ts`: texts, buttons, shape texts, keeps `rich`),
+  shortcuts sheet (`?`, `ShortcutsSheet.tsx`), canvas zoom (Ctrl+wheel / Ctrl ± 0, `.stage-scroll`), layers popover
+  (edit bar: order, hide, lock), grouping (`BaseElement.group` id; Ctrl+G / Ctrl+Shift+G, `groupMembers`/`setGroup`;
+  clicking a member selects the group), filmstrip grid view + sections (`Slide.section` starts a named section).
+- **More elements** (free elements, Insert menu): `TableElement` (cells typed in place, Tab adds rows; looks),
+  `ChartElement` (column/bar/line/area/pie/donut SVG, data grid + paste from a spreadsheet), `EmbedElement`
+  (`embedInfo()` in shared `embed.ts`: YouTube nocookie, Vimeo, Loom, Figma, video files, any page; poster in the
+  editor, live iframe only when presenting), QR codes (`ImageElement.qr`, drawn by `lib/qr.ts` as SVG),
+  photos from Unsplash (`StockPhotos.tsx`; API `/stock/*` holds the key, reports downloads, credit goes in `alt`).
+  `sizedByBox(el)` = resized by w + h. Text effects: `TextStyle` shadow / outline / hollow / highlight.
+  Background removal: `lib/bgRemove.ts` runs @imgly/background-removal in the browser (AGPL; model fetched from
+  IMG.LY's CDN on first use), loaded by dynamic import and stubbed out of the player bundle.
+- **Team** (`packages/shared/src/collab.ts`, API `collab`, migration 0010): brand kits (`/brand-kits`, table
+  `brand_kits`; Deck panel → Brand kit applies colors, fonts, logo via `applyKit`, `theme.brandKit` feeds the color
+  pickers); comments (`Collab.tsx`: comment mode = pins on the slide (x/y %) + thread panel, replies, resolve,
+  @mentions from `GET /team`); review status `settings.review` (draft → review → approved / changes, top bar);
+  share links (`share_links`, `/p/<token>`, one per audience; the page reports slide time to
+  `POST /share/:token/views` → `add_share_view`; Share → Stats). Live editing: `useDeckLive` = Supabase Realtime
+  channel `deck:<id>` (presence avatars, "also on this slide", a `saved` broadcast; no deck content goes over it).
+  A teammate's save is pulled when idle, otherwise merged before our next save (`mergeDecks`: 3-way, per slide).
 - **Schema changes**: update `packages/shared`, add a migration step in `normalizeDeck`, keep old decks loading.
 - **Autosave**: slide edits commit after 500ms, DeckEditor queues one PUT at a time (600ms debounce); flush before
   download, delete, restore, tab hide. Save state shows in the top bar.
@@ -228,6 +257,9 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
 - ✅ User ids next to the names (migration 0007): `created_by_id` (decks, deck_versions), `added_by_id`
   (reference_items, works), `actor_id` (activity), from `@Actor()` (`ActorRef {id, name}`). A deck's creator id is
   server-owned: saves keep the stored one, whatever the client sends; restores keep it too.
+- ✅ Canva parity: notes + presenter view, PDF, find & replace, shortcuts, zoom, layers, grouping, sections + grid,
+  text effects, QR, tables, charts, video / embeds, Unsplash photos, background removal, brand kits, comments +
+  approvals, share links + viewer analytics, live presence + merge. Not done: curved text, AI image generation.
 - ⏭ Next: MCP server.
 - Later: MCP server so PMs can
   generate decks from their own Claude (decks appear on the dashboard as "<PM> generated a deck

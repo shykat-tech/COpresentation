@@ -22,6 +22,32 @@ export function walkElements(node: ContentNode, fn: (el: DeckElement, path: stri
     for (const [k, v] of Object.entries(node)) walkElements(v as ContentNode, fn, path ? `${path}.${k}` : k);
 }
 
+// ---------- Groups ----------
+
+/** Paths of every element in the same group as the element at `path` (itself included); [] when it has none. */
+export function groupMembers(content: Content, path: string): string[] {
+  const el = getAt(content, path);
+  const id = isElement(el) ? el.group : undefined;
+  if (!id) return [];
+  const out: string[] = [];
+  walkElements(content, (e, p) => e.group === id && out.push(p));
+  return out;
+}
+
+/** Puts the elements at `paths` in one new group (or takes them out of any group when `id` is null). */
+export function setGroup(content: Content, paths: string[], id: string | null): Content {
+  let next = content;
+  for (const p of paths) {
+    const el = getAt(next, p);
+    if (!isElement(el)) continue;
+    const copy = { ...el } as DeckElement;
+    if (id) copy.group = id;
+    else delete copy.group;
+    next = setAt(next, p, copy);
+  }
+  return next;
+}
+
 // ---------- Items (cards, steps, stats… = entries of an array in the content) ----------
 
 export interface ItemLevel {
@@ -140,7 +166,7 @@ export function styleAllText(content: Content, role: TextElement['role'], style:
 /** Fields that belong to the PM's layout choices, not the element's content: an AI rewrite keeps them. */
 export function keepMeta<T extends DeckElement>(next: T, original: DeckElement): T {
   const out = { ...next } as T;
-  for (const k of ['box', 'hidden', 'show', 'link', 'anim', 'lock'] as const) {
+  for (const k of ['box', 'hidden', 'show', 'link', 'anim', 'lock', 'group'] as const) {
     const v = original[k];
     if (v === undefined) delete (out as DeckElement)[k];
     else (out as unknown as Record<string, unknown>)[k] = v;

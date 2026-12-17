@@ -27,6 +27,7 @@
     "@fontsource/bebas-neue": "^5.3.1",
     "@fontsource/instrument-serif": "^5.3.1",
     "@fontsource/poppins": "^5.1.0",
+    "@imgly/background-removal": "^1.7.0",
     "@pm-deck/shared": "*",
     "@supabase/supabase-js": "^2.120.0",
     "@tiptap/extensions": "^3.35.2",
@@ -37,6 +38,7 @@
     "esbuild": "^0.28.2",
     "lucide-react": "^0.460.0",
     "next": "^15.1.0",
+    "qrcode-generator": "^2.0.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "three": "^0.170.0"

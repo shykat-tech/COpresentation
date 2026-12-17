@@ -8,6 +8,9 @@ const TYPES: Record<string, string> = {
   'image/webp': 'webp',
   'image/gif': 'gif',
   'image/svg+xml': 'svg',
+  // Short clips for video elements (the JSON body limit keeps them under ~18 MB).
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
 };
 const MAX_BYTES = 20 * 1024 * 1024;
 const FOLDERS = new Set(['uploads', 'decks']);
@@ -16,13 +19,13 @@ const FOLDERS = new Set(['uploads', 'decks']);
 export class AssetsService {
   constructor(private readonly supabase: SupabaseService) {}
 
-  /** Upload a `data:image/...;base64,` URL; returns its public URL. */
+  /** Upload a `data:image/...;base64,` (or short `data:video/...`) URL; returns its public URL. */
   async uploadDataUrl(dataUrl: string, folder = 'uploads'): Promise<string> {
     const m = /^data:([a-z0-9.+/-]+);base64,(.+)$/i.exec(dataUrl ?? '');
-    if (!m) throw new BadRequestException('Expected a base64 image data URL');
+    if (!m) throw new BadRequestException('Expected a base64 data URL');
     const type = m[1].toLowerCase();
     const ext = TYPES[type];
-    if (!ext) throw new BadRequestException(`Unsupported image type ${type}`);
+    if (!ext) throw new BadRequestException(`Unsupported file type ${type}`);
     const bytes = Buffer.from(m[2], 'base64');
     if (bytes.length > MAX_BYTES) throw new BadRequestException('Image is larger than 20 MB');
     const safeFolder = FOLDERS.has(folder) ? folder : 'uploads';

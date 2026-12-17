@@ -20,6 +20,12 @@ import type {
   WorkItem,
   MockupInput,
   MockupItem,
+  BrandKit,
+  BrandKitInput,
+  CommentInput,
+  DeckComment,
+  LinkStats,
+  ShareLink,
 } from '@pm-deck/shared';
 import { accessToken, SESSION_ENDED } from './session';
 
@@ -59,6 +65,19 @@ const qs = (params: Record<string, string | number | undefined>) => {
 };
 
 export type { DeckSummary };
+
+export interface StockPhoto {
+  id: string;
+  thumb: string;
+  src: string;
+  width: number;
+  height: number;
+  alt: string;
+  author: string;
+  authorUrl: string;
+  download: string;
+  color?: string;
+}
 
 export interface AiSettings {
   provider: string;
@@ -149,6 +168,42 @@ export const api = {
   updateMockup: (id: string, patch: MockupInput) =>
     request<MockupItem>(`/mockups/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
   deleteMockup: (id: string) => request<{ ok: true }>(`/mockups/${id}`, { method: 'DELETE' }),
+
+  // Team: names for @mentions and reviewers.
+  team: () => request<{ id: string; name: string; role: Role }[]>('/team'),
+
+  // Brand kits
+  listBrandKits: () => request<BrandKit[]>('/brand-kits'),
+  createBrandKit: (input: BrandKitInput) => request<BrandKit>('/brand-kits', { method: 'POST', body: JSON.stringify(input) }),
+  updateBrandKit: (id: string, input: BrandKitInput) =>
+    request<BrandKit>(`/brand-kits/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
+  deleteBrandKit: (id: string) => request<{ ok: true }>(`/brand-kits/${id}`, { method: 'DELETE' }),
+
+  // Comments
+  listComments: (deckId: string) => request<DeckComment[]>(`/decks/${encodeURIComponent(deckId)}/comments`),
+  addComment: (deckId: string, input: CommentInput) =>
+    request<DeckComment>(`/decks/${encodeURIComponent(deckId)}/comments`, { method: 'POST', body: JSON.stringify(input) }),
+  updateComment: (deckId: string, id: string, patch: { resolved?: boolean; body?: string }) =>
+    request<DeckComment>(`/decks/${encodeURIComponent(deckId)}/comments/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  deleteComment: (deckId: string, id: string) =>
+    request<{ ok: true }>(`/decks/${encodeURIComponent(deckId)}/comments/${id}`, { method: 'DELETE' }),
+
+  // Share links + viewer analytics
+  listLinks: (deckId: string) => request<ShareLink[]>(`/decks/${encodeURIComponent(deckId)}/links`),
+  createLink: (deckId: string, label: string) =>
+    request<ShareLink>(`/decks/${encodeURIComponent(deckId)}/links`, { method: 'POST', body: JSON.stringify({ label }) }),
+  updateLink: (deckId: string, id: string, patch: { active?: boolean; label?: string }) =>
+    request<ShareLink>(`/decks/${encodeURIComponent(deckId)}/links/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  deleteLink: (deckId: string, id: string) =>
+    request<{ ok: true }>(`/decks/${encodeURIComponent(deckId)}/links/${id}`, { method: 'DELETE' }),
+  linkStats: (deckId: string, id: string) => request<LinkStats>(`/decks/${encodeURIComponent(deckId)}/links/${id}/stats`),
+  openShare: (token: string) => request<{ deck: Deck; linkId: string }>(`/share/${encodeURIComponent(token)}`),
+
+  // Stock photos (Unsplash, through the API)
+  stockStatus: () => request<{ unsplash: boolean }>('/stock/status'),
+  stockSearch: (q: string, page = 1, orientation?: string) =>
+    request<{ total: number; results: StockPhoto[] }>(`/stock/search${qs({ q, page, orientation })}`),
+  stockUse: (download: string) => request<{ ok: true }>('/stock/use', { method: 'POST', body: JSON.stringify({ download }) }),
   listWorks: () => request<WorkItem[]>('/works'),
   addWork: (body: WorkInput) => request<WorkItem>('/works', { method: 'POST', body: JSON.stringify(body) }),
   updateWork: (id: string, patch: WorkInput) =>

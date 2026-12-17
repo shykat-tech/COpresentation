@@ -1,5 +1,6 @@
 'use client';
 
+import { applyKit, useBrandKits } from '@/lib/brandKits';
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Check, ChevronDown, Code2, Copy, Eye, EyeOff, ImageUp, Loader2, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 import { CheckCard, FontSelect, Slider, Switch } from '@/components/controls';
@@ -160,6 +161,7 @@ export function DeckPanel({
         <Row label="Client logo" hint="Shown on the cover, the contact slide and the dashboard.">
           <ClientLogo deck={deck} onDeck={onDeck} />
         </Row>
+        <BrandKitRow deck={deck} onDeck={onDeck} />
         <Row label="Brand color" hint="Used by Brand page themes and Client brand accents.">
           <div className="color-row">
             <input
@@ -1088,5 +1090,50 @@ function ClientLogo({ deck, onDeck }: { deck: Deck; onDeck: (next: Deck) => void
       </div>
       {error && <small className="editbar-error">{error}</small>}
     </>
+  );
+}
+
+/** Apply a brand kit (library) to the deck: brand color, fonts, client logo, color swatches. */
+function BrandKitRow({ deck, onDeck }: { deck: Deck; onDeck: (d: Deck) => void }) {
+  const kits = useBrandKits();
+  const current = deck.theme.brandKit;
+  return (
+    <Row
+      label="Brand kit"
+      hint={
+        current
+          ? `Using ${current.name}: its colors show in the color pickers.`
+          : 'Colors, fonts and logo from a brand kit in one click.'
+      }
+    >
+      <div className="kit-pick">
+        <select
+          className="field"
+          value={current?.id ?? ''}
+          onChange={(e) => {
+            const kit = kits?.find((k) => k.id === e.target.value);
+            if (kit) onDeck(applyKit(deck, kit));
+            else if (!e.target.value) onDeck({ ...deck, theme: { ...deck.theme, brandKit: undefined } });
+          }}
+        >
+          <option value="">{kits === null ? 'Loading…' : kits.length ? 'No brand kit' : 'No brand kits yet'}</option>
+          {kits?.map((k) => (
+            <option key={k.id} value={k.id}>
+              {k.name}
+            </option>
+          ))}
+        </select>
+        {current && (
+          <span className="kit-pick-dots">
+            {current.colors.slice(0, 5).map((c) => (
+              <span key={c} style={{ background: c }} />
+            ))}
+          </span>
+        )}
+        <a className="tool-btn" href="/brand-kits" target="_blank" rel="noreferrer" title="Make or edit brand kits">
+          Manage
+        </a>
+      </div>
+    </Row>
   );
 }

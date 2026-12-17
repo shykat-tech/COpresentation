@@ -10,7 +10,7 @@ import {
   type Ref,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { isDecorPath, withBox, type DeckElement, type ElementBox, type TextElement } from '@pm-deck/shared';
+import { isDecorPath, sizedByBox, withBox, type DeckElement, type ElementBox, type TextElement } from '@pm-deck/shared';
 import { cls } from './elements';
 
 /** Slide width (px) from which element boxes apply; keep in step with the container query in globals.css. */
@@ -414,7 +414,7 @@ export function Transformer({
         const nw = Math.max(W * 0.02, g0.w + hx * ldx);
         const f = nw / g0.w;
         let el1: DeckElement;
-        if (el0.kind === 'shape') {
+        if (sizedByBox(el0)) {
           // Shapes: sides change one dimension, corners both.
           const nh = Math.max(2, g0.h + hy * ldy);
           el1 = withBox(el0, { ...b0, w: (nw / W) * 100, h: (nh / H) * 100 });
@@ -511,7 +511,7 @@ export function Transformer({
   const wide = geo.W >= BOX_MIN_WIDTH && !locked;
   const rot = element.box?.rotate ?? 0;
   const handles =
-    element.kind === 'shape'
+    sizedByBox(element)
       ? HANDLES_SHAPE
       : scaled(element, path)
         ? HANDLES_S
@@ -619,6 +619,8 @@ export function Transformer({
           // A shape takes text: double-click types into it.
           else if (element.kind === 'shape' && element.shape !== 'line')
             onTypeAt(`${path}.text`, { x: e.clientX, y: e.clientY });
+          // A table: double-click types into the cell under the pointer.
+          else if (element.kind === 'table') onTypeAt(path, { x: e.clientX, y: e.clientY });
         }}
       >
         {wide && !typing && (
