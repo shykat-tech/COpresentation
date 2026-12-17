@@ -32,7 +32,9 @@ import '@fontsource/instrument-serif/400.css';
 import '@fontsource/instrument-serif/400-italic.css';
 import './globals.css';
 import { AuthGate } from '@/lib/auth';
+import { DialogHost } from '@/lib/dialog';
 import { AnimatedFavicon } from '@/components/app/AnimatedFavicon';
+import { THEME_BOOT } from '@/lib/theme';
 
 export const metadata: Metadata = {
   title: 'COpresentation · COdesign',
@@ -42,7 +44,10 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#0a0a0b',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#e8e7e3' },
+    { media: '(prefers-color-scheme: dark)', color: '#0f0f11' },
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -50,9 +55,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     // Browser extensions (e.g. ColorZilla adds cz-shortcut-listen) inject attributes on
     // <html>/<body> before React loads; ignore those attribute-only mismatches.
     <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* Light / dark before the first paint (lib/theme.ts) */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+      </head>
       <body suppressHydrationWarning>
         <AnimatedFavicon />
         <AuthGate>{children}</AuthGate>
+        <DialogHost />
       </body>
     </html>
   );

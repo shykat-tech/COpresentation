@@ -12,7 +12,7 @@ import {
   Post,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { MOCKUP_DEVICES, type MockupDevice, type MockupInput, type MockupItem } from '@pm-deck/shared';
+import { MAX_SCENE_SCREENS, MOCKUP_DEVICES, type MockupDevice, type MockupInput, type MockupItem, type SceneScreen } from '@pm-deck/shared';
 import { Actor, type ActorRef } from '../common/actor';
 import { SupabaseService } from '../supabase/supabase.service';
 
@@ -25,6 +25,7 @@ interface Row {
   h: number;
   quad: [number, number][];
   screen: number;
+  more: SceneScreen[] | null;
   added_by: string;
   added_by_id: string | null;
   created_at: string;
@@ -34,6 +35,17 @@ interface Row {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DEVICES = new Set(MOCKUP_DEVICES.map((d) => d.value));
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** Four corners as fractions of the photo; a little outside the photo is fine (a screen cut by the edge). */
+function cleanQuad(q: unknown): [number, number][] {
+  if (!Array.isArray(q) || q.length !== 4 || !q.every((p) => Array.isArray(p) && p.length === 2 && p.every((n) => finite(n) && n >= -0.5 && n <= 1.5)))
+    throw new BadRequestException('Each screen needs four corners');
+  return (q as [number, number][]).map(([x, y]) => [+x.toFixed(5), +y.toFixed(5)] as [number, number]);
+}
+function cleanRatio(v: unknown): number {
+  if (!finite(v) || v < 0.1 || v > 10) throw new BadRequestException('Screen shape is out of range');
+  return v;
+}
 
 /** Keep only known fields with sane values. */
 export function cleanMockup(input: MockupInput): Partial<Row> {
@@ -51,16 +63,15 @@ export function cleanMockup(input: MockupInput): Partial<Row> {
     if (!finite(v) || v < 16 || v > 20000) throw new BadRequestException('Photo size is missing');
     out[k] = Math.round(v);
   }
-  if (input.quad !== undefined) {
-    const q = input.quad;
-    // Four corners as fractions of the photo; a little outside the photo is fine (a screen cut by the edge).
-    if (!Array.isArray(q) || q.length !== 4 || !q.every((p) => Array.isArray(p) && p.length === 2 && p.every((n) => finite(n) && n >= -0.5 && n <= 1.5)))
-      throw new BadRequestException('The screen needs four corners');
-    out.quad = q.map(([x, y]) => [+x.toFixed(5), +y.toFixed(5)] as [number, number]);
-  }
-  if (input.screen !== undefined) {
-    if (!finite(input.screen) || input.screen < 0.1 || input.screen > 10) throw new BadRequestException('Screen shape is out of range');
-    out.screen = input.screen;
+  if (input.quad !== undefined) out.quad = cleanQuad(input.quad);
+  if (input.screen !== undefined) out.screen = cleanRatio(input.screen);
+  if (input.more !== undefined) {
+    if (!Array.isArray(input.more) || input.more.length > MAX_SCENE_SCREENS - 1) throw new BadRequestException(`At most ${MAX_SCENE_SCREENS} screens`);
+    out.more = input.more.map((m) => ({
+      quad: cleanQuad(m?.quad),
+      screen: cleanRatio(m?.screen),
+      device: (DEVICES.has(m?.device) ? m.device : 'other') as MockupDevice,
+    }));
   }
   return out;
 }
@@ -82,6 +93,7 @@ export class MockupsService {
     h: r.h,
     quad: r.quad,
     screen: r.screen,
+    ...(r.more?.length ? { more: r.more } : {}),
     addedBy: r.added_by,
     ...(r.added_by_id ? { addedById: r.added_by_id } : {}),
     createdAt: r.created_at,

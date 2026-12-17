@@ -17,10 +17,22 @@ e-commerce), with **design services** as optional add-ons.
     canvas + `SlideStrip.tsx` (filmstrip: drag reorder, menu) in the middle; `AddSlideDialog.tsx` (`slideTemplates.ts`),
     `HistoryDrawer.tsx` (versions). Hovering the gap between two thumbnails shows + (blank slide or a template, at
     that spot). Block `blank` (`blankSlide()` in shared) = an empty canvas of free elements. `Thumb.tsx` = the real SlideView scaled from 1280×720 (`still`: no WebGL).
-    Look = "floating islands" (globals.css "EDITOR THEME · FLOATING ISLANDS", last section, scoped to `.editor`): top-bar
-    clusters, panels, edit bar (centred pill) and filmstrip are separate rounded islands over a dotted stage; numbered
-    panel sections via CSS counters. No backdrop-filter on islands (it would trap the dialogs opened inside them).
-    Below 1440px the left panel floats over the canvas, below 1100px the right one too (canvas stays ≥ 720px).
+    Look = "neutral blocks" (globals.css "EDITOR · NEUTRAL BLOCKS", near the end; the older "FLOATING ISLANDS" section
+    above it still holds the island basics): each side panel is a full-height column of separate numbered blocks
+    (`Section` in ControlPanel = one `.psec` card with a title + `sub` line; `Group` = a titled group inside it; class
+    `panel-blocks`): left Client & brand · Look & type · Audience & content, right Slide (name, actions, Layout, Cards)
+    · Appearance · Background scene. The top bar sits over the canvas column only (inside `.stage-col`; labels drop by
+    container query). The edit bar stays on one line (up to the canvas column's width): `fit` in EditBar steps through
+    `is-tidy` (secondary labels go) → `is-compact` (icons only) → `is-folded` (the last tools get `data-over` and sit
+    behind the ≫ "More tools" button, which shows them on a second row; they stay in place so their pop-ups work).
+    No backdrop-filter on islands (it would trap the dialogs opened inside them). Below 1440px the left panel floats over
+    the canvas, below 1100px the right one too (canvas stays ≥ 720px). Panels are 352px (320px below 1700px).
+  - **Light / dark** (`lib/theme.ts`, `components/app/ThemeToggle.tsx` in the editor top bar and the side nav):
+    `<html data-theme>`, set before the first paint by `THEME_BOOT` in `app/layout.tsx`, kept in localStorage
+    (`co-theme`), else the system setting. Chrome colors come only from the `:root` tokens (`--ui-*`; dark default,
+    `[data-theme='light']` overrides): overlays `rgb(var(--tint) / a)`, the accent `--ui-accent` / `rgb(var(--hl) / a)`
+    (off-white on dark, charcoal on light), shadows `calc(a * var(--shade))`. No glows. Slides, presenting, the
+    presenter view and overlays on pictures keep fixed colors. New chrome CSS: use the tokens, never raw colors.
   - `components/deck/theme.ts` — per-slide colors (surface → bg/fg/card/accent, scene colors).
   - `components/deck/ImmersiveBackdrop.tsx` — live scenes: full-screen shaders: aurora, silk, mesh, drift (long-exposure
     hills in the wind), halo (glowing ring, distortable). Each shader
@@ -75,10 +87,13 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
 - **Text styles**: `TextElement.style` {scale, color, weight, italic, upper, font, align, gradient}.
   Size works through `--ts`; every text rule sets `--fs` and uses `calc(var(--fs) * var(--ts, 1))`.
   Gradient headings use `-webkit-text-fill-color` + `--tc` and need bottom padding (descenders).
+  Shift+Enter = a line break in any text (Enter finishes typing); kept as "\n" in `value`, shown by `.t { white-space: pre-line }`.
 - **Free placement (Canva-style, hybrid)**: the block layout is the base; any element may carry `box`
   {x, y (% of slide), w (% width), scale, rotate, z, opacity} on top of it (`cleanBox`/`withBox` in shared).
   `Transformer.tsx` draws the selection frame (move / resize / rotate, snap guides); click selects + drags,
-  double-click types; double-click a text box's side handle / edge = width fits the text (Figma auto width, `fitWidth`:
+  double-click types; dragging from an empty spot draws a selection box (`dragSelect` in SlideView: everything it touches,
+  as whole blocks: a card rather than the texts inside it; Shift adds; the slide has no browser text highlighting
+  while editing, only inside the text being typed); double-click a text box's side handle / edge = width fits the text (Figma auto width, `fitWidth`:
   max-content width, text kept in place). Boxes apply only at slide widths ≥ 720px (container query; `BOX_MIN_WIDTH`), narrower
   slides reflow and ignore them. Edits keep an undo/redo history per slide draft. A pointerdown outside the slide (not in edit bar, Ask AI, rulers,
   panels, dialogs, menus) clears the selection, the background's too. AI edits must keep `box`.
@@ -140,8 +155,15 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   points (fractions of the photo) in `DEVICE_SCENES`.
   **Mockup library** (`/mockups`, table `mockups`, migration 0009, `apps/api/src/mockups`): PMs upload a PNG/WebP with
   a see-through screen; `findScreen` (`lib/mockups.ts`) finds it (largest inner transparent area → corners, sides
-  refined by line fits so rounded phone screens and camera cut-outs don't skew it); `MockupEditor.tsx` = drag / nudge
-  corners, Turn, device + `SCREEN_SHAPES`, live preview. A picture using one stores a copy in `ImageElement.mockup`
+  refined by line fits so rounded phone screens and camera cut-outs don't skew it); A photo without a see-through screen (any PNG / WebP / JPEG): `POST /ai/find-screen`
+  (`AiService.findScreen`, Claude vision, corners in pixels of a ≤1568 px copy) → `snapScreen` snaps each side to the
+  screen's edge (innermost strong edge, line agreed by most points) → saved with the screen erased (`eraseScreen`,
+  rounded per device, through the corners' perspective). **Several screens** (a laptop + a phone): `findScreens` /
+  the AI return every screen; screen 1 = the scene's own quad/screen/device, the others `DeviceScene.more`
+  (`SceneScreen[]`, ≤ `MAX_SCENE_SCREENS`, column `more`, migration 0011; `sceneScreens()` lists all). On a slide
+  screen 1 shows `el.src`, screen n+1 `ImageElement.screens[n]` (`ScreenPicture`; empty = repeats screen 1): edit bar
+  "Screens", or drop a file onto that screen (`.scene-screen[data-screen]`). `MockupEditor.tsx` = screen chips, drag /
+  nudge corners, Turn, device + `SCREEN_SHAPES` per screen, live preview. A picture using one stores a copy in `ImageElement.mockup`
   (`sceneCopy`); `sceneOf(frame, el.mockup)` resolves built-ins first. Deleting from the library never breaks a deck.
   `ImageElement.mockupLook` (`MockupLook`, `cleanMockupLook`, presets `MOCKUP_LOOKS`; edit bar "Look"): edge fade
   (CSS mask: sides / edges / round), frame shape (photo covers it), zoom + focus, photo brightness (screen keeps its own).
@@ -210,7 +232,8 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   photos from Unsplash (`StockPhotos.tsx`; API `/stock/*` holds the key, reports downloads, credit goes in `alt`).
   `sizedByBox(el)` = resized by w + h. Text effects: `TextStyle` shadow / outline / hollow / highlight.
   Background removal: `lib/bgRemove.ts` runs @imgly/background-removal in the browser (AGPL; model fetched from
-  IMG.LY's CDN on first use), loaded by dynamic import and stubbed out of the player bundle.
+  IMG.LY's CDN on first use), loaded by dynamic import and stubbed out of the player bundle. While it runs,
+  `CutProgress.tsx` overlays the picture (model download %, then processing; then a checkerboard reveal wipe).
 - **Team** (`packages/shared/src/collab.ts`, API `collab`, migration 0010): brand kits (`/brand-kits`, table
   `brand_kits`; Deck panel → Brand kit applies colors, fonts, logo via `applyKit`, `theme.brandKit` feeds the color
   pickers); comments (`Collab.tsx`: comment mode = pins on the slide (x/y %) + thread panel, replies, resolve,
@@ -220,6 +243,9 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   channel `deck:<id>` (presence avatars, "also on this slide", a `saved` broadcast; no deck content goes over it).
   A teammate's save is pulled when idle, otherwise merged before our next save (`mergeDecks`: 3-way, per slide).
 - **Schema changes**: update `packages/shared`, add a migration step in `normalizeDeck`, keep old decks loading.
+- **Dialogs & errors**: `lib/dialog.tsx` = `notify()` / `await confirmDialog()` (modal, `DialogHost` in
+  `app/layout.tsx`); never `window.confirm` / `alert` or inline AI errors. Claude API failures (out of credits, bad key,
+  overloaded…) become readable messages via `claudeError` / the global `ClaudeErrorFilter` (`api/src/ai/claude-errors.ts`).
 - **Autosave**: slide edits commit after 500ms, DeckEditor queues one PUT at a time (600ms debounce); flush before
   download, delete, restore, tab hide. Save state shows in the top bar.
 - **Version history**: table `deck_versions` (migration 0005; file store under `data/decks/versions` otherwise).

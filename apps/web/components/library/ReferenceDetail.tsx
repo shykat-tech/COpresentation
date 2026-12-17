@@ -6,6 +6,7 @@ import type { ReferenceItem, ReferencePatch, SectionBox, ServiceLine } from '@pm
 import { api } from '@/lib/api';
 import { prepareImage } from '@/lib/images';
 import { RefThumb, Stars } from './parts';
+import { confirmDialog } from '@/lib/dialog';
 
 interface Props {
   item: ReferenceItem;
@@ -263,7 +264,7 @@ export function ReferenceDetail({ item, onChange, onDelete, onClose }: Props) {
   };
 
   const remove = async () => {
-    if (!window.confirm(`Delete ${item.siteName} from the library? Decks that already use it keep their image.`)) return;
+    if (!(await confirmDialog({ title: `Delete ${item.siteName}?`, message: 'It leaves the reference library. Decks that already use it keep their image.', confirmLabel: 'Delete reference' }))) return;
     setBusy('delete');
     try {
       await api.deleteReference(item.id);

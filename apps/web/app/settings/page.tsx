@@ -6,6 +6,7 @@ import { ArrowLeft, CheckCircle2, CircleAlert, Loader2, Lock, UserRound } from '
 import { ROLES, type Role, type UserProfile } from '@pm-deck/shared';
 import { api, type AiSettings } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { confirmDialog } from '@/lib/dialog';
 
 export default function SettingsPage() {
   const [ai, setAi] = useState<AiSettings | null>(null);
@@ -129,7 +130,7 @@ function UsersCard() {
     if (
       u.id === me.id &&
       role !== 'admin' &&
-      !window.confirm('Give up your own Admin role? You won’t be able to change roles any more.')
+      !(await confirmDialog({ title: 'Give up your own Admin role?', message: 'You won’t be able to change anyone’s role any more, including your own.', confirmLabel: 'Give it up' }))
     )
       return;
     setBusy(u.id);

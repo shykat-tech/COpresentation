@@ -11,6 +11,7 @@ export interface PickedPhoto {
   alt: string;
 }
 
+const UNSPLASH = 'https://unsplash.com/?utm_source=copresentation&utm_medium=referral';
 const SUGGEST = ['Office', 'Team meeting', 'Technology', 'Abstract', 'Architecture', 'Nature', 'Food', 'Shopping'];
 
 /** Unsplash search (through the API, which holds the key). Picking a photo reports the download to Unsplash, as their guidelines ask. */
@@ -76,7 +77,13 @@ export function StockPhotoDialog({ onPick, onClose, initial = '' }: { onPick: (p
         <header className="modal-head">
           <div>
             <h2>Photos</h2>
-            <p>Free to use from Unsplash. The photographer is credited in the picture’s description.</p>
+            <p>
+              Free photos from{' '}
+              <a href={UNSPLASH} target="_blank" rel="noreferrer">
+                Unsplash
+              </a>
+              . The photographer’s credit is kept with the picture.
+            </p>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
             <X size={18} />
@@ -125,19 +132,27 @@ export function StockPhotoDialog({ onPick, onClose, initial = '' }: { onPick: (p
               {error && <p className="notice">{error}</p>}
               <div className="stock-grid">
                 {items.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    className="stock-item"
-                    style={{ background: p.color, aspectRatio: `${p.width} / ${p.height}` }}
-                    onClick={() => pick(p)}
-                    title={p.alt || 'Use this photo'}
-                  >
-                    <img src={p.thumb} alt={p.alt} loading="lazy" />
-                    <span className="stock-credit">
-                      {p.author}
-                    </span>
-                  </button>
+                  <figure key={p.id} className="stock-cell">
+                    <button
+                      type="button"
+                      className="stock-item"
+                      style={{ background: p.color }}
+                      onClick={() => pick(p)}
+                      title={p.alt || 'Use this photo'}
+                    >
+                      <img src={p.thumb} alt={p.alt} loading="lazy" />
+                    </button>
+                    <figcaption className="stock-credit">
+                      Photo by{' '}
+                      <a href={p.authorUrl} target="_blank" rel="noreferrer">
+                        {p.author}
+                      </a>{' '}
+                      on{' '}
+                      <a href={UNSPLASH} target="_blank" rel="noreferrer">
+                        Unsplash
+                      </a>
+                    </figcaption>
+                  </figure>
                 ))}
               </div>
               {busy && (

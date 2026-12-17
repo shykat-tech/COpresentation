@@ -16,6 +16,7 @@ import { uploadFile } from '@/lib/images';
 import { LAYOUTS } from '@/components/deck/layouts';
 import { cls } from '@/components/deck/elements';
 import { CoverMini, GalleryMini } from './LayoutMini';
+import { confirmDialog } from '@/lib/dialog';
 
 type Draft = Required<WorkInput>;
 
@@ -199,8 +200,8 @@ export function WorkEditor({
     setDirty(true);
   };
 
-  const close = () => {
-    if (dirty && !window.confirm('Close without saving your changes?')) return;
+  const close = async () => {
+    if (dirty && !(await confirmDialog({ title: 'Close without saving?', message: 'Your changes to this work are lost.', confirmLabel: 'Discard changes', cancelLabel: 'Keep editing' }))) return;
     onClose();
   };
   useEffect(() => {
@@ -247,7 +248,7 @@ export function WorkEditor({
   };
 
   const remove = async () => {
-    if (!work || !window.confirm(`Delete ${work.name} from the works library? Decks that already show it keep their slides.`)) return;
+    if (!work || !(await confirmDialog({ title: `Delete ${work.name}?`, message: 'It leaves the works library. Decks that already show it keep their slides.', confirmLabel: 'Delete work' }))) return;
     setBusy('delete');
     try {
       await api.deleteWork(work.id);
@@ -362,8 +363,8 @@ export function WorkEditor({
                 <button
                   type="button"
                   className="tool-btn"
-                  onClick={() => {
-                    if (g.images.length && !window.confirm('Remove this gallery page?')) return;
+                  onClick={async () => {
+                    if (g.images.length && !(await confirmDialog({ title: 'Remove this gallery page?', message: 'Its pictures are taken out of this work.', confirmLabel: 'Remove' }))) return;
                     set({ galleries: draft.galleries.filter((x) => x.id !== g.id) });
                   }}
                 >

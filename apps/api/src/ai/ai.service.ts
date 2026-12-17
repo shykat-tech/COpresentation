@@ -1,3 +1,4 @@
+import { MAX_SCENE_SCREENS, type MockupDevice } from '@pm-deck/shared';
 import { BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import Anthropic from '@anthropic-ai/sdk';
 import {
@@ -396,6 +397,77 @@ Return ONLY JSON: {"index": <number>, "label": "<2-5 word section name, e.g. Imm
     return { notes: notes.trim(), sources: [...sources].map(([url, title]) => ({ url, title })) };
   }
 
+  /**
+   * Find the screen in a device photo whose screen isn't see-through (mockup library). Claude looks at the photo
+   * and answers the screen's four corners in pixels of the picture as sent; the browser then snaps them to the
+   * screen's edges and erases the screen. Answers fractions of the photo, clockwise from the screen's top-left.
+   */
+  async findScreen(req: FindScreenRequest): Promise<FindScreenResult> {
+    const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(req?.image ?? ''));
+    if (!m) throw new BadRequestException('Send the photo as a JPEG, PNG or WebP picture');
+    if (m[2].length > 6_000_000) throw new BadRequestException('The photo is too large; send it at most 1568 px wide');
+    const w = Math.round(Number(req.width));
+    const h = Math.round(Number(req.height));
+    if (!(w > 0 && h > 0 && w <= 4000 && h <= 4000)) throw new BadRequestException('Give the picture’s width and height');
+    const point = { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'], additionalProperties: false };
+    type P = { x: number; y: number };
+    const ans = await this.json<{
+      screens: { device: MockupDevice; topLeft: P; topRight: P; bottomRight: P; bottomLeft: P }[];
+      note: string;
+    }>({
+      system: FIND_SCREEN_SYSTEM,
+      effort: 'high',
+      maxTokens: 6000,
+      schema: {
+        type: 'object',
+        properties: {
+          screens: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                device: { type: 'string', enum: ['phone', 'tablet', 'laptop', 'desktop', 'watch', 'other'] },
+                topLeft: point,
+                topRight: point,
+                bottomRight: point,
+                bottomLeft: point,
+              },
+              required: ['device', 'topLeft', 'topRight', 'bottomRight', 'bottomLeft'],
+              additionalProperties: false,
+            },
+          },
+          note: { type: 'string' },
+        },
+        required: ['screens', 'note'],
+        additionalProperties: false,
+      },
+      content: [
+        { type: 'image', source: { type: 'base64', media_type: m[1] as 'image/jpeg' | 'image/png' | 'image/webp', data: m[2] } },
+        {
+          type: 'text',
+          text: `This picture is ${w} × ${h} pixels (x to the right, y down, from its top-left). Find every device screen in it and give each one's four corners in these pixels.`,
+        },
+      ],
+    });
+    const ok = (p: P) => Number.isFinite(p?.x) && Number.isFinite(p?.y);
+    const area = (q: [number, number][]) => Math.abs(q.reduce((t, p, i) => t + p[0] * q[(i + 1) % 4][1] - q[(i + 1) % 4][0] * p[1], 0)) / 2;
+    const screens = (Array.isArray(ans.screens) ? ans.screens : [])
+      .map((sc) => {
+        const corners = [sc.topLeft, sc.topRight, sc.bottomRight, sc.bottomLeft];
+        if (!corners.every(ok)) return null;
+        const quad = corners.map((p) => [Math.min(1.2, Math.max(-0.2, p.x / w)), Math.min(1.2, Math.max(-0.2, p.y / h))] as [number, number]);
+        return { device: sc.device, quad, area: area(quad) };
+      })
+      // A screen smaller than 0.2% of the photo (or a crossed shape) is not a usable answer.
+      .filter((sc): sc is { device: MockupDevice; quad: [number, number][]; area: number } => !!sc && sc.area >= 0.002)
+      .sort((a, b) => b.area - a.area)
+      .slice(0, MAX_SCENE_SCREENS)
+      .map(({ device, quad }) => ({ device, quad }));
+    const note = ans.note?.trim().slice(0, 300) || undefined;
+    if (!screens.length) return { found: false, screens: [], note: note || 'No screen found in this photo.' };
+    return { found: true, screens, note };
+  }
+
   /** Write (or change) a custom background scene: self-contained HTML that uses the scene API. */
   async scene(req: SceneRequest): Promise<{ html: string; name: string }> {
     const prompt = req?.prompt?.trim();
@@ -444,9 +516,20 @@ Return ONLY JSON: {"index": <number>, "label": "<2-5 word section name, e.g. Imm
 
   /** Accept only safe changes of the same element kind. */
   private validate(original: DeckElement, raw: unknown): DeckElement {
-    if (!isElement(raw) || raw.kind !== original.kind) {
-      throw new BadRequestException('Claude changed the element type');
+    // Claude sometimes wraps the answer ({ element: {...} }) or leaves "kind" out: both mean the same element.
+    let obj = raw as Record<string, unknown> | null;
+    if (obj && typeof obj === 'object' && !('kind' in obj) && obj.element && typeof obj.element === 'object') {
+      obj = obj.element as Record<string, unknown>;
     }
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new BadRequestException('Ask AI gave an answer it can’t use. Try again.');
+    if (obj.kind === undefined) obj = { ...obj, kind: original.kind };
+    if (!isElement(obj) || obj.kind !== original.kind) {
+      const what: Record<string, string> = { text: 'a text', image: 'a picture', button: 'a button', icon: 'an icon', lineart: 'a line drawing', shape: 'a shape', table: 'a table', chart: 'a chart', embed: 'a video' };
+      throw new BadRequestException(
+        `Ask AI changes what’s inside ${what[original.kind] ?? 'this element'}, it can’t turn it into ${what[String(obj.kind)] ?? 'another kind of element'}. Add that from Insert instead, then ask AI to fill it.`,
+      );
+    }
+    raw = obj;
     const r = raw as unknown as Record<string, unknown>;
     const str = (v: unknown, fallback: string) => (typeof v === 'string' ? v : fallback);
     switch (original.kind) {
@@ -538,3 +621,34 @@ Return ONLY JSON: {"index": <number>, "label": "<2-5 word section name, e.g. Imm
     }
   }
 }
+
+export interface FindScreenRequest {
+  /** data: URL of the photo, at most 1568 px on its long side. */
+  image: string;
+  width: number;
+  height: number;
+}
+export interface FindScreenResult {
+  found: boolean;
+  /** Every screen, largest first. Corners as fractions of the photo: top-left, top-right, bottom-right, bottom-left
+   *  of the screen as the device is held. */
+  screens: { device: MockupDevice; quad: [number, number][] }[];
+  note?: string;
+}
+
+const FIND_SCREEN_SYSTEM = `You find the display screens of devices (phones, tablets, laptops, desktop monitors, watches) in a product photo, so a
+designer can lay their own picture onto that screen.
+
+Give the four corners of the screen's visible display area: the lit / glass area where content shows, inside the
+bezel. Not the outer edge of the device, not the bezel, not a reflection. If the screen has rounded corners, give
+where its straight edges would meet (the corner of the rectangle that contains the rounded screen).
+
+Name the corners as the screen is meant to be read: topLeft is the top-left of the content as a person using the
+device would see it, so for a phone lying turned or a laptop seen from an angle, follow the device, not the photo.
+The screen may be tilted or in perspective: then the four corners are not a rectangle, give each one where it is.
+
+Be precise: look at each edge of the screen and place each corner exactly on it, in the pixel coordinates you were
+given. If there are several devices (a laptop and a phone side by side), give every screen, one entry each. Skip
+screens that are tiny, mostly hidden or seen from behind. If there is no device screen in the photo, answer an empty
+list and say what you see in note (one short sentence); otherwise note may stay empty.
+device: what kind of device each screen belongs to.`;

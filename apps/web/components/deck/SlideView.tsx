@@ -23,6 +23,7 @@ import {
   removeItem,
   resolveLayer,
   retarget,
+  sceneOf,
   setAt,
   slideSteps,
   styleAllText,
@@ -52,6 +53,8 @@ import { cardVars } from './cards';
 import { newFreeElement, type InsertKind } from './insert';
 import { ImmersiveBackdrop } from './ImmersiveBackdrop';
 import { backdropProps, slideTheme } from './theme';
+import { CutProgress, type CutWork } from './CutProgress';
+import { notify } from '@/lib/dialog';
 import { CropOverlay } from './CropOverlay';
 import { layoutOf } from './layouts';
 import { BOX_MIN_WIDTH, findNode, Transformer, type TransformerApi } from './Transformer';
@@ -139,8 +142,36 @@ function placeCaret(find: () => HTMLElement | null, spot?: TypeSpot | null, trie
   const sel = window.getSelection();
   // The pointer already made a selection inside the text (a drag): keep it.
   if (sel && !sel.isCollapsed && node.contains(sel.anchorNode) && document.activeElement === node) return;
-  node.focus({ preventScroll: true });
   if (!sel) return;
+  const want = applyCaret(node, sel, spot);
+  // Hold it: a re-render, a save or the browser's own focus handling can still drop the caret at the start of the
+  // text for a few frames after typing starts. Put it back until the person types, clicks or the text goes away.
+  let stop = false;
+  const end = () => {
+    stop = true;
+    window.removeEventListener('pointerdown', end, true);
+    window.removeEventListener('keydown', end, true);
+  };
+  window.addEventListener('pointerdown', end, true);
+  window.addEventListener('keydown', end, true);
+  let frames = 20;
+  const hold = () => {
+    if (stop) return;
+    const now = find();
+    if (!now || !now.isContentEditable || frames-- <= 0) return end();
+    const s = window.getSelection();
+    const at = s && s.rangeCount && now.contains(s.anchorNode) && now.contains(s.focusNode)
+      ? [charOffset(now, s.anchorNode!, s.anchorOffset), charOffset(now, s.focusNode!, s.focusOffset)]
+      : null;
+    if (s && (document.activeElement !== now || !at || at[0] !== want.a || at[1] !== want.b)) applyCaret(now, s, spot);
+    requestAnimationFrame(hold);
+  };
+  requestAnimationFrame(hold);
+}
+
+/** Focus the text and select the spot (a word, or a caret); no spot = caret at the end. Returns the char range. */
+function applyCaret(node: HTMLElement, sel: Selection, spot?: TypeSpot | null): TypeSpot {
+  if (document.activeElement !== node) node.focus({ preventScroll: true });
   const range = document.createRange();
   const from = spot && nodeAt(node, spot.a);
   const to = spot && nodeAt(node, spot.b);
@@ -153,6 +184,8 @@ function placeCaret(find: () => HTMLElement | null, spot?: TypeSpot | null, trie
   }
   sel.removeAllRanges();
   sel.addRange(range);
+  const len = node.textContent?.length ?? 0;
+  return from && to ? { a: spot!.a, b: spot!.b } : { a: len, b: len };
 }
 
 export interface SlideViewProps {
@@ -260,6 +293,10 @@ export interface EditActions {
   duplicateFree: () => void;
   removeFree: () => void;
   insert: (kind: InsertKind, at?: { x: number; y: number }, patch?: Partial<DeckElement>) => void;
+  /** Background removal on a picture: progress and the reveal drawn over it (null = finished). */
+  work: (work: CutWork | null) => void;
+  /** Replace the element at a path (not necessarily the selected one), as one undo step. */
+  setElementAt: (path: string, el: DeckElement) => void;
   setHidden: (hidden: boolean) => void;
   setLock: (lock: ElementLock | undefined) => void;
   isAdmin: boolean;
@@ -385,6 +422,8 @@ export function SlideView({
   const [busy, setBusy] = useState(false);
   /** The element Ask AI is rewriting (glows while it works), and the one it just finished (a short afterglow). */
   const [ai, setAi] = useState<{ paths: string[]; done: boolean } | null>(null);
+  /** Background removal running on a picture (progress, then the reveal). */
+  const [cutWork, setCutWork] = useState<CutWork | null>(null);
   /** Ask AI is working on the whole slide (the slide glows). */
   const [aiSlide, setAiSlide] = useState(false);
   const aiTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -991,7 +1030,11 @@ export function SlideView({
     if (!copySelection()) return false;
     if (selectedItem) itemOp(0, 'remove');
     else if (isFree && !elementLocked) removeFree();
-    else if (!elementLocked) setHidden(true);
+    else if (!elementLocked) {
+      setHidden(true);
+      setSelected(null);
+      setMulti([]);
+    }
     return true;
   };
 
@@ -1008,7 +1051,7 @@ export function SlideView({
           .sort()
           .join();
       if (!Array.isArray(arr) || (arr.length > 0 && fields(arr[0]) !== fields(clip.item))) {
-        setError('That card only pastes into a slide with the same kind of cards.');
+        void notify({ title: 'Can’t paste that card here', message: 'A card only pastes into a slide that has the same kind of cards. Paste it as a free element on an empty spot instead.', tone: 'info' });
         return true;
       }
       replace(appendItem(draftRef.current, clip.array, clip.item));
@@ -1165,6 +1208,13 @@ export function SlideView({
     const hit = dropTarget.current;
     const shape = hit?.classList.contains('el-shape') ? hit.getAttribute('data-path') : null;
     const onImage = hit?.classList.contains('el-image') ? hit.getAttribute('data-path') : null;
+    // A photo mockup with several screens: which screen it was dropped on (0 = the picture itself).
+    const screenNode = hit
+      ? document
+          .elementsFromPoint(e.clientX, e.clientY)
+          .find((n): n is HTMLElement => n instanceof HTMLElement && n.matches('.scene-screen[data-screen]') && hit.contains(n))
+      : undefined;
+    const screenAt = Number(screenNode?.dataset.screen ?? 0);
     markDrop(null);
     if (!file) return;
     e.preventDefault();
@@ -1175,7 +1225,14 @@ export function SlideView({
       const img = onImage ? (getAt(draftRef.current, onImage) as ImageElement | undefined) : undefined;
       if (shape) offerClip(shape, { src }, pt);
       // Dropped on a picture (an empty one, or to swap it): that picture takes it, crop reset.
-      else if (onImage && img?.kind === 'image' && !img.lock) {
+      else if (onImage && img?.kind === 'image' && !img.lock && screenAt > 0) {
+        // One of the further screens: only its picture changes.
+        const more = sceneOf(img.frame, img.mockup)?.more ?? [];
+        const list = Array.from({ length: more.length }, (_, k) => img.screens?.[k] ?? { src: '' });
+        list[screenAt - 1] = { src };
+        update(onImage, { ...img, screens: list });
+        setSelected(onImage);
+      } else if (onImage && img?.kind === 'image' && !img.lock) {
         const { crop: _crop, ...rest } = img;
         update(onImage, { ...rest, src });
         setSelected(onImage);
@@ -1343,6 +1400,8 @@ export function SlideView({
     duplicateFree,
     removeFree,
     insert,
+    work: setCutWork,
+    setElementAt: (path, el) => update(path, el as unknown as ContentNode),
     setHidden,
     setLock,
     isAdmin,
@@ -1489,7 +1548,12 @@ export function SlideView({
         e.preventDefault();
         e.stopImmediatePropagation();
         if (act.free && !locked) act.removeFree();
-        else if (!el.hidden) act.setHidden(true);
+        else if (!el.hidden && !locked) {
+          act.setHidden(true);
+          // Gone from view: drop the selection too (Layers or Ctrl+Z bring it back).
+          setSelected(null);
+          setMulti([]);
+        }
         return;
       }
       if (croppingRef.current && (e.key === 'Escape' || e.key === 'Enter')) {
@@ -1556,7 +1620,7 @@ export function SlideView({
       update(target, next);
       ok = true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'AI request failed');
+      void notify({ title: 'Ask AI couldn’t change this', message: aiError(e) });
     } finally {
       setBusy(false);
       // Done: the glow eases out over the new content; failed: it just stops.
@@ -1565,6 +1629,13 @@ export function SlideView({
         aiTimer.current = setTimeout(() => setAi(null), 1100);
       } else setAi(null);
     }
+  };
+
+  /** A failed AI request, in words a PM can act on. */
+  const aiError = (e: unknown) => {
+    const m = e instanceof Error ? e.message : '';
+    if (!m || /failed to fetch|network/i.test(m)) return 'Couldn’t reach the server. Check your connection and try again.';
+    return m;
   };
 
   /** What the AI knows about the deck besides the slide (shared by element and slide edits). */
@@ -1611,15 +1682,20 @@ export function SlideView({
         changed.push(path);
       }
       // The AI says what it couldn't do (move things, change the background…) in a note.
-      if (!changed.length) setError(res.note || 'AI found nothing to change on this slide. Try saying which text and how.');
+      if (!changed.length)
+        void notify({
+          title: 'Nothing changed',
+          message: res.note || 'Ask AI found nothing to change on this slide. Try saying which text and how, e.g. “make the title shorter”.',
+          tone: 'info',
+        });
       else {
         replace(next);
         setAi({ paths: changed, done: true });
         aiTimer.current = setTimeout(() => setAi(null), 1400);
-        if (res.note) setError(res.note);
+        if (res.note) void notify({ title: 'Done, with a note from Ask AI', message: res.note, tone: 'info' });
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'AI request failed');
+      void notify({ title: 'Ask AI couldn’t change this slide', message: aiError(e) });
     } finally {
       setBusy(false);
       setAiSlide(false);
@@ -1741,8 +1817,73 @@ export function SlideView({
     return () => el.removeEventListener('wheel', onWheel);
   }, [editable]);
 
+  // ---------- drag-select: a box from an empty spot selects every element / card it touches ----------
+  /** The selection box while dragging, in % of the slide. */
+  const [marquee, setMarquee] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  /** The click that ends a drag-select must not clear what it selected. */
+  const skipClick = useRef(false);
+  const dragSelect = (e: ReactPointerEvent<HTMLElement>) => {
+    const slideEl = slideRef.current;
+    if (!editable || e.button !== 0 || !slideEl || !onEmpty(e.target)) return;
+    const rect = slideEl.getBoundingClientRect();
+    e.preventDefault(); // no text highlighting while dragging over the slide
+    const sx = e.clientX;
+    const sy = e.clientY;
+    const keep = e.shiftKey ? [selected, ...multi].filter((p): p is string => !!p) : [];
+    let box: DOMRect | null = null;
+    const move = (ev: PointerEvent) => {
+      if (!box && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return;
+      const x = Math.min(sx, ev.clientX);
+      const y = Math.min(sy, ev.clientY);
+      box = new DOMRect(x, y, Math.abs(ev.clientX - sx), Math.abs(ev.clientY - sy));
+      setMarquee({
+        x: ((x - rect.left) / rect.width) * 100,
+        y: ((y - rect.top) / rect.height) * 100,
+        w: (box.width / rect.width) * 100,
+        h: (box.height / rect.height) * 100,
+      });
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      setMarquee(null);
+      if (!box) return;
+      skipClick.current = true;
+      const b = box;
+      // Everything the box touches (switched-off template pieces and editor chrome don't count)…
+      const hit = Array.from(slideEl.querySelectorAll<HTMLElement>('[data-path]')).filter((n) => {
+        if (n.closest('.xf, .el-off') || !n.getAttribute('data-path')) return false;
+        const r = n.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && r.right > b.left && r.left < b.right && r.bottom > b.top && r.top < b.bottom;
+      });
+      // …as whole blocks: a card is picked, not the texts inside it.
+      const outer = hit.filter((n) => !hit.some((o) => o !== n && o.contains(n)));
+      const paths: string[] = [...keep];
+      for (const n of outer) {
+        const path = n.getAttribute('data-path')!;
+        for (const m of [path, ...groupMembers(draftRef.current, path)]) if (!paths.includes(m)) paths.push(m);
+      }
+      setEditingPath(null);
+      setError(null);
+      if (!paths.length) {
+        setSelected(null);
+        setMulti([]);
+        return;
+      }
+      setBgSel(false);
+      setSelected(paths[0]);
+      setMulti(paths.slice(1));
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+
   const slideClick = (e: ReactMouseEvent<HTMLElement>) => {
     if (!editable) return;
+    if (skipClick.current) {
+      skipClick.current = false;
+      return;
+    }
     const item = itemUnder(e.target);
     if (item) {
       ctx.select(item, e.shiftKey);
@@ -1843,7 +1984,8 @@ export function SlideView({
           onPointerDown={(e) => {
             const item = editable ? itemUnder(e.target) : null;
             if (item) xfRef.current?.start('move', e, item);
-            else dragScene(e);
+            else if (background) dragScene(e);
+            else dragSelect(e);
           }}
           data-slide={slide.id}
         >
@@ -1866,6 +2008,14 @@ export function SlideView({
               onStart={snapshot}
               onLive={(el) => update(selected, el, true)}
               onDone={() => setCropping(null)}
+            />
+          )}
+          {editable && cutWork && <CutProgress slideRef={slideRef} work={cutWork} />}
+          {marquee && (
+            <div
+              className="marquee"
+              style={{ left: `${marquee.x}%`, top: `${marquee.y}%`, width: `${marquee.w}%`, height: `${marquee.h}%` }}
+              aria-hidden
             />
           )}
           {editable && !croppingEl && (

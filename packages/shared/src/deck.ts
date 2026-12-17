@@ -243,6 +243,11 @@ export interface ImageElement extends BaseElement {
    */
   mockup?: DeviceScene;
   /**
+   * Pictures for a photo mockup's further screens (`DeviceScene.more`), in order: screens[0] shows on the second
+   * screen, and so on. `src` stays the first screen's picture. A screen without one repeats `src`.
+   */
+  screens?: ScreenPicture[];
+  /**
    * Mirrored left–right / upside down. A plain picture flips itself; in a photo mockup the device photo flips and the
    * picture on its screen stays readable.
    */
@@ -250,6 +255,12 @@ export interface ImageElement extends BaseElement {
   flipY?: boolean;
   /** How a photo mockup sits on the slide (edge fade, crop, zoom, photo brightness). Only for 'scene:' frames. */
   mockupLook?: MockupLook;
+}
+
+/** The picture on one more screen of a photo mockup. */
+export interface ScreenPicture {
+  src: string;
+  alt?: string;
 }
 
 /** How a photo mockup sits on the slide. Plain CSS (mask, sizes, filter), so exports match. */

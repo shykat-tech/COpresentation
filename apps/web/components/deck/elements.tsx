@@ -376,7 +376,11 @@ export function T({
     if (e.key === 'Escape') {
       cancelled.current = true;
       e.currentTarget.blur();
-    } else if (e.key === 'Enter' && (el.role !== 'body' || !e.shiftKey)) {
+    } else if (e.key === 'Enter' && e.shiftKey && !lineBeforeLast) {
+      // Shift+Enter = a line break, in any text.
+      e.preventDefault();
+      document.execCommand('insertLineBreak');
+    } else if (e.key === 'Enter') {
       e.preventDefault();
       e.currentTarget.blur();
     }
@@ -450,7 +454,7 @@ export function Img({
   if (!ctx.editable && !el.src && (frame ?? el.frame) === 'none') return null;
   return (
     <Selectable p={p} el={el} className={cls('el-image', className, el.fx && 'has-fx', !el.src && 'is-empty')}>
-      <Mockup frame={frame ?? el.frame} scene={el.mockup} look={el.mockupLook} flipX={el.flipX} flipY={el.flipY} src={el.src} alt={el.alt} label={label ?? el.alt} crop={el.crop} fx={el.fx} />
+      <Mockup frame={frame ?? el.frame} scene={el.mockup} screens={el.screens} look={el.mockupLook} flipX={el.flipX} flipY={el.flipY} src={el.src} alt={el.alt} label={label ?? el.alt} crop={el.crop} fx={el.fx} />
     </Selectable>
   );
 }
@@ -624,7 +628,7 @@ export function Mark({ p, className, children }: { p: string; className?: string
   return (
     <Selectable p={p} el={el} className={cls('deco-mark', className, el.src && 'has-pic', el.fx && 'has-fx')}>
       {el.src ? (
-        <Mockup frame={el.frame} scene={el.mockup} look={el.mockupLook} flipX={el.flipX} flipY={el.flipY} src={el.src} alt={el.alt} label={el.alt} crop={el.crop} fx={el.fx} />
+        <Mockup frame={el.frame} scene={el.mockup} screens={el.screens} look={el.mockupLook} flipX={el.flipX} flipY={el.flipY} src={el.src} alt={el.alt} label={el.alt} crop={el.crop} fx={el.fx} />
       ) : (
         children
       )}

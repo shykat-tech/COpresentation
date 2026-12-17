@@ -1,5 +1,5 @@
 import { Body, Controller, Post } from '@nestjs/common';
-import { AiService, EditElementRequest, EditSlideRequest, SceneRequest } from './ai.service';
+import { AiService, EditElementRequest, EditSlideRequest, FindScreenRequest, SceneRequest } from './ai.service';
 
 @Controller('ai')
 export class AiController {
@@ -14,6 +14,12 @@ export class AiController {
   @Post('edit-slide')
   async editSlide(@Body() body: EditSlideRequest) {
     return this.ai.editSlide(body);
+  }
+
+  /** Mockup library: find the screen in a device photo whose screen isn't see-through. */
+  @Post('find-screen')
+  async findScreen(@Body() body: FindScreenRequest) {
+    return this.ai.findScreen(body);
   }
 
   /** Write or change a custom background scene (HTML) from a description. */

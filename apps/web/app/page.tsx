@@ -10,6 +10,7 @@ import { SideNav } from '@/components/app/SideNav';
 import { DeckCard } from '@/components/app/DeckCard';
 import { useAuth } from '@/lib/auth';
 import { ActivityLine, fmtDate } from '@/components/app/ActivityLine';
+import { confirmDialog } from '@/lib/dialog';
 
 type Owner = 'all' | 'mine';
 type Sort = 'edited' | 'title' | 'client';
@@ -74,7 +75,7 @@ export default function Home() {
     }
   };
   const remove = async (d: DeckSummary) => {
-    if (!window.confirm(`Delete “${d.title}”? This can’t be undone.`)) return;
+    if (!(await confirmDialog({ title: `Delete “${d.title}”?`, message: 'The deck, its slides and its history are removed. This can’t be undone.', confirmLabel: 'Delete deck' }))) return;
     setBusy(d.id);
     setActionError(null);
     try {

@@ -256,8 +256,17 @@ export class DecksService {
     const walk = async (node: ContentNode): Promise<ContentNode> => {
       if (Array.isArray(node)) return Promise.all(node.map(walk));
       if (isElement(node)) {
-        if (node.kind === 'image' && node.src.startsWith('data:')) {
-          return { ...node, src: await this.assets.uploadDataUrl(node.src, 'decks') };
+        if (node.kind === 'image') {
+          let next = node;
+          if (node.src.startsWith('data:')) next = { ...next, src: await this.assets.uploadDataUrl(node.src, 'decks') };
+          // Pictures on a photo mockup's further screens.
+          if (node.screens?.some((p) => p.src.startsWith('data:'))) {
+            const screens = await Promise.all(
+              node.screens.map(async (p) => (p.src.startsWith('data:') ? { ...p, src: await this.assets.uploadDataUrl(p.src, 'decks') } : p)),
+            );
+            next = { ...next, screens };
+          }
+          return next;
         }
         // A picture clipped into a shape.
         if (node.kind === 'shape' && node.image?.src.startsWith('data:')) {

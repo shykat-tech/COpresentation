@@ -44,6 +44,7 @@ import { SCENES, stillBackground } from './scenes';
 import { SceneCodeDialog } from './SceneCodeDialog';
 import { TRANSITIONS } from './transitions';
 import { slideTheme } from './theme';
+import { confirmDialog } from '@/lib/dialog';
 
 function Seg<T extends string>({
   value,
@@ -94,16 +95,40 @@ const LAYER_DESC: Record<StyleLayer, string> = {
   immersive: 'Live WebGL scenes',
 };
 
-/** A collapsible group of settings. */
-function Section({ title, children, open = true }: { title: string; children: ReactNode; open?: boolean }) {
+/** One block of a side panel: a card of its own, numbered 01, 02… (CSS counter), collapsible. */
+function Section({
+  title,
+  sub,
+  children,
+  open = true,
+}: {
+  title: string;
+  /** A short line under the title: what the block holds, or the client's name. */
+  sub?: string;
+  children: ReactNode;
+  open?: boolean;
+}) {
   return (
     <details className="psec" open={open}>
       <summary>
-        <span>{title}</span>
-        <ChevronDown size={14} className="psec-chev" aria-hidden />
+        <span className="psec-title">
+          <b>{title}</b>
+          {sub && <small>{sub}</small>}
+        </span>
+        <ChevronDown size={15} className="psec-chev" aria-hidden />
       </summary>
       <div className="psec-body">{children}</div>
     </details>
+  );
+}
+
+/** A titled group inside a block (Fonts, Slide transitions… inside “Look & type”). */
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="pgroup">
+      <h4 className="pgroup-title">{title}</h4>
+      {children}
+    </div>
   );
 }
 
@@ -151,13 +176,8 @@ export function DeckPanel({
   };
 
   return (
-    <aside className="panel panel-left" aria-label="Deck settings">
-      <header className="panel-head">
-        <span className="panel-kicker">Deck</span>
-        <strong title={deck.client.name}>{deck.client.name}</strong>
-      </header>
-
-      <Section title="Client">
+    <aside className="panel panel-left panel-blocks" aria-label="Deck settings">
+      <Section title="Client & brand" sub={deck.client.name}>
         <Row label="Client logo" hint="Shown on the cover, the contact slide and the dashboard.">
           <ClientLogo deck={deck} onDeck={onDeck} />
         </Row>
@@ -184,7 +204,7 @@ export function DeckPanel({
         </Row>
       </Section>
 
-      <Section title="Look">
+      <Section title="Look & type" sub="Theme, layers, fonts, transitions">
         <Row label="Default page theme" hint="Slides set to “Deck” follow this.">
           <Seg
             value={deck.theme.base}
@@ -217,9 +237,8 @@ export function DeckPanel({
             onChange={(defaultLayer) => setTheme({ defaultLayer })}
           />
         </Row>
-      </Section>
 
-      <Section title="Fonts">
+        <Group title="Fonts">
         <p className="panel-note">The whole deck's typography. A text with its own font keeps it.</p>
         <Row label="Heading font" hint="Titles, big numbers, covers.">
           <FontSelect
@@ -237,9 +256,9 @@ export function DeckPanel({
             onChange={(body) => setFonts({ body })}
           />
         </Row>
-      </Section>
+        </Group>
 
-      <Section title="Slide transitions">
+        <Group title="Slide transitions">
         <p className="panel-note">How slides change when presenting and in the client download.</p>
         <TransitionPicker value={transition.kind} onChange={(kind) => setTransition({ kind })} />
         {transition.kind !== 'cut' && (
@@ -269,9 +288,10 @@ export function DeckPanel({
             <Play size={14} /> Preview on this slide
           </button>
         )}
+        </Group>
       </Section>
 
-      <Section title="Audience">
+      <Section title="Audience & content" sub="Who it's for, what it pitches">
         <Row label="Client relationship" hint="Sets intro, clientele and awards for you.">
           <Seg<Relationship>
             value={deck.settings.relationship}
@@ -318,9 +338,8 @@ export function DeckPanel({
             onChange={(awards) => setSettings({ awards })}
           />
         </Row>
-      </Section>
 
-      <Section title="Services pitched">
+        <Group title="Services pitched">
         <div className="switches">
           {(['tech', 'design'] as ServiceLine[]).map((sv) => {
             const on = deck.settings.services.includes(sv);
@@ -337,11 +356,12 @@ export function DeckPanel({
             );
           })}
         </div>
-      </Section>
+        </Group>
 
-      <Section title="Case studies">
+        <Group title="Case studies">
         <p className="panel-note">Switch a project on to add its cover and gallery slides.</p>
         <WorksPicker deck={deck} onDeck={onDeck} onGoTo={onGoTo} />
+        </Group>
       </Section>
     </aside>
   );
@@ -399,9 +419,9 @@ export function SlidePanel({
       };
     });
   /** Take a custom scene out of the deck; slides that used it go back to the default scene. */
-  const removeScene = (id: string) => {
+  const removeScene = async (id: string) => {
     const users = deck.slides.filter((x) => x.scene?.preset === 'custom' && x.scene.custom === id).length;
-    if (users > 1 && !window.confirm(`${users} slides use this scene. They go back to Aurora. Remove it?`)) return;
+    if (users > 1 && !(await confirmDialog({ title: 'Remove this scene?', message: `${users} slides use it. They go back to Aurora.`, confirmLabel: 'Remove scene' }))) return;
     onDeck?.((d) => ({
       ...d,
       theme: { ...d.theme, scenes: (d.theme.scenes ?? []).filter((x) => x.id !== id) },
@@ -413,12 +433,37 @@ export function SlidePanel({
     }));
   };
   return (
-    <aside className="panel panel-right" aria-label="Slide settings">
-      <header className="panel-head">
-        <span className="panel-kicker">
-          Slide {number} of {total}
-          {!shown && <em className="tag-hidden">Hidden</em>}
-        </span>
+    <aside className="panel panel-right panel-blocks" aria-label="Slide settings">
+      <section className="psec is-static" aria-label="This slide">
+        <header className="psec-head">
+          <span className="psec-title">
+            <b>
+              Slide {!shown && <em className="tag-hidden">Hidden</em>}
+            </b>
+            <small>
+              {number} of {total}
+            </small>
+          </span>
+          <span className="psec-acts">
+            <button
+              type="button"
+              className={cls('icon-btn', !shown && 'on')}
+              onClick={() => onSetShown(!shown)}
+              aria-pressed={!shown}
+              title={shown ? 'Hide this slide from the deck' : 'Show this slide in the deck'}
+              aria-label={shown ? 'Hide slide' : 'Show slide'}
+            >
+              {shown ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+            <button type="button" className="icon-btn" onClick={onDuplicate} title="Duplicate slide" aria-label="Duplicate slide">
+              <Copy size={16} />
+            </button>
+            <button type="button" className="icon-btn danger" onClick={onDelete} title="Delete slide" aria-label="Delete slide">
+              <Trash2 size={16} />
+            </button>
+          </span>
+        </header>
+        <div className="psec-body">
         <input
           className="panel-title-input"
           key={slide.id}
@@ -439,33 +484,9 @@ export function SlidePanel({
               : 'Left out when presenting and in the client download.'}
           </p>
         )}
-        <div className="panel-head-actions">
-          <button
-            type="button"
-            className={cls('tool-btn', 'sm', !shown && 'on')}
-            onClick={() => onSetShown(!shown)}
-            aria-pressed={!shown}
-            title={shown ? 'Hide this slide from the deck' : 'Show this slide in the deck'}
-          >
-            {shown ? <EyeOff size={14} /> : <Eye size={14} />} {shown ? 'Hide' : 'Show'}
-          </button>
-          <button type="button" className="tool-btn sm" onClick={onDuplicate} title="Duplicate slide">
-            <Copy size={14} /> Duplicate
-          </button>
-          <button
-            type="button"
-            className="tool-btn sm danger icon-only"
-            onClick={onDelete}
-            title="Delete slide"
-            aria-label="Delete slide"
-          >
-            <Trash2 size={14} />
-          </button>
-        </div>
-      </header>
 
       {(LAYOUTS[slide.block] || moved(slide.content)) && (
-        <Section title="Layout">
+        <Group title="Layout">
           {slide.block === 'awards' && deck.settings.awards === 'minimal' && (
             <div className="panel-note">
               <p>
@@ -489,16 +510,18 @@ export function SlidePanel({
               Reset positions
             </button>
           )}
-        </Section>
+        </Group>
       )}
 
       {CARD_BLOCKS.has(s.block) && (
-        <Section title="Cards" open={!!s.cards}>
+        <Group title="Cards">
           <CardRows slide={s} onSlide={onSlide} />
-        </Section>
+        </Group>
       )}
+        </div>
+      </section>
 
-      <Section title="Appearance">
+      <Section title="Appearance" sub="Page, accent, style">
         <Row label="Page theme" hint="Text and cards switch color to keep contrast.">
           <Seg<SurfaceMode>
             value={s.surface}
@@ -572,7 +595,7 @@ export function SlidePanel({
         )}
       </Section>
 
-      <Section title="Background scene" open={resolveLayer(deck, s) === 'immersive'}>
+      <Section title="Background scene" sub="Live, behind this slide" open={resolveLayer(deck, s) === 'immersive'}>
         <p className="panel-note">Shows when this slide uses the Immersive style. Grain also applies to Premium.</p>
         <ScenePicker
           deck={deck}

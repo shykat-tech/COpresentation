@@ -29,7 +29,28 @@ export interface DeviceScene {
   quad: [number, number][];
   /** Screen width / height (the picture is laid out at this ratio before it is warped). */
   screen: number;
+  /**
+   * More screens in the same photo (a laptop and a phone side by side), each showing its own picture
+   * (`ImageElement.screens`). The first screen is `quad` / `screen` / `device` above.
+   */
+  more?: SceneScreen[];
 }
+
+/** One more screen of a photo mockup. */
+export interface SceneScreen {
+  quad: [number, number][];
+  screen: number;
+  device: MockupDevice;
+}
+
+/** At most this many screens in one mockup. */
+export const MAX_SCENE_SCREENS = 6;
+
+/** Every screen of a mockup, the first one included. */
+export const sceneScreens = (s: DeviceScene): SceneScreen[] => [
+  { quad: s.quad, screen: s.screen, device: s.device },
+  ...(s.more ?? []),
+];
 
 const PHONE = 1179 / 2556; // iPhone 15 Pro screen
 const MACBOOK = 3024 / 1964; // MacBook Pro 14" screen
@@ -182,7 +203,7 @@ export interface MockupItem extends DeviceScene {
   updatedAt: string;
 }
 
-export type MockupInput = Partial<Pick<MockupItem, 'label' | 'device' | 'src' | 'w' | 'h' | 'quad' | 'screen'>>;
+export type MockupInput = Partial<Pick<MockupItem, 'label' | 'device' | 'src' | 'w' | 'h' | 'quad' | 'screen' | 'more'>>;
 
 /** The scene part of a library item: what a picture carries in `ImageElement.mockup`. */
 export const sceneCopy = (m: DeviceScene): DeviceScene => ({
@@ -194,6 +215,9 @@ export const sceneCopy = (m: DeviceScene): DeviceScene => ({
   h: m.h,
   quad: m.quad.map(([x, y]) => [x, y] as [number, number]),
   screen: m.screen,
+  ...(m.more?.length
+    ? { more: m.more.map((s) => ({ quad: s.quad.map(([x, y]) => [x, y] as [number, number]), screen: s.screen, device: s.device })) }
+    : {}),
 });
 
 /** Common screen shapes (width / height of the screen's content). */

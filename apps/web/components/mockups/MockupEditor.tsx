@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
-import { ImageUp, Loader2, RotateCw, ScanSearch, Trash2, X } from 'lucide-react';
+import { ImageUp, Loader2, Plus, RotateCw, ScanSearch, Sparkles, Trash2, X } from 'lucide-react';
 import {
+  MAX_SCENE_SCREENS,
   MOCKUP_DEVICES,
   SCREEN_SHAPES,
+  sceneScreens,
   defaultScreen,
   quadRatio,
   type DeviceScene,
@@ -13,11 +15,14 @@ import {
 } from '@pm-deck/shared';
 import { api } from '@/lib/api';
 import { uploadFile } from '@/lib/images';
-import { findScreen, sampleScreen, turnCorners } from '@/lib/mockups';
+import { eraseScreen, findScreens, photoForAi, sampleScreen, snapScreen, turnCorners } from '@/lib/mockups';
 import { Mockup } from '@/components/deck/Mockup';
 import { cls } from '@/components/deck/elements';
+import { confirmDialog } from '@/lib/dialog';
 
 type Quad = [number, number][];
+/** One screen being edited: corners, device, picked shape (null = as the corners are). */
+type Scr = { quad: Quad; screen: number | null; device: MockupDevice };
 
 const CORNER_NAMES = ['top left', 'top right', 'bottom right', 'bottom left'];
 const clampQ = (v: number) => Math.min(1.5, Math.max(-0.5, v));
@@ -49,13 +54,22 @@ export function MockupEditor({
   onClose: () => void;
 }) {
   const [label, setLabel] = useState(mockup?.label ?? '');
-  const [device, setDevice] = useState<MockupDevice>(mockup?.device ?? 'phone');
   const [photo, setPhoto] = useState<{ src: string; w: number; h: number; file?: File } | null>(
     mockup ? { src: mockup.src, w: mockup.w, h: mockup.h } : null,
   );
-  const [quad, setQuad] = useState<Quad | null>(mockup?.quad ?? null);
-  const [screen, setScreen] = useState<number | null>(mockup?.screen ?? null);
-  const [status, setStatus] = useState<'found' | 'manual' | null>(null);
+  /** Every screen in the photo (a laptop and a phone…); the first is the mockup's main screen. */
+  const [screens, setScreens] = useState<Scr[]>(
+    mockup ? sceneScreens(mockup).map((sc) => ({ quad: sc.quad, screen: sc.screen, device: sc.device })) : [],
+  );
+  /** The screen being edited (its corners, device and shape). */
+  const [cur, setCur] = useState(0);
+  const [status, setStatus] = useState<'found' | 'manual' | 'ai' | null>(null);
+  /** The photo's screens aren't see-through: AI finds them, and they are erased (from the corners) when saved. */
+  const [opaque, setOpaque] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiNote, setAiNote] = useState('');
+  /** Opaque photo: a small copy with the screens erased at the current corners, for the live preview. */
+  const [previewSrc, setPreviewSrc] = useState<string | null>(null);
   const [active, setActive] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -63,8 +77,17 @@ export function MockupEditor({
   const file = useRef<HTMLInputElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
-  /** The PM picked the device themselves: a new photo doesn't guess it again. */
-  const deviceChosen = useRef(false);
+
+  const curScr: Scr | null = screens[Math.min(cur, screens.length - 1)] ?? null;
+  const quad = curScr?.quad ?? null;
+  const device: MockupDevice = curScr?.device ?? 'phone';
+  const screen = curScr?.screen ?? null;
+  /** Change the screen being edited. */
+  const patchCur = (p: Partial<Scr> | ((sc: Scr) => Partial<Scr>)) =>
+    setScreens((l) => l.map((sc, i) => (i === Math.min(cur, l.length - 1) ? { ...sc, ...(typeof p === 'function' ? p(sc) : p) } : sc)));
+  const setQuad = (q: Quad | ((q: Quad) => Quad)) => patchCur((sc) => ({ quad: typeof q === 'function' ? q(sc.quad) : q }));
+  /** A screen's shape: the one picked, else what its corners suggest. */
+  const ratioOf = (sc: Scr) => sc.screen ?? (photo ? quadRatio(sc.quad, photo.w, photo.h) : 1);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose();
@@ -73,52 +96,129 @@ export function MockupEditor({
   }, [onClose, busy]);
   // Object URLs of picked files are freed when replaced or closed.
   useEffect(() => () => void (photo?.file && URL.revokeObjectURL(photo.src)), [photo]);
+  // Opaque photo: keep a preview copy with the screens erased where the corners are now (redone when they settle).
+  useEffect(() => {
+    if (!opaque || !screens.length || !imgRef.current) return;
+    const img = imgRef.current;
+    let url = '';
+    let gone = false;
+    const t = setTimeout(async () => {
+      const blob = await eraseScreen(
+        img,
+        screens.map((sc) => ({ quad: sc.quad, device: sc.device, ratio: ratioOf(sc) })),
+        { maxSide: 1200 },
+      ).catch(() => null);
+      if (!blob || gone) return;
+      url = URL.createObjectURL(blob);
+      setPreviewSrc(url);
+    }, 160);
+    return () => {
+      gone = true;
+      clearTimeout(t);
+      if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opaque, screens]);
 
+  /** Screens from found corners: each one's device (AI's answer, else guessed from its shape) and shape. */
+  const toScreens = (quads: Quad[], img: HTMLImageElement, devices?: MockupDevice[]): Scr[] =>
+    quads.map((q, i) => {
+      const r = quadRatio(q, img.naturalWidth, img.naturalHeight);
+      const d = devices?.[i] ?? (r < 0.62 ? 'phone' : r < 0.9 ? 'tablet' : r < 1.95 ? 'laptop' : 'phone');
+      return { quad: q, device: d, screen: defaultScreen(d, q, img.naturalWidth, img.naturalHeight) };
+    });
+
+  /** See-through screens: found in the photo itself. */
   const detect = async (src: string) => {
     try {
       const img = imgRef.current?.src === src ? imgRef.current : await loadImage(src);
       imgRef.current = img;
-      const guess = findScreen(img);
-      setQuad(guess.quad);
-      setStatus(guess.found ? 'found' : 'manual');
-      return guess.quad;
+      const found = findScreens(img);
+      setScreens(toScreens(found.quads, img));
+      setCur(0);
+      setStatus(found.found ? 'found' : 'manual');
     } catch {
       setStatus('manual');
-      return null;
+    }
+  };
+
+  /** The screens aren't see-through: Claude finds every one, then their edges are snapped to the photo. */
+  const findWithAi = async (img: HTMLImageElement) => {
+    setAiBusy(true);
+    setAiNote('');
+    setError('');
+    try {
+      const res = await api.findScreen(photoForAi(img));
+      if (imgRef.current !== img) return; // another photo was picked meanwhile
+      if (!res.found || !res.screens?.length) {
+        setStatus('manual');
+        setAiNote(res.note || 'AI couldn’t find a screen in this photo.');
+        return;
+      }
+      const quads = res.screens.map((sc) => snapScreen(img, sc.quad));
+      setScreens(toScreens(quads, img, res.screens.map((sc) => sc.device)));
+      setCur(0);
+      setStatus('ai');
+      if (res.note) setAiNote(res.note);
+    } catch (e) {
+      setStatus('manual');
+      setError(`AI couldn’t look at this photo: ${(e as Error).message}`);
+    } finally {
+      setAiBusy(false);
     }
   };
 
   const pick = async (f: File | undefined) => {
     if (!f) return;
-    if (!/^image\/(png|webp|avif|gif)$/.test(f.type)) {
-      setError(
-        f.type === 'image/jpeg'
-          ? 'JPEG pictures can’t be see-through. Erase the screen in a photo editor and export a PNG or WebP.'
-          : 'Use a PNG or WebP picture with a see-through screen.',
-      );
+    if (!/^image\/(png|webp|avif|gif|jpeg)$/.test(f.type)) {
+      setError('Use a PNG, WebP or JPEG photo.');
       return;
     }
     setError('');
+    setAiNote('');
     const src = URL.createObjectURL(f);
     try {
       const img = await loadImage(src);
       imgRef.current = img;
       setPhoto({ src, w: img.naturalWidth, h: img.naturalHeight, file: f });
-      const q = await detect(src);
-      if (q) {
-        // A new mockup: guess the device from the screen's shape (the PM can change it).
-        let d = device;
-        if (!mockup && !deviceChosen.current) {
-          const r = quadRatio(q, img.naturalWidth, img.naturalHeight);
-          d = r < 0.62 ? 'phone' : r < 0.9 ? 'tablet' : r < 1.95 ? 'laptop' : 'phone';
-          setDevice(d);
-        }
-        setScreen(defaultScreen(d, q, img.naturalWidth, img.naturalHeight));
-      }
       if (!label.trim()) setLabel(f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').slice(0, 60));
+      const found = findScreens(img);
+      if (!found.found) {
+        // No see-through screen (a plain photo, a JPEG): AI finds the screens, the editor erases them.
+        setOpaque(true);
+        setScreens([]);
+        setStatus(null);
+        await findWithAi(img);
+        return;
+      }
+      setOpaque(false);
+      setScreens(toScreens(found.quads, img));
+      setCur(0);
+      setStatus('found');
     } catch (e) {
       setError((e as Error).message);
     }
+  };
+
+  /** Another screen in the same photo, placed by hand (starts as a box in the middle). */
+  const addScreen = () => {
+    if (!photo || screens.length >= MAX_SCENE_SCREENS) return;
+    const n = screens.length;
+    const o = (n % 3) * 0.06;
+    const q: Quad = [
+      [0.4 + o, 0.3 + o],
+      [0.6 + o, 0.3 + o],
+      [0.6 + o, 0.7 + o],
+      [0.4 + o, 0.7 + o],
+    ];
+    setScreens((l) => [...l, { quad: q, device: 'phone', screen: null }]);
+    setCur(n);
+    setActive(0);
+  };
+  const removeScreen = (i: number) => {
+    if (screens.length < 2) return;
+    setScreens((l) => l.filter((_, j) => j !== i));
+    setCur((c) => Math.max(0, c >= i ? c - 1 : c));
   };
 
   // ---- corners: drag on the photo, arrow keys for fine moves ----
@@ -138,7 +238,7 @@ export function MockupEditor({
     if (drag.current === null || !quad) return;
     const i = drag.current;
     const p = toFrac(e);
-    setQuad((q) => q && q.map((c, j) => (j === i ? p : c)));
+    setQuad((q) => q.map((c, j) => (j === i ? p : c)));
   };
   const onUp = () => (drag.current = null);
   const onKey = (e: React.KeyboardEvent) => {
@@ -156,28 +256,59 @@ export function MockupEditor({
   };
 
   const own = photo && quad ? quadRatio(quad, photo.w, photo.h) : 1;
-  const shapes = SCREEN_SHAPES.filter((s) => s.device === device);
-  const others = SCREEN_SHAPES.filter((s) => s.device !== device);
+  const shapes = SCREEN_SHAPES.filter((sh) => sh.device === device);
+  const others = SCREEN_SHAPES.filter((sh) => sh.device !== device);
   const screenValue = screen ?? own;
-  const preset = SCREEN_SHAPES.find((s) => Math.abs(s.ratio - screenValue) < 1e-4);
+  const preset = SCREEN_SHAPES.find((sh) => Math.abs(sh.ratio - screenValue) < 1e-4);
+  const multi = screens.length > 1;
+  const deviceName = (d: MockupDevice) => MOCKUP_DEVICES.find((x) => x.value === d)?.label ?? 'Screen';
 
-  // The mockup as it will render on slides, with a sample site on its screen.
+  // The mockup as it will render on slides, with a sample site on each screen.
   const scene: DeviceScene | null = useMemo(
     () =>
-      photo && quad
-        ? { id: mockup?.id ?? 'draft', label, device, src: photo.src, w: photo.w, h: photo.h, quad, screen: screenValue }
+      photo && screens.length && !aiBusy
+        ? {
+            id: mockup?.id ?? 'draft',
+            label,
+            device: screens[0].device,
+            src: opaque ? (previewSrc ?? photo.src) : photo.src,
+            w: photo.w,
+            h: photo.h,
+            quad: screens[0].quad,
+            screen: ratioOf(screens[0]),
+            ...(multi ? { more: screens.slice(1).map((sc) => ({ quad: sc.quad, screen: ratioOf(sc), device: sc.device })) } : {}),
+          }
         : null,
-    [photo, quad, screenValue, label, device, mockup?.id],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [photo, screens, label, mockup?.id, opaque, previewSrc, aiBusy, multi],
   );
-  const sample = useMemo(() => sampleScreen(screenValue), [screenValue]);
+  const samples = useMemo(() => screens.map((sc) => sampleScreen(ratioOf(sc))), 
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [screens.map((sc) => ratioOf(sc).toFixed(3)).join()]);
 
   const save = async () => {
-    if (!photo || !quad) return;
+    if (!photo || !screens.length) return;
     setBusy(true);
     setError('');
     try {
-      const src = photo.file ? await uploadFile(photo.file) : photo.src;
-      const body = { label: label.trim() || 'Mockup', device, src, w: photo.w, h: photo.h, quad, screen: screenValue };
+      let upload = photo.file;
+      // Opaque photo: the saved picture has its screens erased at the final corners.
+      if (opaque && imgRef.current && upload) {
+        const blob = await eraseScreen(imgRef.current, screens.map((sc) => ({ quad: sc.quad, device: sc.device, ratio: ratioOf(sc) })));
+        upload = new File([blob], `${upload.name.replace(/\.[^.]+$/, '')}-screen.png`, { type: 'image/png' });
+      }
+      const src = upload ? await uploadFile(upload) : photo.src;
+      const [first, ...rest] = screens;
+      const body = {
+        label: label.trim() || 'Mockup',
+        device: first.device,
+        src,
+        w: photo.w,
+        h: photo.h,
+        quad: first.quad,
+        screen: ratioOf(first),
+        more: rest.map((sc) => ({ quad: sc.quad, screen: ratioOf(sc), device: sc.device })),
+      };
       onSaved(mockup ? await api.updateMockup(mockup.id, body) : await api.createMockup(body));
     } catch (e) {
       setError((e as Error).message);
@@ -185,7 +316,7 @@ export function MockupEditor({
     }
   };
   const remove = async () => {
-    if (!mockup || !confirm(`Delete “${mockup.label}” from the library? Decks that use it keep their copy.`)) return;
+    if (!mockup || !(await confirmDialog({ title: `Delete “${mockup.label}”?`, message: 'It leaves the mockup library. Decks that use it keep their copy.', confirmLabel: 'Delete mockup' }))) return;
     setBusy(true);
     try {
       await api.deleteMockup(mockup.id);
@@ -203,8 +334,8 @@ export function MockupEditor({
           <div>
             <h2 id="mockup-editor-title">{mockup ? 'Edit mockup' : 'New mockup'}</h2>
             <p>
-              A photo of a device whose screen is see-through (PNG or WebP). The screen is found for you; drag the corners
-              to fine-tune. Pictures on slides are warped onto that screen.
+              A photo of a device. A see-through screen (PNG or WebP) is found right away; any other photo, AI finds the
+              screen and it’s erased when you save. Drag the corners to fine-tune. Pictures on slides are warped onto it.
             </p>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close" disabled={busy}>
@@ -232,7 +363,9 @@ export function MockupEditor({
               >
                 <ImageUp size={22} />
                 <strong>Drop a mockup photo or click to choose</strong>
-                <span>PNG or WebP with the screen erased to transparent</span>
+                <span>
+                  Any device photo (PNG, WebP or JPEG). <Sparkles size={12} /> AI finds the screen if it isn’t see-through
+                </span>
               </button>
             ) : (
               <>
@@ -246,12 +379,44 @@ export function MockupEditor({
                   <div ref={stage} className="mockup-stage-inner" onPointerMove={onMove} onPointerUp={onUp}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={photo.src} alt="" draggable={false} />
-                    {quad && (
+                    {aiBusy && (
+                      <div className="mockup-ai-busy" role="status">
+                        <span className="mockup-ai-scan" />
+                        <span className="mockup-ai-pill">
+                          <Sparkles size={14} /> AI is finding the screen…
+                        </span>
+                      </div>
+                    )}
+                    {quad && !aiBusy && (
                       <>
                         <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden>
+                          {/* the other screens, faint; the one being edited on top */}
+                          {screens.map((sc, i) =>
+                            i === cur ? null : (
+                              <polygon key={i} points={sc.quad.map((p) => p.join(',')).join(' ')} className="mockup-quad is-other" />
+                            ),
+                          )}
                           <polygon points={quad.map((p) => p.join(',')).join(' ')} className="mockup-quad" />
                           <line x1={quad[0][0]} y1={quad[0][1]} x2={quad[1][0]} y2={quad[1][1]} className="mockup-top" />
                         </svg>
+                        {multi &&
+                          screens.map((sc, i) =>
+                            i === cur ? null : (
+                              <button
+                                key={i}
+                                type="button"
+                                className="mockup-screen-tag"
+                                style={{
+                                  left: `${(sc.quad.reduce((t, p) => t + p[0], 0) / 4) * 100}%`,
+                                  top: `${(sc.quad.reduce((t, p) => t + p[1], 0) / 4) * 100}%`,
+                                }}
+                                onClick={() => setCur(i)}
+                                title={`Edit screen ${i + 1}`}
+                              >
+                                {i + 1} · {deviceName(sc.device)}
+                              </button>
+                            ),
+                          )}
                         {quad.map(([x, y], i) => (
                           <span
                             key={i}
@@ -267,17 +432,59 @@ export function MockupEditor({
                     )}
                   </div>
                 </div>
-                <div className="mockup-tools">
-                  <span className={cls('mockup-status', status === 'manual' && 'warn')}>
-                    {status === 'found'
-                      ? 'Screen found. Drag the corners to fine-tune (arrow keys nudge the selected one).'
-                      : status === 'manual'
-                        ? 'No see-through screen found: drag the four corners onto the screen.'
-                        : 'Drag the corners to fine-tune; the amber edge is the top of the screen.'}
-                  </span>
-                  <button type="button" className="tool-btn" onClick={() => void detect(photo.src)} title="Find the see-through screen again">
-                    <ScanSearch size={14} /> Find screen
+                <div className="mockup-screens" role="tablist" aria-label="Screens in this photo">
+                  {screens.map((sc, i) => (
+                    <span key={i} className={cls('mockup-screen-chip', i === cur && 'on')}>
+                      <button type="button" role="tab" aria-selected={i === cur} onClick={() => setCur(i)}>
+                        <b>{i + 1}</b> {deviceName(sc.device)}
+                        {i === 0 && multi && <em>main</em>}
+                      </button>
+                      {multi && i === cur && (
+                        <button type="button" className="mockup-screen-x" onClick={() => removeScreen(i)} aria-label={`Remove screen ${i + 1}`} title="Not a screen: remove it">
+                          <X size={12} />
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                  <button
+                    type="button"
+                    className="mockup-screen-add"
+                    onClick={addScreen}
+                    disabled={aiBusy || screens.length >= MAX_SCENE_SCREENS}
+                    title="Another device in this photo: add its screen and place its corners"
+                  >
+                    <Plus size={13} /> Screen
                   </button>
+                </div>
+                <div className="mockup-tools">
+                  <span className={cls('mockup-status', status === 'manual' && 'warn', status === 'ai' && 'is-ai')}>
+                    {aiBusy
+                      ? 'AI is looking at the photo…'
+                      : status === 'ai'
+                        ? `AI found ${multi ? `${screens.length} screens` : 'the screen'}. Check the corners and drag to fine-tune; ${multi ? 'each slide picture gets one per screen, and they’re' : 'the screen is'} erased when you save.`
+                        : status === 'found' && multi
+                          ? `${screens.length} screens found; each shows its own picture on slides. Pick one above to fine-tune it.`
+                        : status === 'found'
+                          ? 'Screen found. Drag the corners to fine-tune (arrow keys nudge the selected one).'
+                          : status === 'manual'
+                            ? `${aiNote ? `${aiNote} ` : ''}Drag the four corners onto the screen.`
+                            : 'Drag the corners to fine-tune; the amber edge is the top of the screen.'}
+                  </span>
+                  {opaque ? (
+                    <button
+                      type="button"
+                      className="tool-btn"
+                      onClick={() => imgRef.current && void findWithAi(imgRef.current)}
+                      disabled={aiBusy}
+                      title="Ask AI to find the screen again"
+                    >
+                      {aiBusy ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />} Find with AI
+                    </button>
+                  ) : (
+                    <button type="button" className="tool-btn" onClick={() => void detect(photo.src)} title="Find the see-through screen again">
+                      <ScanSearch size={14} /> Find screen
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="tool-btn"
@@ -295,7 +502,7 @@ export function MockupEditor({
             <input
               ref={file}
               type="file"
-              accept="image/png,image/webp,image/avif"
+              accept="image/png,image/webp,image/avif,image/jpeg"
               hidden
               onChange={(e) => {
                 void pick(e.target.files?.[0]);
@@ -307,9 +514,15 @@ export function MockupEditor({
           <div className="mockup-side-col">
             <div className="mockup-preview mockup-fit" style={scene ? { ['--r' as string]: scene.w / scene.h } : undefined}>
               {scene ? (
-                <Mockup frame={`scene:${scene.id}`} scene={scene} src={sample} alt="Sample site" />
+                <Mockup
+                  frame={`scene:${scene.id}`}
+                  scene={scene}
+                  src={samples[0]}
+                  screens={samples.slice(1).map((src) => ({ src }))}
+                  alt="Sample site"
+                />
               ) : (
-                <span>Preview</span>
+                <span>{aiBusy ? 'Waiting for the screen…' : 'Preview'}</span>
               )}
             </div>
             <label className="mockup-field">
@@ -317,15 +530,14 @@ export function MockupEditor({
               <input className="field" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. Phone · marble desk" />
             </label>
             <label className="mockup-field">
-              <span>Device</span>
+              <span>{multi ? `Device · screen ${cur + 1}` : 'Device'}</span>
               <select
                 className="field"
                 value={device}
+                disabled={!curScr}
                 onChange={(e) => {
                   const d = e.target.value as MockupDevice;
-                  setDevice(d);
-                  deviceChosen.current = true;
-                  if (photo && quad) setScreen(defaultScreen(d, quad, photo.w, photo.h));
+                  patchCur((sc) => ({ device: d, screen: photo ? defaultScreen(d, sc.quad, photo.w, photo.h) : sc.screen }));
                 }}
               >
                 {MOCKUP_DEVICES.map((d) => (
@@ -336,11 +548,11 @@ export function MockupEditor({
               </select>
             </label>
             <label className="mockup-field">
-              <span>Screen shape</span>
+              <span>{multi ? `Screen shape · screen ${cur + 1}` : 'Screen shape'}</span>
               <select
                 className="field"
                 value={preset ? String(preset.ratio) : 'own'}
-                onChange={(e) => setScreen(e.target.value === 'own' ? own : Number(e.target.value))}
+                onChange={(e) => patchCur({ screen: e.target.value === 'own' ? null : Number(e.target.value) })}
                 disabled={!quad}
               >
                 {shapes.map((s) => (
@@ -374,7 +586,7 @@ export function MockupEditor({
           <button type="button" className="tool-btn" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button type="button" className="primary-btn" onClick={save} disabled={busy || !photo || !quad}>
+          <button type="button" className="primary-btn" onClick={save} disabled={busy || aiBusy || !photo || !screens.length}>
             {busy && <Loader2 size={14} className="spin" />}
             {mockup ? 'Save' : 'Add to library'}
           </button>

@@ -1,7 +1,16 @@
 'use client';
 
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { sceneOf, type DeviceScene, type ImageCrop, type ImageFx, type MockupFrame, type MockupLook } from '@pm-deck/shared';
+import {
+  sceneOf,
+  sceneScreens,
+  type DeviceScene,
+  type ImageCrop,
+  type ImageFx,
+  type MockupFrame,
+  type MockupLook,
+  type ScreenPicture,
+} from '@pm-deck/shared';
 
 /** CSS for a cropped picture: fill the frame, then zoom around the focus point. */
 export function cropStyle(crop: ImageCrop | undefined): CSSProperties | undefined {
@@ -60,6 +69,7 @@ export function Mockup({
   look: sceneLook,
   flipX,
   flipY,
+  screens: pictures,
 }: {
   frame: MockupFrame;
   src: string;
@@ -74,6 +84,8 @@ export function Mockup({
   /** Mirror left–right / upside down: the picture itself, or a mockup's device photo (its screen stays readable). */
   flipX?: boolean;
   flipY?: boolean;
+  /** Pictures on a photo mockup's further screens (`ImageElement.screens`); a screen without one repeats `src`. */
+  screens?: ScreenPicture[];
 }) {
   const look = fxProps(fx);
   const screen = src ? (
@@ -89,9 +101,22 @@ export function Mockup({
   const k = (base: string) => [base, look.className, flip].filter(Boolean).join(' ');
 
   const scene = sceneOf(frame, own);
+  // Further screens: their own picture, else the first one's (cover-cropped), else a skeleton.
+  const extra = (scene?.more ?? []).map((sc, i) => {
+    const pic = pictures?.[i]?.src || src;
+    return pic ? (
+      <>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={pic} alt={pictures?.[i]?.alt ?? alt} className="mock-img" loading="lazy" style={pictures?.[i]?.src ? undefined : cropStyle(crop)} />
+        {look.className.includes('fx-tint') && <span className="mock-tint" aria-hidden />}
+      </>
+    ) : (
+      <Skeleton label={label ?? alt} compact={sc.device === 'phone' || sc.device === 'watch'} />
+    );
+  });
   if (scene)
     return (
-      <SceneMockup scene={scene} look={sceneLook} flipX={flipX} flipY={flipY} className={[ 'mock mock-scene', look.className].filter(Boolean).join(' ')} style={look.style}>
+      <SceneMockup scene={scene} look={sceneLook} flipX={flipX} flipY={flipY} extra={extra} className={[ 'mock mock-scene', look.className].filter(Boolean).join(' ')} style={look.style}>
         {src ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -249,6 +274,7 @@ export function SceneMockup({
   className,
   style,
   children,
+  extra,
 }: {
   scene: DeviceScene;
   look?: MockupLook;
@@ -257,6 +283,8 @@ export function SceneMockup({
   className: string;
   style: CSSProperties;
   children: React.ReactNode;
+  /** What shows on the further screens (`scene.more`), in order. */
+  extra?: React.ReactNode[];
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
@@ -275,29 +303,33 @@ export function SceneMockup({
   }, []);
   // A flipped photo: its screen corners mirror too, re-ordered so the screen's top-left stays top-left (the picture
   // on it isn't mirrored).
-  let quad = original.quad;
-  if (flipX) quad = [quad[1], quad[0], quad[3], quad[2]].map(([x, y]) => [1 - x, y] as [number, number]);
-  if (flipY) quad = [quad[3], quad[2], quad[1], quad[0]].map(([x, y]) => [x, 1 - y] as [number, number]);
-  const scene = quad === original.quad ? original : { ...original, quad };
+  const flipQuad = (q0: [number, number][]) => {
+    let q = q0;
+    if (flipX) q = [q[1], q[0], q[3], q[2]].map(([x, y]) => [1 - x, y] as [number, number]);
+    if (flipY) q = [q[3], q[2], q[1], q[0]].map(([x, y]) => [x, 1 - y] as [number, number]);
+    return q;
+  };
+  const scene = original;
   const rect = photoRect(scene, look);
   const sw = SCREEN_W;
-  const sh = SCREEN_W / scene.screen;
-  let transform: string | undefined;
-  if (size && size.w > 0) {
+  /** The CSS transform laying a screen-sized box onto one screen's corners. */
+  const warp = (quad0: [number, number][], ratio: number): string | undefined => {
+    if (!size || size.w <= 0) return undefined;
+    const quad = flipQuad(quad0);
+    const sh = SCREEN_W / ratio;
     // The photo's box in px; a hair bigger than the cut-out, so no photo edge shows between picture and bezel.
     const pw = (rect.w / 100) * size.w;
     const ph = (rect.h / 100) * size.h;
     const px = (rect.left / 100) * size.w;
     const py = (rect.top / 100) * size.h;
-    const cx = scene.quad.reduce((t, p) => t + p[0], 0) / 4;
-    const cy = scene.quad.reduce((t, p) => t + p[1], 0) / 4;
-    const q = scene.quad.map(
-      ([x, y]) => [px + (cx + (x - cx) * 1.01) * pw, py + (cy + (y - cy) * 1.01) * ph] as [number, number],
-    );
+    const cx = quad.reduce((t, p) => t + p[0], 0) / 4;
+    const cy = quad.reduce((t, p) => t + p[1], 0) / 4;
+    const q = quad.map(([x, y]) => [px + (cx + (x - cx) * 1.01) * pw, py + (cy + (y - cy) * 1.01) * ph] as [number, number]);
     const [a, b, c, d, e, f, g, h] = squareToQuad(q);
     const m = [a / sw, d / sw, 0, g / sw, b / sh, e / sh, 0, h / sh, 0, 0, 1, 0, c, f, 0, 1];
-    transform = `matrix3d(${m.map((v) => +v.toFixed(8)).join(',')})`;
-  }
+    return `matrix3d(${m.map((v) => +v.toFixed(8)).join(',')})`;
+  };
+  const screens = sceneScreens(scene);
   const photoStyle: CSSProperties = {
     left: `${rect.left}%`,
     top: `${rect.top}%`,
@@ -308,12 +340,19 @@ export function SceneMockup({
   };
   return (
     <div ref={ref} className={className} style={{ ...style, ...fadeMask(look), aspectRatio: `${rect.frame}` }}>
-      <div
-        className="scene-screen"
-        style={{ width: sw, height: sh, transform, visibility: transform ? undefined : 'hidden' }}
-      >
-        {children}
-      </div>
+      {screens.map((sc, i) => {
+        const transform = warp(sc.quad, sc.screen);
+        return (
+          <div
+            key={i}
+            className="scene-screen"
+            data-screen={i}
+            style={{ width: sw, height: SCREEN_W / sc.screen, transform, visibility: transform ? undefined : 'hidden' }}
+          >
+            {i === 0 ? children : extra?.[i - 1]}
+          </div>
+        );
+      })}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className="scene-photo" src={sceneSrc(scene)} alt="" aria-hidden draggable={false} style={photoStyle} />
     </div>

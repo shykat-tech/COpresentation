@@ -24,6 +24,7 @@ import { ReferencesService } from '../references/references.service';
 import { PageRead, ScreenshotService } from '../references/screenshot.service';
 import { FillRules, mergeView, toView } from './fill';
 import type { ActorRef } from '../common/actor';
+import { claudeError } from '../ai/claude-errors';
 
 const DEPTH: Record<ResearchDepth, { searches: number; label: string; effort: 'medium' | 'high' }> = {
   quick: { searches: 0, label: 'Quick', effort: 'medium' },
@@ -187,7 +188,7 @@ export class BuilderService {
       .catch((err: Error) => {
         this.log.warn(`${kind} job failed: ${err.message}`);
         job.status = 'failed';
-        job.error = err.message || 'Something went wrong';
+        job.error = claudeError(err)?.message ?? (err.message || 'Something went wrong');
         for (const s of job.steps) if (s.status === 'running') s.status = 'failed';
       });
     return job;

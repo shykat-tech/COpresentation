@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   AlignCenter,
   Droplet,
@@ -9,6 +9,8 @@ import {
   Blend,
   ImageOff,
   ChevronDown,
+  ChevronsDown,
+  ChevronsUp,
   MonitorSmartphone,
   AlignCenterHorizontal,
   AlignCenterVertical,
@@ -114,10 +116,123 @@ import { DEFAULT_CROP, MAX_ZOOM, cleanCrop } from './CropOverlay';
 import type { BackgroundActions, EditActions } from './SlideView';
 import type { InsertKind } from './insert';
 import { api } from '@/lib/api';
+import { prepareImage } from '@/lib/images';
 import { useMockupLibrary } from '@/lib/mockups';
 import { Mockup } from './Mockup';
 import { StockPhotoDialog } from './StockPhotos';
-import { removeBackgroundOf } from '@/lib/bgRemove';
+import { removeBackgroundOf, type CutProgress as CutPhaseInfo } from '@/lib/bgRemove';
+import { REVEAL_MS } from './CutProgress';
+import { notify } from '@/lib/dialog';
+
+type CutPhase = CutPhaseInfo['phase'];
+
+/**
+ * A photo mockup with several screens (a laptop and a phone): the picture for each one. Screen 1 is the picture
+ * itself (Upload / Photos above); the others have their own, or repeat screen 1's.
+ */
+function ScreenPictures({ el, onChange }: { el: Extract<DeckElement, { kind: 'image' }>; onChange: (el: DeckElement) => void }) {
+  const scene = sceneOf(el.frame, el.mockup);
+  const more = scene?.more ?? [];
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [target, setTarget] = useState<number | null>(null);
+  const [busy, setBusy] = useState<number | null>(null);
+  const [photosFor, setPhotosFor] = useState<number | null>(null);
+  if (!scene || !more.length) return null;
+  const name = (d: string) => MOCKUP_DEVICES.find((x) => x.value === d)?.label ?? 'Screen';
+  /** Set screen i+2's picture (index into `el.screens`); null = repeat screen 1. */
+  const setPic = (i: number, pic: { src: string; alt?: string } | null) => {
+    const list = Array.from({ length: more.length }, (_, k) => el.screens?.[k] ?? { src: '' });
+    list[i] = pic ?? { src: '' };
+    const keep = list.some((p) => p.src);
+    const next = { ...el };
+    if (keep) next.screens = list.map((p) => (p.alt ? { src: p.src, alt: p.alt } : { src: p.src }));
+    else delete next.screens;
+    onChange(next);
+  };
+  const upload = async (i: number, f: File | undefined) => {
+    if (!f) return;
+    setBusy(i);
+    try {
+      const dataUrl = await prepareImage(f);
+      let src = dataUrl;
+      try {
+        src = (await api.uploadImage(dataUrl)).url;
+      } catch {
+        /* no storage: inline, moved to storage on save */
+      }
+      setPic(i, { src, alt: el.alt });
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <Pop
+      icon={<MonitorSmartphone size={14} />}
+      label={`Screens · ${more.length + 1}`}
+      title="This mockup has several screens: pick the picture for each"
+      className="screens-pop"
+    >
+      <div className="screens-list">
+        <div className="screens-row">
+          <span className="screens-thumb" style={el.src ? { backgroundImage: `url("${el.src}")` } : undefined} />
+          <span className="screens-name">
+            <span><b>1</b> {name(scene.device)}</span>
+            <small>The picture itself: Upload or Photos in the bar</small>
+          </span>
+        </div>
+        {more.map((sc, i) => {
+          const own = el.screens?.[i]?.src;
+          const shown = own || el.src;
+          return (
+            <div key={i} className="screens-row">
+              <span className={cls('screens-thumb', !own && 'is-same')} style={shown ? { backgroundImage: `url("${shown}")` } : undefined} />
+              <span className="screens-name">
+                <span><b>{i + 2}</b> {name(sc.device)}</span>
+                <small>{own ? 'Its own picture' : 'Same as screen 1'}</small>
+              </span>
+              <span className="screens-acts">
+                <button
+                  type="button"
+                  className="tool-btn"
+                  disabled={busy !== null}
+                  onClick={() => {
+                    setTarget(i);
+                    fileRef.current?.click();
+                  }}
+                  title={`Upload a picture for screen ${i + 2}`}
+                >
+                  {busy === i ? <Loader2 size={13} className="spin" /> : <ImageUp size={13} />}
+                </button>
+                <button type="button" className="tool-btn" onClick={() => setPhotosFor(i)} title={`A free photo for screen ${i + 2}`}>
+                  <Camera size={13} />
+                </button>
+                {own && (
+                  <button type="button" className="tool-btn" onClick={() => setPic(i, null)} title="Show screen 1’s picture here again">
+                    <Trash2 size={13} />
+                  </button>
+                )}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <p className="screens-hint">Tip: drop a picture straight onto a screen on the slide.</p>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(e) => {
+          if (target !== null) void upload(target, e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
+      {photosFor !== null && (
+        <StockPhotoDialog onClose={() => setPhotosFor(null)} onPick={(p) => setPic(photosFor, { src: p.src, alt: p.alt })} />
+      )}
+    </Pop>
+  );
+}
 
 /** A button that opens a small panel under the edit bar; closes on a click elsewhere. */
 export function Pop({
@@ -2000,29 +2115,87 @@ export function EditBar({
 
   const [uploading, setUploading] = useState(false);
   const [photosOpen, setPhotosOpen] = useState(false);
-  /** Background removal running: share done (model download), or null. */
-  const [cutting, setCutting] = useState<number | null>(null);
+  /** Background removal running (its phase), or null. */
+  const [cutting, setCutting] = useState<CutPhase | null>(null);
   const [cutError, setCutError] = useState<string | null>(null);
   const cutBg = async () => {
-    if (element?.kind !== 'image' || !element.src) return;
+    if (element?.kind !== 'image' || !element.src || !path) return;
+    // The picture it started on, even if another element gets selected meanwhile.
     const before = element;
-    setCutting(0);
+    const at = path;
+    setCutting('process');
     setCutError(null);
+    actions?.work({ path: at, phase: 'process', share: 0 });
     try {
-      const dataUrl = await removeBackgroundOf(before.src, (p) => setCutting(p));
-      let src = dataUrl;
-      try {
-        src = (await api.uploadImage(dataUrl)).url;
-      } catch {
-        /* no storage: keep it inline, the API moves it on save */
-      }
-      onChange({ ...before, src });
+      const dataUrl = await removeBackgroundOf(before.src, (p) => {
+        setCutting(p.phase);
+        actions?.work({ path: at, ...p });
+      });
+      // Show what was taken out (wipe over a checkerboard) while the result uploads.
+      actions?.work({ path: at, phase: 'reveal', share: 1, result: dataUrl });
+      const [src] = await Promise.all([
+        api.uploadImage(dataUrl).then(
+          (r) => r.url,
+          () => dataUrl, // no storage: keep it inline, the API moves it on save
+        ),
+        new Promise((r) => setTimeout(r, REVEAL_MS + 150)),
+      ]);
+      actions?.setElementAt(at, { ...before, src });
     } catch (e) {
-      setCutError((e as Error).message || 'Could not remove the background');
+      const m = (e as Error).message || '';
+      setCutError(m || 'Could not remove the background');
+      void notify({
+        title: 'Couldn’t remove the background',
+        message: /fetch|network|load the picture/i.test(m)
+          ? 'The picture or the model couldn’t be downloaded. Check your connection and try again.'
+          : m || 'Something went wrong while removing the background. Try again.',
+      });
     } finally {
+      actions?.work(null);
       setCutting(null);
     }
   };
+  // One line: when the tools don't fit, labels go (icons + tooltips); only if even that is too wide does it wrap.
+  const barRef = useRef<HTMLDivElement>(null);
+  const fit = useCallback(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    // It may be wider than the slide (a short window = a narrow slide): up to the canvas column, centred on the slide.
+    const col = bar.closest<HTMLElement>('.stage-col');
+    if (col && bar.closest('.editor')) bar.style.maxWidth = `${Math.max(bar.parentElement?.clientWidth ?? 0, col.clientWidth - 32)}px`;
+    bar.classList.remove('is-tidy', 'is-compact', 'is-folded', 'is-wrap');
+    bar.querySelectorAll('[data-over]').forEach((n) => n.removeAttribute('data-over'));
+    const over = () => bar.scrollWidth > bar.clientWidth + 1;
+    // Step by step: secondary labels first, then all labels…
+    for (const step of ['is-tidy', 'is-compact']) {
+      if (!over()) return;
+      bar.classList.add(step);
+    }
+    if (!over()) return;
+    // …then the last tools fold behind “More tools” (they stay in place, so their pop-ups keep working).
+    bar.classList.add('is-folded');
+    const tools: Element[] = [];
+    for (const child of Array.from(bar.children)) {
+      if (child.matches('.editbar-target, .editbar-actions, .editbar-fold')) continue;
+      if (child.matches('.editbar-controls')) tools.push(...Array.from(child.children));
+      else tools.push(child);
+    }
+    for (let i = tools.length - 1; i >= 0 && over(); i--) tools[i].setAttribute('data-over', '');
+    if (over()) bar.classList.add('is-wrap');
+  }, []);
+  /** The folded tools shown on a second row. */
+  const [unfold, setUnfold] = useState(false);
+  useEffect(() => setUnfold(false), [path]);
+  useLayoutEffect(fit);
+  useEffect(() => {
+    const slot = barRef.current?.parentElement;
+    if (!slot) return;
+    const ro = new ResizeObserver(fit);
+    ro.observe(slot);
+    const col = slot.closest('.stage-col');
+    if (col) ro.observe(col);
+    return () => ro.disconnect();
+  }, [fit]);
   // The shared mockup library, for the frame picker (loaded once a picture is selected).
   const library = useMockupLibrary(element?.kind === 'image');
   const upload = (file: File | undefined) => {
@@ -2046,17 +2219,16 @@ export function EditBar({
   };
 
   return (
-    <div className="editbar" onMouseDown={(e) => e.stopPropagation()}>
+    <div className={cls('editbar', unfold && 'is-unfolded')} ref={barRef} onMouseDown={(e) => e.stopPropagation()}>
       <div className="editbar-target">
         {element ? (
-          <span className="chip">
+          <span className="chip" title={path ?? undefined}>
             {KIND_LABEL[element.kind]}
             {element.kind === 'text' && <em>{element.role}</em>}
-            <small>{path}</small>
           </span>
         ) : item ? (
           <span className="chip">
-            Card <small>{path}</small>
+            Card
           </span>
         ) : background ? (
           <span className="chip">Background</span>
@@ -2162,29 +2334,40 @@ export function EditBar({
 
       {!locked && element?.kind === 'image' && !element.qr && !cropping && (
         <div className="editbar-controls">
-          <input
-            className="field"
-            placeholder="Image URL"
-            defaultValue={element.src.startsWith('data:') ? '' : element.src}
-            key={element.src.slice(0, 64)}
-            onBlur={(e) =>
-              e.target.value !== element.src && e.target.value && onChange({ ...element, src: e.target.value, crop: undefined })
-            }
-          />
-          <button
-            type="button"
-            className="tool-btn"
-            onClick={() => fileRef.current?.click()}
-            title="Upload image"
-            disabled={uploading}
+          <Pop
+            icon={uploading ? <Loader2 size={14} className="spin" /> : <ImageUp size={14} />}
+            label={uploading ? 'Uploading…' : element.src ? 'Replace' : 'Add picture'}
+            title="Upload a picture, pick a free photo or paste a link"
+            className="replace-pop"
           >
-            {uploading ? <Loader2 size={15} className="spin" /> : <ImageUp size={15} />}{' '}
-            {uploading ? 'Uploading…' : 'Upload'}
-          </button>
+            <button type="button" className="tool-btn" onClick={() => fileRef.current?.click()} disabled={uploading}>
+              <ImageUp size={14} /> Upload from computer
+            </button>
+            <button type="button" className="tool-btn" onClick={() => setPhotosOpen(true)}>
+              <Camera size={14} /> Free photos (Unsplash)
+            </button>
+            <input
+              className="field"
+              placeholder="…or paste an image link"
+              defaultValue={element.src.startsWith('data:') ? '' : element.src}
+              key={element.src.slice(0, 64)}
+              onBlur={(e) =>
+                e.target.value !== element.src && e.target.value && onChange({ ...element, src: e.target.value, crop: undefined })
+              }
+              onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+              aria-label="Image link"
+            />
+            {element.src && (
+              <button
+                type="button"
+                className="tool-btn"
+                onClick={() => onChange({ ...element, src: '', crop: undefined })}
+              >
+                <Trash2 size={14} /> Remove the picture (keep the frame)
+              </button>
+            )}
+          </Pop>
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} />
-          <button type="button" className="tool-btn" onClick={() => setPhotosOpen(true)} title="Free photos from Unsplash">
-            <Camera size={14} /> Photos
-          </button>
           {photosOpen && (
             <StockPhotoDialog
               onClose={() => setPhotosOpen(false)}
@@ -2194,17 +2377,18 @@ export function EditBar({
           {element.src && (
             <button
               type="button"
-              className="tool-btn"
+              className="tool-btn keep-label"
               onClick={cutBg}
               disabled={cutting !== null}
               title={cutError ?? 'Remove the background (runs in your browser; the first time downloads the model)'}
             >
               {cutting !== null ? <Loader2 size={14} className="spin" /> : <Eraser size={14} />}{' '}
-              {cutting !== null ? (cutting > 0 && cutting < 0.95 ? `Loading ${Math.round(cutting * 100)}%` : 'Removing…') : cutError ? 'Retry' : 'Remove bg'}
+              {cutting === 'download' ? 'Getting model…' : cutting ? 'Removing…' : cutError ? 'Retry' : 'Remove bg'}
             </button>
           )}
           <MockupPicker el={element} library={library} onChange={onChange} />
           {sceneOf(element.frame, element.mockup) && <MockupLookControls el={element} onChange={onChange} />}
+          <ScreenPictures el={element} onChange={onChange} />
           <span className="flip-btns" role="group" aria-label="Flip">
             <button
               type="button"
@@ -2231,16 +2415,6 @@ export function EditBar({
             </button>
           )}
           {element.src && <ImageAdjust el={element} onChange={onChange} />}
-          {element.src && (
-            <button
-              type="button"
-              className="tool-btn"
-              onClick={() => onChange({ ...element, src: '', crop: undefined })}
-              title="Remove image"
-            >
-              <Trash2 size={14} />
-            </button>
-          )}
         </div>
       )}
 
@@ -2351,9 +2525,9 @@ export function EditBar({
               type="button"
               className={cls('tog', element.hidden && 'on')}
               onClick={() => actions.setHidden(!element.hidden)}
-              title={element.hidden ? 'Show it again' : 'Switch off (Del) — it stays here, faded, to switch back on'}
+              title={element.hidden ? 'Show it again' : 'Delete (Del): bring it back from Layers or with Ctrl+Z'}
             >
-              {element.hidden ? <Eye size={14} /> : <EyeOff size={14} />}
+              {element.hidden ? <Eye size={14} /> : <Trash2 size={14} />}
             </button>
           )}
           <AnimateControls el={element} onChange={onChange} nextStep={actions.nextStep} />
@@ -2366,6 +2540,16 @@ export function EditBar({
         </div>
       )}
 
+      <button
+        type="button"
+        className={cls('tog editbar-fold', unfold && 'on')}
+        onClick={() => setUnfold((u) => !u)}
+        aria-expanded={unfold}
+        title={unfold ? 'Fewer tools' : 'More tools'}
+        aria-label={unfold ? 'Fewer tools' : 'More tools'}
+      >
+        {unfold ? <ChevronsUp size={15} /> : <ChevronsDown size={15} />}
+      </button>
       <div className="editbar-actions">
         {error && (
           <span className="editbar-error" title={error}>

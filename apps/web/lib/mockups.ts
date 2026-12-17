@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { MockupItem } from '@pm-deck/shared';
+import type { MockupDevice, MockupItem } from '@pm-deck/shared';
 import { api } from './api';
 
 // ---------- Finding the screen in a photo ----------
@@ -23,6 +23,15 @@ const DETECT_MAX = 640;
  * line (the other two corners). Works for any rotation; ordered clockwise from the top-left.
  */
 export function findScreen(img: HTMLImageElement): ScreenGuess {
+  const all = findScreens(img);
+  return { quad: all.quads[0], found: all.found };
+}
+
+/**
+ * Every see-through screen of a mockup photo (a laptop and a phone side by side), largest first: inner transparent
+ * areas at least 1/25 the size of the largest that are screen-shaped. Same corner finding as `findScreen`.
+ */
+export function findScreens(img: HTMLImageElement): { quads: [number, number][][]; found: boolean } {
   const fallback: ScreenGuess = {
     quad: [
       [0.3, 0.25],
@@ -39,7 +48,7 @@ export function findScreen(img: HTMLImageElement): ScreenGuess {
   canvas.width = W;
   canvas.height = H;
   const g = canvas.getContext('2d', { willReadFrequently: true });
-  if (!g) return fallback;
+  if (!g) return { quads: [fallback.quad], found: false };
   g.drawImage(img, 0, 0, W, H);
   const alpha = g.getImageData(0, 0, W, H).data;
   const clear = new Uint8Array(W * H);
@@ -73,10 +82,25 @@ export function findScreen(img: HTMLImageElement): ScreenGuess {
     areas.push(area);
   }
   const min = W * H * 0.004;
-  const pick =
-    areas.filter((a) => !a.edge && a.count >= min).sort((a, b) => b.count - a.count)[0] ??
-    areas.filter((a) => a.count >= min && a.count < W * H * 0.9).sort((a, b) => b.count - a.count)[0];
-  if (!pick) return fallback;
+  const inner = areas.filter((a) => !a.edge && a.count >= min).sort((a, b) => b.count - a.count);
+  const picks = inner.length
+    ? inner.filter((a) => a.count >= inner[0].count / 25).slice(0, 8)
+    : areas.filter((a) => a.count >= min && a.count < W * H * 0.9).sort((a, b) => b.count - a.count).slice(0, 1);
+  // A screen fills the four-cornered shape around it (a gap between a laptop's lid and base doesn't): the largest
+  // area always counts, smaller ones only when they are screen-shaped.
+  const quadArea = (q: [number, number][]) =>
+    Math.abs(q.reduce((t, p, i) => t + p[0] * q[(i + 1) % 4][1] - q[(i + 1) % 4][0] * p[1], 0)) / 2;
+  const quads: [number, number][][] = [];
+  picks.forEach((a, i) => {
+    const q = cornersOf(a.id);
+    if (!q) return;
+    const fill = a.count / Math.max(1, quadArea(q.map(([x, y]) => [x * W, y * H] as [number, number])));
+    if (i === 0 || (fill > 0.85 && fill < 1.15)) quads.push(q);
+  });
+  return quads.length ? { quads: quads.slice(0, 6), found: true } : { quads: [fallback.quad], found: false };
+
+  function cornersOf(id: number): [number, number][] | null {
+  const pick = { id };
 
   // The area's outline points (pixels with a neighbour outside it) are enough for the corners.
   const pts: [number, number][] = [];
@@ -88,7 +112,7 @@ export function findScreen(img: HTMLImageElement): ScreenGuess {
     if (x === 0 || y === 0 || x === W - 1 || y === H - 1 || out(i - 1) || out(i + 1) || out(i - W) || out(i + W))
       pts.push([x + 0.5, y + 0.5]);
   }
-  if (pts.length < 4) return fallback;
+  if (pts.length < 4) return null;
   // Farthest pair: from any point, the farthest one is an end of the diameter; from it, the other end.
   const far = (from: [number, number]) =>
     pts.reduce((best, p) => ((p[0] - from[0]) ** 2 + (p[1] - from[1]) ** 2 > (best[0] - from[0]) ** 2 + (best[1] - from[1]) ** 2 ? p : best), pts[0]);
@@ -105,10 +129,11 @@ export function findScreen(img: HTMLImageElement): ScreenGuess {
     if (s > bs) [bs, b] = [s, p];
     if (s < ds) [ds, d] = [s, p];
   }
-  if (!bs || !ds) return fallback;
+  if (!bs || !ds) return null;
   const rough = orderCorners([a, b, c, d]);
   const quad = refineCorners(rough, pts) ?? rough;
-  return { quad: quad.map(([x, y]) => [x / W, y / H] as [number, number]), found: true };
+  return quad.map(([x, y]) => [x / W, y / H] as [number, number]);
+  }
 }
 
 /**
@@ -183,6 +208,245 @@ export function orderCorners(q: [number, number][]): [number, number][] {
   const sorted = [...q].sort((p, r) => Math.atan2(p[1] - cy, p[0] - cx) - Math.atan2(r[1] - cy, r[0] - cx));
   const first = sorted.reduce((best, p, i) => (p[0] + p[1] < sorted[best][0] + sorted[best][1] ? i : best), 0);
   return [...sorted.slice(first), ...sorted.slice(0, first)];
+}
+
+// ---------- A photo whose screen isn't see-through (AI finds it, the editor erases it) ----------
+
+/** The photo as Claude sees it: a JPEG at most 1568 px on its long side (Claude's own working size), with that size. */
+export function photoForAi(img: HTMLImageElement): { image: string; width: number; height: number } {
+  const k = Math.min(1, 1568 / Math.max(img.naturalWidth, img.naturalHeight));
+  const width = Math.max(1, Math.round(img.naturalWidth * k));
+  const height = Math.max(1, Math.round(img.naturalHeight * k));
+  const c = document.createElement('canvas');
+  c.width = width;
+  c.height = height;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#fff'; // see-through parts (a cut-out device) on white, as a JPEG can't keep them
+  g.fillRect(0, 0, width, height);
+  g.drawImage(img, 0, 0, width, height);
+  return { image: c.toDataURL('image/jpeg', 0.9), width, height };
+}
+
+/**
+ * Snap a rough screen outline (Claude's corners) to the screen's real edges. For each side: along its middle part,
+ * look a little in and out across it for the strongest change of color (the screen meeting the bezel), preferring
+ * spots near the rough line; fit a straight line through those (dropping outliers) and take where neighbouring
+ * sides cross. A side with no clear edge keeps the rough line. Corners as fractions of the photo.
+ */
+export function snapScreen(img: HTMLImageElement, rough: [number, number][]): [number, number][] {
+  const k = Math.min(1, 1000 / Math.max(img.naturalWidth, img.naturalHeight));
+  const W = Math.max(1, Math.round(img.naturalWidth * k));
+  const H = Math.max(1, Math.round(img.naturalHeight * k));
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  if (!g) return rough;
+  g.drawImage(img, 0, 0, W, H);
+  const px = g.getImageData(0, 0, W, H).data;
+  const at = (x: number, y: number): [number, number, number] => {
+    const xi = Math.min(W - 1, Math.max(0, Math.round(x)));
+    const yi = Math.min(H - 1, Math.max(0, Math.round(y)));
+    const i = (yi * W + xi) * 4;
+    return [px[i], px[i + 1], px[i + 2]];
+  };
+  const q = rough.map(([x, y]) => [x * W, y * H] as [number, number]);
+  const diag = Math.hypot(q[2][0] - q[0][0], q[2][1] - q[0][1]);
+  const reach = Math.max(4, diag * 0.03);
+  const cx = q.reduce((t, p) => t + p[0], 0) / 4;
+  const cy = q.reduce((t, p) => t + p[1], 0) / 4;
+
+  type Line = { px: number; py: number; dx: number; dy: number };
+  const fit = (pts: [number, number][]): Line => {
+    const mx = pts.reduce((t, p) => t + p[0], 0) / pts.length;
+    const my = pts.reduce((t, p) => t + p[1], 0) / pts.length;
+    let sxx = 0, sxy = 0, syy = 0;
+    for (const [x, y] of pts) {
+      sxx += (x - mx) ** 2;
+      sxy += (x - mx) * (y - my);
+      syy += (y - my) ** 2;
+    }
+    const ang = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+    return { px: mx, py: my, dx: Math.cos(ang), dy: Math.sin(ang) };
+  };
+  const dist = (l: Line, [x, y]: [number, number]) => Math.abs((x - l.px) * l.dy - (y - l.py) * l.dx);
+
+  const lines: Line[] = [];
+  for (let s = 0; s < 4; s++) {
+    const [ax, ay] = q[s];
+    const [bx, by] = q[(s + 1) % 4];
+    const len = Math.hypot(bx - ax, by - ay);
+    const ux = (bx - ax) / (len || 1);
+    const uy = (by - ay) / (len || 1);
+    let nx = uy;
+    let ny = -ux;
+    if ((ax - cx) * nx + (ay - cy) * ny < 0) [nx, ny] = [-nx, -ny];
+    const hits: [number, number][] = [];
+    const SAMPLES = 48;
+    for (let i = 0; i < SAMPLES; i++) {
+      const t = 0.12 + (0.76 * i) / (SAMPLES - 1);
+      const bx0 = ax + (bx - ax) * t;
+      const by0 = ay + (by - ay) * t;
+      // Edge strength across the side, from inside the screen (negative) to outside.
+      const offs: number[] = [];
+      const score: number[] = [];
+      for (let o = -reach; o <= reach; o += 0.5) {
+        const a1 = at(bx0 + (o - 1.5) * nx, by0 + (o - 1.5) * ny);
+        const a2 = at(bx0 + (o + 1.5) * nx, by0 + (o + 1.5) * ny);
+        const grad = Math.hypot(a1[0] - a2[0], a1[1] - a2[1], a1[2] - a2[2]);
+        offs.push(o);
+        score.push(grad * (1 - (0.45 * Math.abs(o)) / reach));
+      }
+      const best = Math.max(...score);
+      if (best <= 24) continue;
+      // Of the strong edges here, the innermost: the screen meets the bezel before the bezel meets the body or
+      // the background (a thin bezel puts both edges close together).
+      let pick = -1;
+      for (let k = 1; k < score.length - 1; k++) {
+        if (score[k] >= best * 0.6 && score[k] >= score[k - 1] && score[k] >= score[k + 1]) {
+          pick = k;
+          break;
+        }
+      }
+      if (pick < 0) pick = score.indexOf(best);
+      hits.push([bx0 + offs[pick] * nx, by0 + offs[pick] * ny]);
+    }
+    const roughLine: Line = { px: ax, py: ay, dx: ux, dy: uy };
+    if (hits.length < 10) {
+      lines.push(roughLine);
+      continue;
+    }
+    // The line most of the edge points agree on (a camera notch or a reflection along part of the side is outvoted),
+    // then a straight fit through just those.
+    const tol = Math.max(1, diag * 0.002);
+    let bestIn: [number, number][] = [];
+    for (let it = 0; it < 160; it++) {
+      const p1 = hits[(it * 7) % hits.length];
+      const p2 = hits[(it * 13 + 5) % hits.length];
+      if (p1 === p2) continue;
+      const l: Line = { px: p1[0], py: p1[1], dx: 0, dy: 0 };
+      const d = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+      if (d < len * 0.25) continue;
+      l.dx = (p2[0] - p1[0]) / d;
+      l.dy = (p2[1] - p1[1]) / d;
+      const inl = hits.filter((p) => dist(l, p) <= tol);
+      if (inl.length > bestIn.length) bestIn = inl;
+    }
+    if (bestIn.length < Math.max(8, hits.length * 0.4)) {
+      lines.push(roughLine);
+      continue;
+    }
+    const line = fit(bestIn);
+    // An edge that turned well away from the rough side is something else (a reflection, a shadow).
+    const turn = Math.abs(line.dx * uy - line.dy * ux);
+    lines.push(turn > 0.12 ? roughLine : line);
+  }
+  const out: [number, number][] = [];
+  for (let s = 0; s < 4; s++) {
+    const l1 = lines[(s + 3) % 4];
+    const l2 = lines[s];
+    const den = l1.dx * l2.dy - l1.dy * l2.dx;
+    let p: [number, number] = q[s];
+    if (Math.abs(den) > 1e-6) {
+      const t = ((l2.px - l1.px) * l2.dy - (l2.py - l1.py) * l2.dx) / den;
+      const cand: [number, number] = [l1.px + t * l1.dx, l1.py + t * l1.dy];
+      if (Math.hypot(cand[0] - q[s][0], cand[1] - q[s][1]) <= diag * 0.06) p = cand;
+    }
+    out.push([p[0] / W, p[1] / H]);
+  }
+  return out;
+}
+
+/**
+ * The photo with its screen erased to transparent (the outline grown by a hair so no rim of the old screen stays).
+ * maxSide = a smaller copy for previews; leave it out for the full-size picture that is saved.
+ */
+export function eraseScreen(
+  img: HTMLImageElement,
+  screens: { quad: [number, number][]; device?: MockupDevice; ratio?: number }[],
+  opts: { maxSide?: number } = {},
+): Promise<Blob> {
+  const maxSide = opts.maxSide;
+  const k = maxSide ? Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight)) : 1;
+  const W = Math.max(1, Math.round(img.naturalWidth * k));
+  const H = Math.max(1, Math.round(img.naturalHeight * k));
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d')!;
+  g.drawImage(img, 0, 0, W, H);
+  g.globalCompositeOperation = 'destination-out';
+  for (const sc of screens) cutScreen(g, W, H, sc);
+  return new Promise((resolve, reject) =>
+    c.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not make the picture'))), 'image/png'),
+  );
+}
+
+/** Erase one screen: its outline drawn in the screen's own flat space and laid onto the photo through its corners. */
+function cutScreen(
+  g: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  opts: { quad: [number, number][]; device?: MockupDevice; ratio?: number },
+) {
+  const pts = opts.quad.map(([x, y]) => [x * W, y * H] as [number, number]);
+  const mx = pts.reduce((t, p) => t + p[0], 0) / 4;
+  const my = pts.reduce((t, p) => t + p[1], 0) / 4;
+  // The screen's outline drawn in the screen's own flat space (a rounded rectangle, rounder for phones) and laid
+  // onto the photo through the same perspective as the corners.
+  const ratio = opts.ratio && opts.ratio > 0 ? opts.ratio : 1;
+  const R = SCREEN_RADIUS[opts.device ?? 'other'];
+  const ru = Math.min(0.5, R);
+  const rv = Math.min(0.5, R * ratio);
+  const map = homography(pts);
+  const outline: [number, number][] = [];
+  const arc = (cu: number, cv: number, a0: number) => {
+    for (let k = 0; k <= 10; k++) {
+      const a = a0 + (k / 10) * (Math.PI / 2);
+      outline.push(map(cu + Math.cos(a) * ru, cv + Math.sin(a) * rv));
+    }
+  };
+  arc(ru, rv, Math.PI); // top-left
+  arc(1 - ru, rv, -Math.PI / 2); // top-right
+  arc(1 - ru, 1 - rv, 0); // bottom-right
+  arc(ru, 1 - rv, Math.PI / 2); // bottom-left
+  g.beginPath();
+  outline.forEach(([x, y], i) => {
+    // grown by a hair so no rim of the old screen stays
+    const d = Math.hypot(x - mx, y - my) || 1;
+    const gx = x + ((x - mx) / d) * 1.2;
+    const gy = y + ((y - my) / d) * 1.2;
+    if (i) g.lineTo(gx, gy);
+    else g.moveTo(gx, gy);
+  });
+  g.closePath();
+  g.fill();
+}
+
+/** How round a screen's corners are, as a share of its width. */
+const SCREEN_RADIUS: Record<MockupDevice, number> = {
+  phone: 0.13,
+  tablet: 0.045,
+  watch: 0.22,
+  laptop: 0.012,
+  desktop: 0.004,
+  other: 0.02,
+};
+
+/** The perspective map from the unit square (u right, v down) onto a quad given clockwise from its top-left. */
+function homography(q: [number, number][]): (u: number, v: number) => [number, number] {
+  const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q;
+  const dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2;
+  const sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3;
+  const den = dx1 * dy2 - dx2 * dy1 || 1e-9;
+  const g = (sx * dy2 - dx2 * sy) / den;
+  const h = (dx1 * sy - sx * dy1) / den;
+  const a = x1 - x0 + g * x1, b = x3 - x0 + h * x3, c = x0;
+  const d = y1 - y0 + g * y1, e = y3 - y0 + h * y3, f = y0;
+  return (u, v) => {
+    const w = g * u + h * v + 1;
+    return [(a * u + b * v + c) / w, (d * u + e * v + f) / w];
+  };
 }
 
 /** The screen's top edge moves to the next side (a photo where the device is turned). */

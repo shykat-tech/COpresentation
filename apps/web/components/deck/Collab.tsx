@@ -33,6 +33,7 @@ import {
 import { api } from '@/lib/api';
 import { getSupabase } from '@/lib/session';
 import { cls } from './elements';
+import { confirmDialog } from '@/lib/dialog';
 
 type Team = { id: string; name: string }[];
 
@@ -343,9 +344,9 @@ function CommentRow({
             <button
               type="button"
               className="cmt-del"
-              onClick={(e) => {
+              onClick={async (e) => {
                 e.stopPropagation();
-                if (window.confirm('Delete this comment?')) onDelete();
+                if (await confirmDialog({ title: 'Delete this comment?', message: c.parentId ? undefined : 'Its replies are deleted too.', confirmLabel: 'Delete' })) onDelete();
               }}
               aria-label="Delete comment"
             >
@@ -693,7 +694,7 @@ export function ShareDialog({ deck, onClose, readOnly }: { deck: Deck; onClose: 
                             type="button"
                             className="icon-btn"
                             onClick={async () => {
-                              if (!window.confirm(`Delete “${l.label}”? The link stops working and its stats are removed.`)) return;
+                              if (!(await confirmDialog({ title: `Delete the link “${l.label}”?`, message: 'It stops working for anyone who has it, and its viewing stats are removed.', confirmLabel: 'Delete link' }))) return;
                               await api.deleteLink(deck.id, l.id);
                               setLinks((x) => (x ?? []).filter((y) => y.id !== l.id));
                             }}

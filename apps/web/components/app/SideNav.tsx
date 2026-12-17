@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { ThemeToggle } from './ThemeToggle';
 import { BriefcaseBusiness, History, Library, LogOut, MonitorSmartphone, Settings, Sparkles, UserRound, Palette } from 'lucide-react';
 import { ROLES } from '@pm-deck/shared';
 import { useAuth } from '@/lib/auth';
@@ -35,6 +36,7 @@ function WhoAmI() {
         <b>{me.name || me.email}</b>
         <small>{role?.label ?? me.role}</small>
       </span>
+      <ThemeToggle />
       <button type="button" className="icon-btn" onClick={signOut} aria-label="Sign out" title="Sign out">
         <LogOut size={15} />
       </button>

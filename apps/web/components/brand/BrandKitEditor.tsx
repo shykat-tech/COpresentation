@@ -6,6 +6,7 @@ import type { BrandKit, BrandKitInput } from '@pm-deck/shared';
 import { api } from '@/lib/api';
 import { uploadFile } from '@/lib/images';
 import { FontSelect } from '@/components/controls';
+import { confirmDialog } from '@/lib/dialog';
 
 /** Create or edit a brand kit: name, colors, heading / text fonts, logos. */
 export function BrandKitEditor({
@@ -39,7 +40,7 @@ export function BrandKitEditor({
     }
   };
   const remove = async () => {
-    if (!kit || !window.confirm(`Delete the brand kit “${kit.name}”? Decks that used it keep their colors and fonts.`)) return;
+    if (!kit || !(await confirmDialog({ title: `Delete the brand kit “${kit.name}”?`, message: 'Decks that used it keep their colors and fonts.', confirmLabel: 'Delete kit' }))) return;
     setBusy(true);
     try {
       await api.deleteBrandKit(kit.id);

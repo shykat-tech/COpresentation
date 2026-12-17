@@ -1,4 +1,5 @@
 import type {
+  MockupDevice,
   BudgetSuggestion,
   ActivityItem,
   BuilderInput,
@@ -126,6 +127,12 @@ export const api = {
     request<{ element: DeckElement }>('/ai/edit-element', { method: 'POST', body: JSON.stringify(body) }),
   editSlide: (body: { elements: Record<string, DeckElement>; instruction: string; context?: Record<string, string | undefined> }) =>
     request<{ elements: Record<string, DeckElement>; note?: string }>('/ai/edit-slide', { method: 'POST', body: JSON.stringify(body) }),
+  /** Mockup library: Claude finds every screen in a photo whose screens aren't see-through (largest first). */
+  findScreen: (body: { image: string; width: number; height: number }) =>
+    request<{ found: boolean; screens: { device: MockupDevice; quad: [number, number][] }[]; note?: string }>('/ai/find-screen', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
   aiScene: (body: { prompt: string; html?: string; colors?: { colorA?: string; colorB?: string; background?: string } }) =>
     request<{ html: string; name: string }>('/ai/scene', { method: 'POST', body: JSON.stringify(body) }),
   aiSettings: () => request<AiSettings>('/settings/ai'),
