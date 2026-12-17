@@ -10394,3 +10394,411 @@ button.mockup-card:hover {
 .opacity-quick button {
   flex: 1;
 }
+
+/* =========================================================================
+   EDITOR THEME · FLOATING ISLANDS
+   The editor's chrome floats as separate rounded islands (top bar clusters, deck / slide panels, edit bar,
+   filmstrip) over a dotted stage with a warm glow behind the slide. Solid layered surfaces, no backdrop-filter:
+   that would make each island the containing block of the dialogs opened from inside it.
+   ========================================================================= */
+.editor {
+  --isl-r: 18px;
+  --isl-gap: 10px;
+  --isl-bg: linear-gradient(180deg, #1b1b20, #151519);
+  --isl-solid: #17171b;
+  --isl-line: rgba(255, 255, 255, 0.1);
+  /* readable text on the islands (WCAG AA+ on #151519–#1b1b20) */
+  --ui-fg: #f7f7fa;
+  --ui-soft: #e1e1e8;
+  --ui-muted: #b4b4c0;
+  --isl-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 1px 2px rgba(0, 0, 0, 0.4),
+    0 24px 60px -28px rgba(0, 0, 0, 0.85);
+  --ctl-bg: #26262d;
+  --ctl-line: rgba(255, 255, 255, 0.16);
+  --ctl-hover: #303038;
+  --well: #0c0c0f;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  background:
+    radial-gradient(900px 520px at 55% 46%, rgba(245, 198, 107, 0.055), transparent 70%),
+    radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1.3px) 0 0 / 22px 22px,
+    #08080a;
+}
+
+/* ---- top bar: two islands, the bar itself is just air ---- */
+.editor .topbar {
+  height: auto;
+  padding: var(--isl-gap) var(--isl-gap) 0;
+  border: 0;
+  background: none;
+}
+.editor .topbar-start,
+.editor .topbar-actions {
+  height: 48px;
+  padding: 0 6px;
+  border-radius: 15px;
+  border: 1px solid var(--isl-line);
+  background: var(--isl-bg);
+  box-shadow: var(--isl-shadow);
+}
+.editor .topbar-start {
+  padding-right: 10px;
+}
+.editor .topbar-title strong {
+  font-size: 13.5px;
+  letter-spacing: -0.005em;
+}
+.editor .topbar-title > span {
+  font-size: 11.5px;
+}
+.editor .save-state {
+  height: 26px;
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.04);
+}
+.editor .icon-btn,
+.editor .bar-btn {
+  border-radius: 10px;
+}
+.editor .icon-btn.on {
+  background: rgba(245, 198, 107, 0.1);
+  color: var(--ui-focus);
+}
+.editor .present-btn {
+  height: 36px;
+  padding: 0 18px;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #ffdc92, #f0b44a);
+  color: var(--ui-focus-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 8px 22px -8px rgba(245, 180, 74, 0.7);
+  transition: transform 0.15s var(--ease), box-shadow 0.15s, filter 0.15s;
+}
+.editor .present-btn:hover {
+  background: linear-gradient(180deg, #ffe3a6, #f3bb57);
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 12px 28px -8px rgba(245, 180, 74, 0.8);
+}
+
+/* ---- the stage ---- */
+.editor .stage-col {
+  background: none;
+  gap: var(--isl-gap);
+}
+.editor .stage-frame .slide {
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 40px 90px -36px rgba(0, 0, 0, 0.95),
+    0 0 140px -50px rgba(245, 198, 107, 0.22);
+}
+
+/* ---- edit bar: a pill that fits its tools, centred over the slide ---- */
+.editor .editbar-slot {
+  height: 52px;
+}
+.editor .editbar-slot > .editbar {
+  left: 50%;
+  right: auto;
+  width: max-content;
+  max-width: 100%;
+  translate: -50% 0;
+}
+.editor .editbar {
+  gap: 6px;
+  min-height: 50px;
+  padding: 6px;
+  border-radius: 16px;
+  border: 1px solid var(--isl-line);
+  background: var(--isl-bg);
+  box-shadow: var(--isl-shadow);
+  animation: island-in 0.22s var(--ease) both;
+}
+.editor .editbar-actions {
+  margin-left: 2px;
+  padding-left: 8px;
+  border-left: 1px solid var(--isl-line);
+}
+.editor .editbar .chip {
+  border-radius: 10px;
+}
+.editor .editbar .chip.muted {
+  padding: 0 8px;
+}
+@keyframes island-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+}
+
+/* ---- shared controls inside the editor ---- */
+.editor .tool-btn {
+  border-radius: 10px;
+  border-color: var(--ctl-line);
+  background: var(--ctl-bg);
+  transition: background 0.15s, border-color 0.15s, transform 0.15s var(--ease);
+}
+.editor .tool-btn:hover:not(:disabled) {
+  background: var(--ctl-hover);
+  border-color: rgba(255, 255, 255, 0.26);
+}
+.editor .tool-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.editor .tool-btn.on {
+  border-color: rgba(245, 198, 107, 0.6);
+  background: rgba(245, 198, 107, 0.08);
+}
+.editor .tog {
+  border-radius: 9px;
+  border-color: var(--ctl-line);
+  background: var(--ctl-bg);
+}
+.editor .tog:hover:not(:disabled) {
+  background: var(--ctl-hover);
+}
+.editor .tog.on {
+  border-color: rgba(245, 198, 107, 0.55);
+  background: rgba(245, 198, 107, 0.1);
+  color: #fff;
+}
+.editor .field {
+  border-radius: 10px;
+  border-color: var(--ctl-line);
+  background: var(--well);
+}
+.editor .field:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+.editor .seg {
+  padding: 3px;
+  border-radius: 12px;
+  border-color: var(--ctl-line);
+  background: var(--well);
+}
+.editor .seg button {
+  height: 28px;
+  border-radius: 9px;
+}
+.editor .seg button.on {
+  background: linear-gradient(180deg, #393941, #2b2b32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+.editor .box-controls {
+  border-radius: 14px;
+  border-color: var(--isl-line);
+  background: var(--isl-solid);
+  box-shadow: var(--isl-shadow), 0 30px 60px -20px rgba(0, 0, 0, 0.8);
+}
+
+/* ---- side panels: floating islands ---- */
+.editor .panel {
+  counter-reset: psec;
+  background: var(--isl-bg);
+  box-shadow: var(--isl-shadow);
+}
+.editor .panel-head {
+  gap: 3px;
+  padding: 18px 18px 16px;
+  border-bottom-color: var(--isl-line);
+  background: #1b1b20;
+}
+.editor .panel-kicker {
+  color: var(--ui-focus);
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+}
+.editor .panel-head strong,
+.editor .panel-title-input {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+/* numbered sections: 01 Client, 02 Look… */
+.editor .psec {
+  counter-increment: psec;
+  border-bottom-color: rgba(255, 255, 255, 0.05);
+}
+.editor .psec > summary {
+  justify-content: flex-start;
+  gap: 10px;
+  height: 48px;
+  padding: 0 18px;
+  font-size: 13px;
+  letter-spacing: -0.005em;
+}
+.editor .psec > summary::before {
+  content: counter(psec, decimal-leading-zero);
+  font: 500 10.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: rgba(245, 198, 107, 0.75);
+  letter-spacing: 0.04em;
+}
+.editor .psec-chev {
+  margin-left: auto;
+}
+.editor .psec-body {
+  padding: 2px 18px 20px;
+}
+.editor .scene-tile,
+.editor .ccard {
+  border-radius: 13px;
+  border-color: var(--ctl-line);
+  background: var(--well);
+}
+.editor .scene-tile-art,
+.editor .ccard-art {
+  border-radius: 9px;
+}
+.editor .scene-tile.on,
+.editor .ccard.on {
+  border-color: rgba(245, 198, 107, 0.7);
+  box-shadow: 0 0 0 1px rgba(245, 198, 107, 0.35), 0 10px 24px -14px rgba(245, 198, 107, 0.5);
+}
+.editor .scene-tile-check,
+.editor .ccard.on .ccard-badge {
+  background: var(--ui-focus);
+  color: var(--ui-focus-ink);
+}
+
+/* ---- filmstrip: a floating dock ---- */
+.editor .strip {
+  border: 1px solid var(--isl-line);
+  border-radius: var(--isl-r);
+  background: var(--isl-bg);
+  box-shadow: var(--isl-shadow);
+}
+.editor .strip-list {
+  padding: 12px 14px 10px;
+}
+.editor .strip-thumb {
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.09);
+  transition: box-shadow 0.18s, transform 0.18s var(--ease);
+}
+.editor .strip-thumb:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28), 0 10px 22px -12px rgba(0, 0, 0, 0.9);
+}
+.editor .strip-item.on .strip-thumb {
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 2px var(--ui-focus), 0 0 0 6px rgba(245, 198, 107, 0.14), 0 14px 28px -14px rgba(245, 198, 107, 0.55);
+}
+.editor .strip-num {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+}
+.editor .strip-item.on .strip-num {
+  color: var(--ui-focus);
+}
+
+/* ---- island layout (wide screens): gaps around everything, rounded panels ---- */
+@media (min-width: 901px) {
+  .editor .workspace {
+    gap: var(--isl-gap);
+    padding: var(--isl-gap);
+  }
+  .editor .panel {
+    border: 1px solid var(--isl-line);
+    border-radius: var(--isl-r);
+  }
+  .editor .panel-left,
+  .editor .panel-right {
+    border: 1px solid var(--isl-line);
+  }
+  .editor .panel-head {
+    border-radius: var(--isl-r) var(--isl-r) 0 0;
+  }
+}
+@media (max-width: 1439px) and (min-width: 901px) {
+  .editor .panel-left {
+    top: var(--isl-gap);
+    bottom: var(--isl-gap);
+    left: var(--isl-gap);
+    box-shadow: var(--isl-shadow), 24px 0 60px -20px rgba(0, 0, 0, 0.8);
+  }
+}
+@media (max-width: 1099px) and (min-width: 901px) {
+  .editor .panel-right {
+    top: var(--isl-gap);
+    bottom: var(--isl-gap);
+    right: var(--isl-gap);
+    box-shadow: var(--isl-shadow), -24px 0 60px -20px rgba(0, 0, 0, 0.8);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .editor .editbar {
+    animation: none;
+  }
+  .editor .strip-thumb,
+  .editor .present-btn {
+    transition: none;
+  }
+}
+
+/* ---- readability: labels, hints, choices, fields ---- */
+.editor .prow-label {
+  color: var(--ui-fg);
+  font-size: 13px;
+}
+.editor .prow-label small {
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.editor .seg button {
+  color: #c8c8d2;
+  font-size: 12px;
+}
+.editor .seg button:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.05);
+}
+.editor .seg button.on {
+  color: #fff;
+  font-weight: 600;
+  background: linear-gradient(180deg, #44444d, #34343c);
+}
+.editor .field {
+  color: var(--ui-fg);
+}
+.editor .field::placeholder {
+  color: #8e8e9a;
+}
+.editor .field:focus,
+.editor .field:focus-visible {
+  border-color: var(--ui-focus);
+  box-shadow: 0 0 0 3px rgba(245, 198, 107, 0.18);
+}
+.editor .tool-btn,
+.editor .bar-btn,
+.editor .icon-btn {
+  color: var(--ui-fg);
+}
+.editor .tool-btn:disabled,
+.editor .bar-btn:disabled {
+  opacity: 0.45;
+}
+.editor .chip {
+  color: var(--ui-fg);
+  background: var(--ctl-bg);
+}
+.editor .chip.muted,
+.editor .editbar .chip.muted {
+  color: var(--ui-soft);
+}
+.editor .psec > summary {
+  color: var(--ui-fg);
+}
+.editor .psec > summary::before {
+  color: var(--ui-focus);
+}
+.editor .psec-chev,
+.editor .topbar-title > span,
+.editor .strip-num {
+  color: var(--ui-muted);
+}
+.editor .strip-label,
+.editor .strip-eye,
+.editor .strip-menu-btn {
+  color: var(--ui-soft);
+}
+.editor .save-state {
+  color: var(--ui-soft);
+}

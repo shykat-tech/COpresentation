@@ -17,6 +17,9 @@ e-commerce), with **design services** as optional add-ons.
     canvas + `SlideStrip.tsx` (filmstrip: drag reorder, menu) in the middle; `AddSlideDialog.tsx` (`slideTemplates.ts`),
     `HistoryDrawer.tsx` (versions). Hovering the gap between two thumbnails shows + (blank slide or a template, at
     that spot). Block `blank` (`blankSlide()` in shared) = an empty canvas of free elements. `Thumb.tsx` = the real SlideView scaled from 1280×720 (`still`: no WebGL).
+    Look = "floating islands" (globals.css "EDITOR THEME · FLOATING ISLANDS", last section, scoped to `.editor`): top-bar
+    clusters, panels, edit bar (centred pill) and filmstrip are separate rounded islands over a dotted stage; numbered
+    panel sections via CSS counters. No backdrop-filter on islands (it would trap the dialogs opened inside them).
     Below 1440px the left panel floats over the canvas, below 1100px the right one too (canvas stays ≥ 720px).
   - `components/deck/theme.ts` — per-slide colors (surface → bg/fg/card/accent, scene colors).
   - `components/deck/ImmersiveBackdrop.tsx` — live scenes: full-screen shaders: aurora, silk, mesh, drift (long-exposure
