@@ -29,6 +29,10 @@ export interface SlideCtx {
   /** Pointer down on an element in edit mode: select it and start a move once the pointer travels. */
   grab: (e: PointerEvent<HTMLElement>, path: string) => void;
   get: <T extends ContentNode = DeckElement>(path: string) => T | undefined;
+  /** Values for `{tokens}` in texts (template decorations): client, n (slide number). */
+  vars: Record<string, string | number | undefined>;
+  /** Ask AI at work on these elements (glow), or just finished with them (afterglow). */
+  ai: { paths: string[]; done: boolean } | null;
   goTo: (slideId: string) => void;
 }
 

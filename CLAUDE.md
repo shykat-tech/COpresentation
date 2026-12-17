@@ -24,7 +24,7 @@ e-commerce), with **design services** as optional add-ons.
     preset compiles only its own code; pixel ratio drops automatically on slow frames. `scenes.ts` = picker list + CSS
     stills (thumbnails, picker tiles, no-WebGL fallback).
   - `components/deck/PresentStage.tsx` + `transitions.ts` — presenting (present mode, transition preview, client player):
-    slide transitions (cut/fade/push/zoom; dissolve/liquid/pixels/sort are canvas-drawn CSS masks) and the continuous
+    slide transitions (cut/fade/push/zoom; the retired dissolve/liquid/pixels/sort load as fade) and the continuous
     background (scenes drawn behind the slides; the same scene keeps running and blends its colors).
   - `components/controls.tsx` — Switch, CheckCard, Slider (shared UI controls).
   - `app/page.tsx` — Decks dashboard: cards show each deck's real cover slide (`DeckCard` → `Thumb`, rendered when
@@ -37,7 +37,7 @@ e-commerce), with **design services** as optional add-ons.
 - `apps/api` — NestJS 11. Modules: `supabase` (global client, secret key), `decks` (Supabase store, JSON-file
   fallback when Supabase isn't configured; first run imports `data/decks/*.json`), `assets` (image uploads →
   Storage bucket `assets`), `references` (library CRUD, Playwright screenshots, section pick + crop with sharp),
-  `activity` (dashboard feed), `works` (works library CRUD), `ai` (Claude: edit-element, pickSection, `json()` structured outputs,
+  `activity` (dashboard feed), `works` (works library CRUD), `ai` (Claude: edit-element, edit-slide, pickSection, `json()` structured outputs,
   `research()` with web search), `builder` (deck builder: site inspect, research jobs, generate jobs), `settings`.
 - `supabase/migrations` — SQL, applied in order by `npm run db:migrate` (needs `SUPABASE_DB_URL`). Newer Supabase
   projects don't auto-grant table access: every new table needs an explicit `grant ... to service_role`.
@@ -71,8 +71,10 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
 - **Free placement (Canva-style, hybrid)**: the block layout is the base; any element may carry `box`
   {x, y (% of slide), w (% width), scale, rotate, z, opacity} on top of it (`cleanBox`/`withBox` in shared).
   `Transformer.tsx` draws the selection frame (move / resize / rotate, snap guides); click selects + drags,
-  double-click types. Boxes apply only at slide widths ≥ 720px (container query; `BOX_MIN_WIDTH`), narrower
-  slides reflow and ignore them. Edits keep an undo/redo history per slide draft. AI edits must keep `box`.
+  double-click types; double-click a text box's side handle / edge = width fits the text (Figma auto width, `fitWidth`:
+  max-content width, text kept in place). Boxes apply only at slide widths ≥ 720px (container query; `BOX_MIN_WIDTH`), narrower
+  slides reflow and ignore them. Edits keep an undo/redo history per slide draft. A pointerdown outside the slide (not in edit bar, Ask AI, rulers,
+  panels, dialogs, menus) clears the selection, the background's too. AI edits must keep `box`.
   Whole cards / items (anything a block draws with `cardProps`: cards, awards, tech items, service columns, stats,
   sitemap columns, workflow phases) are selectable too: `data-path` = the item path, box on the item as `_box`
   (`ITEM_BOX_KEY`, CSS via `data-ib` tokens), framed like a shape (w + h); the frame lets clicks through to the texts
@@ -95,6 +97,20 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   brand lock, enforced on save/restore by `enforceAdminLocks`), image `fx`, text `tracking`/`leading`/`measure`.
   Cards: `slide.cards` (`CardStyle`, Cards panel) + per item `_card` (`CARD_KEY`), drawn by `cards.ts` (`data-cs` tokens:
   only what is set overrides the template). AI edits go through `keepMeta` (box, anim, link, lock… stay).
+  Ask AI = `AskAI.tsx`, a glowing button at the slide's bottom center (portal into `.stage-frame`) that pops up on
+  each new selection and opens into an input: the selected element (`ask` → `/ai/edit-element`), or with nothing selected
+  the whole slide (`askSlide` → `POST /ai/edit-slide`): the slide's visible,
+  unlocked elements by path go along (not automatic `{token}` texts); Claude answers `{edits: [{path, element}], note?}` (texts: words and a safe `style` subset, `cleanStyle`; `note` = what it
+  couldn't do, e.g. background or moving, shown in the edit bar), each
+  checked by the same `validate()` as one element; applied with `keepMeta` as one undo step. Glow: `ctx.ai.paths`.
+- **Template decorations** (`packages/shared/src/decor.ts`): what a block used to draw in code is an element under
+  content key `deco` (`DECO_KEY`): logo slots (`Mark`, image; empty src = the template's CO / client lockup, resized by
+  scale), rules / dashes / dots (`DecoShape`, shape; CSS look until a fill is set), fixed labels and table headings, item
+  numbers and the footer (`deco.footLabel`, `deco.footNum`). `decorDefaults(block)` lists them; `SlideView` renders and
+  edits `withDecor(content)` and saves `stripDecor(...)` (untouched decorations are never stored). Texts may hold
+  `{tokens}` filled at render (`fillTokens`; ctx.vars {client, n}, `T vars` e.g. {i}, budget {currency} {vat}
+  {subtotal} {total}); typing the same text back keeps the token. A new decoration = a default in `BY_BLOCK` + the block
+  drawing it with `T` / `Mark` / `DecoShape` / `Ico` at `deco.<key>`. The client export keeps `deco` as stored.
 - **Layouts**: `layouts.ts` lists each block's variants (first = the block's own CSS); the slide carries
   `layout-<variant>` and the variants live in globals.css "SLIDE LAYOUTS" (≥ 720px only, before the card-look rules so
   a PM's card style still wins). Awards in Minimal mode (deck setting) ignore the slide layout; the panel says so.
@@ -115,9 +131,10 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   export inlines used scene photos as `window.__MOCKUPS`. To add one: a photo with a transparent screen + its corner
   points (fractions of the photo) in `DEVICE_SCENES`.
 - **Rulers & guides** (`Rulers.tsx`): edit bar ruler button or Shift+R. Rulers in slide px (1280 × 720) along the
-  top / left, selection extent + pointer marked; drag out of a ruler = guide (Shift = 10 px steps), drag it back =
+  canvas's top / left edges, selection extent + pointer marked; drag out of a ruler = guide (Shift = 10 px steps), drag it back =
   removed. Moving snaps to guides (`rulerGuides` on Transformer). On/off + guides per deck in localStorage (shared by
-  all its slides, not saved in the deck). `.slide-wrap` is `display: contents` unless rulers are on.
+  all its slides, not saved in the deck). The rulers are a portal into `.stage-frame`, along the canvas's top / left
+  edges over its 24px padding (scale follows the slide's place and size every frame), so toggling them never moves the slide.
 - **Image crop**: `ImageElement.crop` {x, y (focus 0–1), zoom ≥ 1}: the picture fills its layout frame (cover) and
   zooms around the focus point (`cropStyle` in `Mockup.tsx`, plain CSS so exports match). `CropOverlay.tsx` = crop
   mode (drag to move, wheel / edit-bar slider to zoom, faded overflow). A new picture clears the crop.
@@ -129,7 +146,13 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   `accent` neutral|brand; `scene` {preset aurora|silk|mesh|drift|halo, grain, noise, speed, intensity, mouse,
   x/y/zoom (placement: click an empty spot of the slide to select the background, drag / wheel; applied in the shader
   as `uOffset`/`uZoom`, CSS transform for stills), color (own scene color; unset = from the accent)}.
-  AI picks presets/colors only — never writes shader code. `mouse` = pointer response. Retired presets (orbs, arc,
+  AI picks presets/colors only — never writes shader code.
+  **Custom scenes**: preset `custom` + `scene.custom` = id in `deck.theme.scenes` (`CustomScene` {id, name, html},
+  ≤ `CUSTOM_SCENE_MAX`; "Your own" tile → `SceneCodeDialog.tsx`: paste / upload .html, or describe it → `POST /ai/scene`
+  (`AiService.scene`: Claude writes self-contained HTML on the scene API, or changes the current code; Undo), live preview). `CustomBackdrop.tsx`
+  runs the HTML in `<iframe sandbox="allow-scripts" srcdoc>` (opaque origin, no clicks); a boot script gives it
+  `window.scene` (colors, sliders, pointer, `rgb()`), a `scene` event and `--scene-a/b/bg`, updated by postMessage.
+  Thumbnails use a CSS still; a missing scene draws as aurora; `deckSummary` blanks the html; the export keeps used ones. `mouse` = pointer response. Retired presets (orbs, arc,
   contours, halftone, beams, chrome, particles, glass, terrain, fluid) load as the closest current one (`normalizeDeck`).
 - **Transitions**: `deck.theme.transition` {kind, duration, continuous}; `slide.transition` overrides the kind.
 - **Audience settings**: relationship new|existing|retainer → presets for intro

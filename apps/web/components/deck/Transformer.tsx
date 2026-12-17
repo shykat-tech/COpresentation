@@ -1,14 +1,24 @@
 'use client';
 
-import { useEffect, useImperativeHandle, useRef, useState, type PointerEvent as RPointerEvent, type Ref } from 'react';
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type MouseEvent as RMouseEvent,
+  type PointerEvent as RPointerEvent,
+  type Ref,
+} from 'react';
 import { flushSync } from 'react-dom';
-import { withBox, type DeckElement, type ElementBox, type TextElement } from '@pm-deck/shared';
+import { isDecorPath, withBox, type DeckElement, type ElementBox, type TextElement } from '@pm-deck/shared';
 import { cls } from './elements';
 
 /** Slide width (px) from which element boxes apply; keep in step with the container query in globals.css. */
 export const BOX_MIN_WIDTH = 720;
 const SNAP_PX = 6;
 const DRAG_THRESHOLD = 3;
+/** How close to a text box's side a double-click counts as the edge (fits the width). */
+const EDGE_HIT_PX = 10;
 
 type Handle = 'e' | 'w' | 'n' | 's' | 'ne' | 'nw' | 'se' | 'sw';
 export type GestureKind = 'move' | 'rotate' | Handle;
@@ -141,6 +151,10 @@ function freeSpot(r: Rect, obstacles: Rect[], W: number, H: number, gap: number)
   }
   return best;
 }
+
+/** Resized by scale (keeps proportions, corner handles only): icons, buttons and the template's logo slots. */
+const scaled = (el: DeckElement, path: string) =>
+  el.kind === 'icon' || el.kind === 'button' || (el.kind === 'image' && isDecorPath(path));
 
 export interface TransformerApi {
   start: (kind: GestureKind, e: RPointerEvent<HTMLElement>, path: string) => void;
@@ -404,7 +418,7 @@ export function Transformer({
           // Shapes: sides change one dimension, corners both.
           const nh = Math.max(2, g0.h + hy * ldy);
           el1 = withBox(el0, { ...b0, w: (nw / W) * 100, h: (nh / H) * 100 });
-        } else if (el0.kind === 'icon' || el0.kind === 'button') {
+        } else if (scaled(el0, p)) {
           el1 = withBox(el0, {
             ...b0,
             scale: clamp((b0.scale ?? 1) * f, 0.2, 6),
@@ -499,10 +513,67 @@ export function Transformer({
   const handles =
     element.kind === 'shape'
       ? HANDLES_SHAPE
-      : element.kind === 'icon' || element.kind === 'button'
+      : scaled(element, path)
         ? HANDLES_S
         : HANDLES_W;
   const start = (kind: GestureKind) => (e: RPointerEvent<HTMLElement>) => startRef.current(kind, e, path);
+
+  /** The double-click landed on a side handle, or within a few px of the box's left / right edge. */
+  const onSideEdge = (e: RMouseEvent<HTMLElement>) => {
+    const t = e.target as HTMLElement;
+    if (t.classList.contains('xf-h')) return t.classList.contains('e') || t.classList.contains('w');
+    // The frame turns with the element: measure the pointer along the box's own x axis.
+    const r = e.currentTarget.getBoundingClientRect();
+    const th = (rot * Math.PI) / 180;
+    const lx = (e.clientX - (r.left + r.width / 2)) * Math.cos(th) + (e.clientY - (r.top + r.height / 2)) * Math.sin(th);
+    return Math.abs(lx) >= e.currentTarget.offsetWidth / 2 - EDGE_HIT_PX;
+  };
+
+  /** Width hugs the text (one line, like Figma's auto width); the text stays where it is on screen. */
+  const fitWidth = () => {
+    const slide = slideRef.current;
+    const node = slide && findNode(slide, path);
+    const el0 = latest.current.getEl(path);
+    if (!slide || !node || !el0 || el0.kind !== 'text') return;
+    const g0 = measure(slide, path, el0.box);
+    if (!g0) return;
+    // Where the text itself is now (centered text sits in the middle of a wide box, etc.).
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const rects = Array.from(range.getClientRects()).filter((q) => q.width > 0);
+    const s0 = slide.getBoundingClientRect();
+    const textCx = rects.length
+      ? (Math.min(...rects.map((q) => q.left)) + Math.max(...rects.map((q) => q.right))) / 2 - s0.left
+      : g0.cx;
+    // The text's natural width: lay it out at max-content for a moment.
+    const keep = { width: node.style.width, maxWidth: node.style.maxWidth, minWidth: node.style.minWidth };
+    node.style.setProperty('width', 'max-content', 'important');
+    node.style.setProperty('max-width', 'none', 'important');
+    node.style.setProperty('min-width', '0', 'important');
+    const natural = node.offsetWidth;
+    Object.assign(node.style, keep);
+    // Box widths are % of the slide's own (unscaled) width, like the resize handles write them.
+    const Wl = slide.offsetWidth || g0.W;
+    const w = (Math.ceil(natural - chrome(node)) / Wl) * 100;
+    if (!Number.isFinite(w) || w <= 0) return;
+    latest.current.onStart();
+    const b0 = el0.box ?? {};
+    const el1 = withBox(el0, { ...b0, w });
+    flushSync(() => latest.current.onLive(path, el1));
+    // Put the box's center where the text's center was (vertical: where the box's center was).
+    const g1 = measure(slide, path, el1.box);
+    if (!g1) return;
+    flushSync(() =>
+      latest.current.onLive(
+        path,
+        withBox(el1, {
+          ...el1.box,
+          x: (b0.x ?? 0) + ((textCx - g1.cx) / g0.W) * 100,
+          y: (b0.y ?? 0) + ((g0.cy - g1.cy) / g0.H) * 100,
+        }),
+      ),
+    );
+  };
 
   return (
     <div
@@ -542,7 +613,9 @@ export function Transformer({
         onDoubleClick={(e) => {
           e.stopPropagation();
           if (locked) return;
-          if (element.kind === 'text') onTypeAt(path, { x: e.clientX, y: e.clientY });
+          // Figma-style: double-click a side handle or edge of a text box = width fits the text.
+          if (element.kind === 'text' && wide && onSideEdge(e)) fitWidth();
+          else if (element.kind === 'text') onTypeAt(path, { x: e.clientX, y: e.clientY });
           // A shape takes text: double-click types into it.
           else if (element.kind === 'shape' && element.shape !== 'line')
             onTypeAt(`${path}.text`, { x: e.clientX, y: e.clientY });

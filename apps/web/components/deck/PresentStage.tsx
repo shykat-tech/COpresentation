@@ -5,7 +5,7 @@ import { DEFAULT_TRANSITION, type Deck, type Slide, type TransitionKind } from '
 import { ImmersiveBackdrop, type BackdropProps } from './ImmersiveBackdrop';
 import { SlideView } from './SlideView';
 import { backdropProps } from './theme';
-import { MASK_TRANSITIONS, ease, maskFrame, prepareMasks, readyMasks } from './transitions';
+import { ease } from './transitions';
 
 /**
  * Presenting: the current slide, with a transition from the previous one.
@@ -53,25 +53,6 @@ export function PresentStage({
   const readyScenes = useRef(new Set<string>());
   const waitFor = run && inScene && !shared ? sceneKey(inScene) : null;
 
-  // Draw the mask transitions this deck uses ahead of time, both directions.
-  const maskKinds = [...new Set([tr.kind, ...slides.map((s) => s.transition)])]
-    .filter((k): k is TransitionKind => !!k && MASK_TRANSITIONS.has(k))
-    .join(',');
-  useEffect(() => {
-    if (!maskKinds) return;
-    let stop = false;
-    (async () => {
-      for (const k of maskKinds.split(',') as TransitionKind[])
-        for (const dir of [1, -1] as const) {
-          if (stop) return;
-          await prepareMasks(k, dir);
-        }
-    })();
-    return () => {
-      stop = true;
-    };
-  }, [maskKinds]);
-
   // A new index starts a transition from the slide on screen.
   useEffect(() => {
     if (index === shown) return;
@@ -88,26 +69,17 @@ export function PresentStage({
   useLayoutEffect(() => {
     if (!run) return;
     const layers = { in: [inRef.current, inSceneRef.current], out: [outRef.current, outSceneRef.current] };
-    const masks = MASK_TRANSITIONS.has(run.kind) ? readyMasks(run.kind, run.dir) : null;
-    // Masks still being drawn (first change right after opening): fade this once.
-    const kind = MASK_TRANSITIONS.has(run.kind) && !masks ? 'fade' : run.kind;
-    if (MASK_TRANSITIONS.has(run.kind)) prepareMasks(run.kind, run.dir);
+    const kind = run.kind;
     const set = (els: (HTMLDivElement | null)[], style: Partial<CSSStyleDeclaration>) =>
       els.forEach((el) => el && Object.assign(el.style, style));
     const clear = () =>
       [...layers.in, ...layers.out].forEach(
         (el) =>
-          el && Object.assign(el.style, { opacity: '', transform: '', filter: '', maskImage: '', webkitMaskImage: '' }),
+          el && Object.assign(el.style, { opacity: '', transform: '', filter: '' }),
       );
 
     const frame = (p: number) => {
       const e = ease(p);
-      if (masks) {
-        const { inUrl, outUrl } = maskFrame(masks, e);
-        set(layers.in, { maskImage: inUrl, webkitMaskImage: inUrl });
-        set(layers.out, { maskImage: outUrl, webkitMaskImage: outUrl });
-        return;
-      }
       // Backgrounds cross-fade under push and zoom, so only the content moves.
       set([layers.in[1]], { opacity: String(e) });
       set([layers.out[1]], { opacity: String(1 - e) });
@@ -153,8 +125,8 @@ export function PresentStage({
       else {
         // Hide the outgoing layers before showing the incoming ones in full: slides over a running
         // scene are transparent, so a cleared-but-not-yet-removed old slide would flash through.
-        set(layers.out, { opacity: '0', maskImage: 'none', webkitMaskImage: 'none' });
-        set(layers.in, { opacity: '', transform: '', filter: '', maskImage: '', webkitMaskImage: '' });
+        set(layers.out, { opacity: '0' });
+        set(layers.in, { opacity: '', transform: '', filter: '' });
         setRun(null);
       }
     };
@@ -205,7 +177,7 @@ export function PresentStage({
 
 /** Scenes with the same key can keep running and just blend their settings. */
 function sceneKey(p: BackdropProps) {
-  return p.preset;
+  return p.preset === 'custom' ? `custom:${p.custom}` : p.preset;
 }
 
 function mixHex(a: string, b: string, t: number) {

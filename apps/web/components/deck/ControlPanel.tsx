@@ -1,10 +1,11 @@
 'use client';
 
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Check, ChevronDown, Copy, Eye, EyeOff, ImageUp, Loader2, Play, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, Code2, Copy, Eye, EyeOff, ImageUp, Loader2, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 import { CheckCard, FontSelect, Slider, Switch } from '@/components/controls';
 import { api } from '@/lib/api';
 import {
+  customSceneOf,
   DEFAULT_SCENE,
   DEFAULT_TRANSITION,
   FREE_KEY,
@@ -13,6 +14,7 @@ import {
   setAt,
   walkElements,
   type Content,
+  type CustomScene,
   type DeckSettings,
   RELATIONSHIP_PRESETS,
   refDisplay,
@@ -38,6 +40,7 @@ import { cls } from './elements';
 import { LAYOUTS, layoutOf } from './layouts';
 import { WorksPicker } from './WorksPicker';
 import { SCENES, stillBackground } from './scenes';
+import { SceneCodeDialog } from './SceneCodeDialog';
 import { TRANSITIONS } from './transitions';
 import { slideTheme } from './theme';
 
@@ -352,6 +355,7 @@ export function SlidePanel({
   onSetShown,
   onSlide,
   onAllSlides,
+  onDeck,
   onDuplicate,
   onDelete,
   onPreview,
@@ -368,12 +372,44 @@ export function SlidePanel({
   onSetShown: (shown: boolean) => void;
   onSlide: (patch: Partial<Slide>) => void;
   onAllSlides: (patch: Partial<Slide>) => void;
+  /** Change the deck as a whole (custom scenes live on the deck theme). */
+  onDeck?: (change: (d: Deck) => Deck) => void;
   onDuplicate: () => void;
   onDelete: () => void;
   onPreview?: () => void;
 }) {
   const gate = settingHiding(deck, slide);
   const s = { ...slide, scene: { ...DEFAULT_SCENE, ...(typeof slide.scene === 'object' ? slide.scene : {}) } };
+  /** The custom scene dialog: 'new', or the id of the scene being edited. */
+  const [sceneDialog, setSceneDialog] = useState<string | null>(null);
+  const own = customSceneOf(deck, s.scene);
+  /** Add or update one of the deck's custom scenes and show it on this slide. */
+  const saveScene = (sc: CustomScene) =>
+    onDeck?.((d) => {
+      const list = d.theme.scenes ?? [];
+      const scenes = list.some((x) => x.id === sc.id) ? list.map((x) => (x.id === sc.id ? sc : x)) : [...list, sc];
+      return {
+        ...d,
+        theme: { ...d.theme, scenes },
+        slides: d.slides.map((x) =>
+          x.id === slide.id ? { ...x, scene: { ...DEFAULT_SCENE, ...x.scene, preset: 'custom', custom: sc.id } } : x,
+        ),
+      };
+    });
+  /** Take a custom scene out of the deck; slides that used it go back to the default scene. */
+  const removeScene = (id: string) => {
+    const users = deck.slides.filter((x) => x.scene?.preset === 'custom' && x.scene.custom === id).length;
+    if (users > 1 && !window.confirm(`${users} slides use this scene. They go back to Aurora. Remove it?`)) return;
+    onDeck?.((d) => ({
+      ...d,
+      theme: { ...d.theme, scenes: (d.theme.scenes ?? []).filter((x) => x.id !== id) },
+      slides: d.slides.map((x) => {
+        if (x.scene?.preset !== 'custom' || x.scene.custom !== id) return x;
+        const { custom: _custom, ...rest } = x.scene;
+        return { ...x, scene: { ...rest, preset: DEFAULT_SCENE.preset } };
+      }),
+    }));
+  };
   return (
     <aside className="panel panel-right" aria-label="Slide settings">
       <header className="panel-head">
@@ -540,8 +576,39 @@ export function SlidePanel({
           deck={deck}
           slide={slide}
           value={s.scene.preset}
-          onChange={(preset) => onSlide({ scene: { ...s.scene, preset } })}
+          custom={own?.id}
+          onChange={(preset) => {
+            const { custom: _custom, ...rest } = s.scene;
+            onSlide({ scene: { ...rest, preset } });
+          }}
+          onCustom={(custom) => onSlide({ scene: { ...s.scene, preset: 'custom', custom } })}
+          onAdd={onDeck ? () => setSceneDialog('new') : undefined}
         />
+        {own && onDeck && (
+          <div className="scene-own-actions">
+            <button type="button" className="tool-btn" onClick={() => setSceneDialog(own.id)}>
+              <Pencil size={13} /> Edit code
+            </button>
+            <button type="button" className="tool-btn" onClick={() => removeScene(own.id)}>
+              <Trash2 size={13} /> Remove from deck
+            </button>
+          </div>
+        )}
+        {own && (
+          <p className="panel-note">Your own scene: the color and the sliders below are passed to its code.</p>
+        )}
+        {sceneDialog && (
+          <SceneCodeDialog
+            deck={deck}
+            slide={slide}
+            scene={sceneDialog === 'new' ? undefined : deck.theme.scenes?.find((x) => x.id === sceneDialog)}
+            onClose={() => setSceneDialog(null)}
+            onSave={(sc) => {
+              saveScene(sc);
+              setSceneDialog(null);
+            }}
+          />
+        )}
         <Row label="Scene color" hint="Auto follows the slide's accent (Neutral or Client brand).">
           <Seg<'auto' | 'brand' | 'custom'>
             value={!s.scene.color ? 'auto' : s.scene.color === deck.theme.brand.primary ? 'brand' : 'custom'}
@@ -553,7 +620,7 @@ export function SlidePanel({
             onChange={(v) => {
               const scene = { ...s.scene };
               if (v === 'auto') delete scene.color;
-              else scene.color = v === 'brand' ? deck.theme.brand.primary : (s.scene.color ?? '#7c5cff');
+              else scene.color = v === 'brand' ? deck.theme.brand.primary : (s.scene.color ?? '#f5c66b');
               onSlide({ scene });
             }}
           />
@@ -672,14 +739,25 @@ function ScenePicker({
   deck,
   slide,
   value,
+  custom,
   onChange,
+  onCustom,
+  onAdd,
 }: {
   deck: Deck;
   slide: Slide;
   value: ScenePreset;
-  onChange: (preset: ScenePreset) => void;
+  /** The deck custom scene this slide shows (when value is 'custom' and it still exists). */
+  custom?: string;
+  onChange: (preset: Exclude<ScenePreset, 'custom'>) => void;
+  onCustom: (id: string) => void;
+  /** Opens the dialog for a new custom scene; unset = no add tile. */
+  onAdd?: () => void;
 }) {
   const colors = slideTheme(deck, slide).scene;
+  const mine = deck.theme.scenes ?? [];
+  // A custom scene that was removed shows as the default one.
+  const on = value === 'custom' && !custom ? DEFAULT_SCENE.preset : value;
   return (
     <div className="scene-grid" role="radiogroup" aria-label="Scene">
       {SCENES.map((sc) => (
@@ -687,13 +765,13 @@ function ScenePicker({
           key={sc.value}
           type="button"
           role="radio"
-          aria-checked={value === sc.value}
-          className={cls('scene-tile', value === sc.value && 'on')}
+          aria-checked={on === sc.value}
+          className={cls('scene-tile', on === sc.value && 'on')}
           onClick={() => onChange(sc.value)}
           title={`${sc.label}: ${sc.desc}`}
         >
           <span className="scene-tile-art" style={{ background: stillBackground(sc.value, colors) }}>
-            {value === sc.value && (
+            {on === sc.value && (
               <span className="scene-tile-check" aria-hidden>
                 <Check size={11} strokeWidth={3} />
               </span>
@@ -702,6 +780,35 @@ function ScenePicker({
           <span className="scene-tile-label">{sc.label}</span>
         </button>
       ))}
+      {mine.map((sc) => (
+        <button
+          key={sc.id}
+          type="button"
+          role="radio"
+          aria-checked={custom === sc.id}
+          className={cls('scene-tile', custom === sc.id && 'on')}
+          onClick={() => onCustom(sc.id)}
+          title={`${sc.name}: your own HTML scene`}
+        >
+          <span className="scene-tile-art scene-tile-own" style={{ background: stillBackground('custom', colors) }}>
+            <Code2 size={16} aria-hidden />
+            {custom === sc.id && (
+              <span className="scene-tile-check" aria-hidden>
+                <Check size={11} strokeWidth={3} />
+              </span>
+            )}
+          </span>
+          <span className="scene-tile-label">{sc.name}</span>
+        </button>
+      ))}
+      {onAdd && (
+        <button type="button" className="scene-tile scene-tile-add" onClick={onAdd} title="Upload your own HTML scene">
+          <span className="scene-tile-art" aria-hidden>
+            <Plus size={16} />
+          </span>
+          <span className="scene-tile-label">Your own</span>
+        </button>
+      )}
     </div>
   );
 }

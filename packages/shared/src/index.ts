@@ -9,3 +9,4 @@ export * from './refs';
 export * from './edit';
 export * from './fonts';
 export * from './mockups';
+export * from './decor';

@@ -14,10 +14,27 @@ export type SlideStyle = 'auto' | StyleLayer;
 export type SurfaceMode = 'deck' | 'dark' | 'light' | 'brand' | 'custom';
 /** Accent used for highlights, glows and line art. */
 export type AccentMode = 'neutral' | 'brand';
-export type ScenePreset = 'aurora' | 'silk' | 'mesh' | 'drift' | 'halo';
+/** 'custom' = the PM's own HTML scene from `deck.theme.scenes`, picked by `SceneSettings.custom`. */
+export type ScenePreset = 'aurora' | 'silk' | 'mesh' | 'drift' | 'halo' | 'custom';
+
+/**
+ * A background scene a PM uploaded as HTML (e.g. their own shader). Stored on the deck, so the
+ * client download and version history carry it; it runs in a sandboxed iframe (scripts only,
+ * opaque origin) and gets the slide's colors and slider values from the page.
+ */
+export interface CustomScene {
+  id: string;
+  name: string;
+  html: string;
+}
+
+/** Largest custom scene HTML accepted, in characters. */
+export const CUSTOM_SCENE_MAX = 512 * 1024;
 
 export interface SceneSettings {
   preset: ScenePreset;
+  /** Id of the deck's custom scene (`deck.theme.scenes`) when preset === 'custom'. */
+  custom?: string;
   /** Film grain overlay, 0–1. */
   grain: number;
   /** Turbulence / distortion of the scene, 0–1. */
@@ -47,7 +64,7 @@ export const DEFAULT_SCENE: SceneSettings = {
 };
 
 /** How one slide gives way to the next when presenting. */
-export type TransitionKind = 'cut' | 'fade' | 'push' | 'zoom' | 'dissolve' | 'liquid' | 'pixels' | 'sort';
+export type TransitionKind = 'cut' | 'fade' | 'push' | 'zoom';
 
 export interface DeckTransition {
   kind: TransitionKind;
@@ -323,6 +340,9 @@ export const ICON_NAMES = [
   'pen-tool',
   'search',
   'users',
+  'mail',
+  'phone',
+  'map-pin',
 ] as const;
 export type IconName = (typeof ICON_NAMES)[number];
 
@@ -465,6 +485,8 @@ export interface DeckTheme {
   transition?: DeckTransition;
   /** Deck typography: font ids from FONTS for headings (display) and text (body). Unset = Poppins / Inter Tight. */
   fonts?: { display?: string; body?: string };
+  /** Background scenes uploaded as HTML for this deck (slides pick one with scene.preset 'custom'). */
+  scenes?: CustomScene[];
 }
 
 export interface DeckSettings {

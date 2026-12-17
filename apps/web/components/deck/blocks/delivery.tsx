@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { Loader2, Mail, MapPin, Phone, Sparkles, X } from 'lucide-react';
+import { Loader2, Sparkles, X } from 'lucide-react';
 import type { BudgetSuggestion, Content, TextElement } from '@pm-deck/shared';
 import { api } from '@/lib/api';
 import { cardProps } from '../cards';
@@ -16,7 +16,7 @@ export function Sitemap() {
     <div className="b-sitemap">
       <T p="title" as="h2" className="display" />
       <div className="tree stagger">
-        <div className="tree-root">Home</div>
+        <T p="deco.root" as="div" className="tree-root" />
         <div className="tree-cols">
           {cols.map((c, i) => (
             <div key={i} className="tree-col" {...cardProps(c, `columns.${i}`)}>
@@ -46,7 +46,7 @@ export function Workflow() {
         {phases.map((ph, i) => (
           <div key={i} className="phase" {...cardProps(ph, `phases.${i}`)}>
             <div className="chevron">
-              <span className="phase-num">{String(i + 1).padStart(2, '0')}</span>
+              <T p="deco.phaseNum" as="span" className="phase-num" vars={{ i: String(i + 1).padStart(2, '0') }} />
               <T p={`phases.${i}.name`} as="h3" className="phase-name" />
             </div>
             <ol>
@@ -196,6 +196,13 @@ export function Budget() {
   const currency = String(get<string>('currency') ?? 'BDT');
   const subtotal = rows.reduce((s, r) => s + num(r.cost), 0);
   const total = Math.round(subtotal * (1 + vat / 100));
+  // Values for the table's {tokens} (deco texts: headings and totals).
+  const sums = {
+    currency,
+    vat,
+    subtotal: subtotal ? fmt(subtotal) : 'To be confirmed',
+    total: subtotal ? fmt(total) : 'To be confirmed',
+  };
   return (
     <div className="b-budget">
       <div className="budget-head">
@@ -222,9 +229,15 @@ export function Budget() {
       <table className="budget">
         <thead>
           <tr>
-            <th>Item</th>
-            <th>Working days</th>
-            <th>Total cost ({currency})</th>
+            <th>
+              <T p="deco.colItem" as="span" />
+            </th>
+            <th>
+              <T p="deco.colDays" as="span" />
+            </th>
+            <th>
+              <T p="deco.colCost" as="span" vars={sums} />
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -244,16 +257,26 @@ export function Budget() {
         </tbody>
         <tfoot>
           <tr>
-            <td>Subtotal</td>
+            <td>
+              <T p="deco.subtotalLabel" as="span" vars={sums} />
+            </td>
             <td>
               <T p="totalDays" as="span" />
             </td>
-            <td>{subtotal ? fmt(subtotal) : 'To be confirmed'}</td>
+            <td>
+              <T p="deco.subtotal" as="span" vars={sums} />
+            </td>
           </tr>
           <tr className="total">
-            <td>Total (with {vat}% VAT)</td>
-            <td>–</td>
-            <td>{subtotal ? fmt(total) : 'To be confirmed'}</td>
+            <td>
+              <T p="deco.totalLabel" as="span" vars={sums} />
+            </td>
+            <td>
+              <T p="deco.totalDays" as="span" />
+            </td>
+            <td>
+              <T p="deco.total" as="span" vars={sums} />
+            </td>
           </tr>
         </tfoot>
       </table>
@@ -270,9 +293,7 @@ export function Terms() {
       <ul className="terms">
         {items.map((_, i) => (
           <li key={i}>
-            <span className="term-num" aria-hidden>
-              {String(i + 1).padStart(2, '0')}
-            </span>
+            <T p="deco.termNum" as="span" className="term-num" vars={{ i: String(i + 1).padStart(2, '0') }} />
             <T p={`items.${i}`} as="span" />
           </li>
         ))}
@@ -288,15 +309,15 @@ export function Contact() {
         <T p="title" as="h2" className="contact-title" />
         <ul className="contact-list">
           <li>
-            <Mail size={18} strokeWidth={1.4} />
+            <Ico p="deco.emailIcon" className="contact-ico" size={18} />
             <T p="email" as="span" />
           </li>
           <li>
-            <Phone size={18} strokeWidth={1.4} />
+            <Ico p="deco.phoneIcon" className="contact-ico" size={18} />
             <T p="phone" as="span" />
           </li>
           <li>
-            <MapPin size={18} strokeWidth={1.4} />
+            <Ico p="deco.addressIcon" className="contact-ico" size={18} />
             <T p="address" as="span" />
           </li>
         </ul>

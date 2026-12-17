@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { ScenePreset } from '@pm-deck/shared';
-import { stillBackground } from './scenes';
+import { placed, stillBackground } from './scenes';
+import { CustomBackdrop } from './CustomBackdrop';
 
 /**
  * Immersive backgrounds, drawn behind the active slide.
@@ -35,14 +36,9 @@ export interface BackdropProps {
   x?: number;
   y?: number;
   zoom?: number;
-}
-
-/** CSS for the still picture, moved and sized like the live scene. */
-function placed(p: BackdropProps) {
-  const x = p.x ?? 0;
-  const y = p.y ?? 0;
-  const z = p.zoom ?? 1;
-  return x || y || z !== 1 ? `translate(${x * 100}%, ${y * 100}%) scale(${z})` : undefined;
+  /** preset 'custom': the deck's custom scene id and its HTML (run in a sandboxed iframe). */
+  custom?: string;
+  html?: string;
 }
 
 type Engine = { update: (p: BackdropProps) => void; dispose: () => void };
@@ -68,7 +64,9 @@ export function ImmersiveBackdrop({
   /** Called once the live scene has drawn its first frame (or fell back to the CSS still). */
   onReady?: () => void;
 }) {
-  return still ? <StillBackdrop {...props} /> : <LiveBackdrop {...props} onReady={onReady} />;
+  if (still) return <StillBackdrop {...props} />;
+  if (props.preset === 'custom' && props.html) return <CustomBackdrop {...props} html={props.html} onReady={onReady} />;
+  return <LiveBackdrop {...props} onReady={onReady} />;
 }
 
 function LiveBackdrop({ onReady, ...props }: BackdropProps & { onReady?: () => void }) {

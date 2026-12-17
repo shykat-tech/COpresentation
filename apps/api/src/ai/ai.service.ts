@@ -1,6 +1,57 @@
 import { BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import Anthropic from '@anthropic-ai/sdk';
-import { DEVICE_SCENES, DeckElement, ICON_NAMES, IconName, LINEART_NAMES, isElement, sceneOf } from '@pm-deck/shared';
+import {
+  CUSTOM_SCENE_MAX,
+  DEVICE_SCENES,
+  DeckElement,
+  FONTS,
+  ICON_NAMES,
+  IconName,
+  LINEART_NAMES,
+  TextStyle,
+  isElement,
+  sceneOf,
+} from '@pm-deck/shared';
+
+/** What the AI may set in a text's style (anything else it sends is dropped). */
+const STYLE_RULES = `"style" (optional; send the whole style object, keep fields you don't change): scale (size multiplier, 0.5–3,
+  1 = template size), weight (100–900), italic (bool), upper (bool, capitals), align (left|center|right),
+  color (hex like "#f5c66b"; the brand color is given in context.brand), gradient (bool: false = plain solid text),
+  font ("display" = deck heading font, "body" = deck text font, or one of: ${FONTS.map((f) => f.id).join(', ')}),
+  tracking (letter spacing in em, -0.05–0.3), leading (line height, 0.8–2.2). Omit "style" to keep the look.`;
+
+const num = (v: unknown, min: number, max: number) =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : undefined;
+
+/** A text style from Claude, reduced to safe values. */
+function cleanStyle(raw: unknown, original: TextStyle | undefined): TextStyle | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return original;
+  const r = raw as Record<string, unknown>;
+  const out: TextStyle = { ...original };
+  const set = <K extends keyof TextStyle>(k: K, v: TextStyle[K] | undefined) => {
+    if (!(k in r)) return;
+    if (v === undefined) delete out[k];
+    else out[k] = v;
+  };
+  set('scale', num(r.scale, 0.5, 3));
+  const w = num(r.weight, 100, 900);
+  set('weight', w === undefined ? undefined : Math.round(w / 100) * 100);
+  set('italic', typeof r.italic === 'boolean' ? r.italic : undefined);
+  set('upper', typeof r.upper === 'boolean' ? r.upper : undefined);
+  set('align', r.align === 'left' || r.align === 'center' || r.align === 'right' ? r.align : undefined);
+  set('color', typeof r.color === 'string' && /^#[0-9a-f]{3,8}$/i.test(r.color) ? r.color : undefined);
+  set('gradient', typeof r.gradient === 'boolean' ? r.gradient : undefined);
+  set(
+    'font',
+    typeof r.font === 'string' && (r.font === 'display' || r.font === 'body' || FONTS.some((f) => f.id === r.font))
+      ? r.font
+      : undefined,
+  );
+  set('tracking', num(r.tracking, -0.05, 0.3));
+  set('leading', num(r.leading, 0.8, 2.2));
+  if (out.scale === 1) delete out.scale;
+  return Object.keys(out).length ? out : undefined;
+}
 
 export interface EditElementRequest {
   element: DeckElement;
@@ -12,19 +63,91 @@ export interface EditElementRequest {
     slideText?: string;
     research?: string;
     brief?: string;
+    /** The deck's brand color (hex). */
+    brand?: string;
   };
 }
+
+export interface EditSlideRequest {
+  /** The slide's editable elements by path (e.g. "title", "cards.1.desc"). */
+  elements: Record<string, DeckElement>;
+  instruction: string;
+  context?: EditElementRequest['context'];
+}
+
+const SLIDE_SYSTEM = `You edit one slide of a COdesign client pitch deck as a whole.
+COdesign is a Dhaka-based design and technology studio. Decks are calm, confident and easy to read.
+You receive the slide's elements as JSON keyed by path, some context, and the user's instruction.
+Change only what the instruction needs; leave everything else out of your answer.
+Return ONLY JSON: {"edits": [{"path": "<a path from the input>", "element": <the full updated element, same "kind">}], "note": "<optional>"}.
+No prose, no code fences. Never invent paths.
+You can only change these elements' words and looks. You cannot move or resize them, add or remove elements, change
+the background, layout or slide colors. When the instruction (or part of it) needs that, do what you can and say
+in "note", in one short friendly sentence, what you could not do and how the user can do it in the editor (e.g.
+"Drag the title to move it", "Background: Slide panel → Look", "Insert menu → Text"). Never use "note" to
+describe edits you made: leave it out whenever you could do everything asked.
+Rules per kind:
+- text: keep "role". "value" = the words: keep roughly the original length unless asked otherwise. No markdown.
+  Keep {tokens} such as {client} or {n} unless the user asks to replace them.
+  ${STYLE_RULES}
+- button: change "label" and/or "href".
+- icon: "name" must be one of: ${ICON_NAMES.join(', ')}.
+- lineart: "name" must be one of: ${LINEART_NAMES.join(', ')}.
+- image: you may change "alt" and "frame" (none, or a photo scene: ${DEVICE_SCENES.map((d) => `scene:${d.id} = ${d.label}`).join(', ')}). Keep "src".
+- shape: you may change "fill" and "stroke" (a hex color, "accent", "fg" or "").
+Keep the slide coherent: titles, body text and labels should read as one voice.`;
 
 const SYSTEM = `You edit one element of a COdesign client pitch deck.
 COdesign is a Dhaka-based design and technology studio. Decks are calm, confident and easy to read.
 You receive the element as JSON, some slide context, and the user's instruction.
 Return ONLY the updated element as a single JSON object with the same "kind". No prose, no code fences.
 Rules:
-- text: keep "role"; change only "value". Keep roughly the original length unless asked otherwise. No markdown.
+- text: keep "role". "value" = the words: keep roughly the original length unless asked otherwise. No markdown.
+  ${STYLE_RULES}
 - button: change "label" and/or "href".
 - icon: "name" must be one of: ${ICON_NAMES.join(', ')}.
 - lineart: "name" must be one of: ${LINEART_NAMES.join(', ')}.
 - image: you may change "alt", "frame" (none, or a photo scene: ${DEVICE_SCENES.map((d) => `scene:${d.id} = ${d.label}`).join(', ')}) and "href". Keep "src" unless the user gives a new image URL.`;
+
+export interface SceneRequest {
+  /** What the PM wants, e.g. "slow liquid gold waves". */
+  prompt: string;
+  /** The scene's current code: set = change it rather than start over. */
+  html?: string;
+  /** The slide's current scene colors, for a fitting first look in the preview. */
+  colors?: { colorA?: string; colorB?: string; background?: string };
+}
+
+const SCENE_SYSTEM = `You write animated background scenes for slides of a pitch deck: one self-contained HTML document.
+It should look like a premium, designed background (think Stripe, Linear or Apple keynote backdrops): the requested
+effect must clearly read at default settings, with real depth, light and color variation, not a flat wash.
+It sits behind the slide's text, so keep motion slow and smooth, avoid fine high-contrast detail and flashing, and
+keep a darker or quieter base so white or dark text stays readable. Prefer a full-screen <canvas> with a WebGL fragment shader; use 2D canvas or
+CSS only when that clearly suits the request better.
+
+The page that hosts you runs it in a sandboxed iframe and provides, before your code runs:
+  window.scene = { colorA, colorB, background,   // hex strings: the slide's two scene colors and page background
+                   intensity, noise, speed, grain, mouse,  // numbers 0..1 from the PM's sliders (defaults ~0.5)
+                   pointer: { x, y },             // pointer over the slide, -0.5..0.5, y up
+                   reducedMotion,                 // true = draw one still frame, no animation
+                   rgb(hex) }                     // -> [r, g, b] in 0..1, for shader uniforms
+  window.addEventListener('scene', ...)           // fires when any of those settings change
+  CSS variables --scene-a, --scene-b, --scene-bg on <html>
+  html, body and canvas are already full size with no margin; canvas is display:block.
+
+Hard rules:
+- Read colors and sliders from window.scene EVERY frame (they change live): never hard-code the palette. Map
+  speed to animation speed (0 = frozen-ish, 1 = lively), intensity to contrast/brightness, noise to the amount of
+  distortion/detail, grain to film grain, mouse to how much the pointer bends the scene (0 = not at all).
+- No external files, fonts, images, CDNs, imports or network requests. Everything inline.
+- Size the canvas to innerWidth/innerHeight times min(devicePixelRatio, 1.5); handle resize.
+- requestAnimationFrame loop; skip work while document.hidden; if scene.reducedMotion draw a single frame.
+- If WebGL is unavailable, fall back to a CSS gradient of var(--scene-bg), var(--scene-a), var(--scene-b) on body.
+- Keep it under 20 KB. Plain JavaScript, no frameworks. No alert/prompt, no forms, no links.
+- Background color should match scene.background closely so the slide's text keeps its contrast.
+
+Answer with the HTML document only, no prose and no code fences. The very first line must be
+<!-- name: <2-4 word scene name> -->`;
 
 @Injectable()
 export class AiService {
@@ -82,6 +205,76 @@ export class AiService {
       .join('')
       .trim();
     return this.validate(original, this.parse(text));
+  }
+
+  /**
+   * Edit a whole slide from one instruction. Claude answers with element replacements by path; each is
+   * checked like a single-element edit (same kind, safe fields only). Returns only the elements that changed.
+   */
+  async editSlide(req: EditSlideRequest): Promise<{ elements: Record<string, DeckElement>; note?: string }> {
+    const input = req?.elements;
+    if (!input || typeof input !== 'object' || !req.instruction?.trim()) {
+      throw new BadRequestException('elements and instruction are required');
+    }
+    const entries = Object.entries(input).filter(([, el]) => isElement(el));
+    if (!entries.length) throw new BadRequestException('This slide has nothing to edit');
+    if (entries.length > 300) throw new BadRequestException('Too many elements on this slide');
+    // What Claude needs to see: content only (no layout, animation or uploaded image bytes).
+    const forModel = Object.fromEntries(
+      entries.map(([path, el]) => {
+        const { box: _b, anim: _a, lock: _l, show: _s, hidden: _h, link: _k, ...rest } = el as DeckElement & Record<string, unknown>;
+        const lean = { ...rest } as Record<string, unknown>;
+        if (el.kind === 'image') {
+          lean.src = el.src.startsWith('data:') ? '[uploaded image]' : el.src;
+          delete lean.crop;
+          delete lean.fx;
+        }
+        if (el.kind === 'text') delete lean.rich;
+        return [path, lean];
+      }),
+    );
+
+    const msg = await this.anthropic.messages.create({
+      model: this.model,
+      max_tokens: 8000,
+      system: SLIDE_SYSTEM,
+      messages: [
+        {
+          role: 'user',
+          content: JSON.stringify({
+            elements: forModel,
+            context: Object.fromEntries(
+              Object.entries(req.context ?? {})
+                .filter(([, v]) => typeof v === 'string' && v)
+                .map(([k, v]) => [k, (v as string).slice(0, 4000)]),
+            ),
+            instruction: req.instruction.trim(),
+          }),
+        },
+      ],
+    });
+    if (msg.stop_reason === 'max_tokens') throw new BadRequestException('Claude ran out of room for the answer');
+    const text = msg.content
+      .map((b) => (b.type === 'text' ? b.text : ''))
+      .join('')
+      .trim();
+    const raw = this.parse(text) as { edits?: unknown; note?: unknown };
+    const edits = Array.isArray(raw.edits) ? raw.edits : [];
+    const out: Record<string, DeckElement> = {};
+    for (const e of edits as { path?: unknown; element?: unknown }[]) {
+      const path = typeof e?.path === 'string' ? e.path : '';
+      const original = input[path];
+      if (!original || !isElement(original) || !e.element || typeof e.element !== 'object') continue;
+      try {
+        // Missing "kind" means the same kind; a different kind is refused by validate().
+        const next = this.validate(original, { kind: original.kind, ...(e.element as object) });
+        if (JSON.stringify(next) !== JSON.stringify(original)) out[path] = next;
+      } catch {
+        /* an edit that changes the element type is skipped, the others still apply */
+      }
+    }
+    const note = typeof raw.note === 'string' && raw.note.trim() ? raw.note.trim().slice(0, 300) : undefined;
+    return { elements: out, note };
   }
 
   /**
@@ -201,6 +394,41 @@ Return ONLY JSON: {"index": <number>, "label": "<2-5 word section name, e.g. Imm
     return { notes: notes.trim(), sources: [...sources].map(([url, title]) => ({ url, title })) };
   }
 
+  /** Write (or change) a custom background scene: self-contained HTML that uses the scene API. */
+  async scene(req: SceneRequest): Promise<{ html: string; name: string }> {
+    const prompt = req?.prompt?.trim();
+    if (!prompt) throw new BadRequestException('Describe the background you want');
+    const current = typeof req.html === 'string' && req.html.trim() ? req.html.slice(0, 60_000) : '';
+    const colors = req.colors ?? {};
+    const msg = await this.anthropic.messages.create({
+      model: this.model,
+      max_tokens: 16000,
+      system: SCENE_SYSTEM,
+      messages: [
+        {
+          role: 'user',
+          content: current
+            ? `Here is the current scene:\n\n${current}\n\nChange it: ${prompt.slice(0, 2000)}\nKeep everything that wasn't asked to change. Return the whole updated document.`
+            : `Make this background: ${prompt.slice(0, 2000)}\nThe slide currently uses colorA ${colors.colorA ?? '?'}, colorB ${colors.colorB ?? '?'}, background ${colors.background ?? '?'} (read them from window.scene, don't hard-code them).`,
+        },
+      ],
+    });
+    if (msg.stop_reason === 'max_tokens') throw new BadRequestException('The scene came out too long; try a simpler idea');
+    let html = msg.content
+      .map((b) => (b.type === 'text' ? b.text : ''))
+      .join('')
+      .trim();
+    // Tolerate a code fence around the answer.
+    const fence = /```(?:html)?\s*\n([\s\S]*?)```/i.exec(html);
+    if (fence) html = fence[1].trim();
+    const start = html.search(/<!--\s*name:|<!doctype|<html|<canvas|<style|<script|<div/i);
+    if (start < 0) throw new BadRequestException('Claude did not return a scene');
+    html = html.slice(start);
+    if (html.length > CUSTOM_SCENE_MAX) throw new BadRequestException('The scene came out too large');
+    const name = /^<!--\s*name:\s*([^>]*?)\s*-->/i.exec(html)?.[1]?.slice(0, 40) || 'AI scene';
+    return { html, name };
+  }
+
   private parse(text: string): unknown {
     const start = text.indexOf('{');
     const end = text.lastIndexOf('}');
@@ -220,8 +448,13 @@ Return ONLY JSON: {"index": <number>, "label": "<2-5 word section name, e.g. Imm
     const r = raw as unknown as Record<string, unknown>;
     const str = (v: unknown, fallback: string) => (typeof v === 'string' ? v : fallback);
     switch (original.kind) {
-      case 'text':
-        return { ...original, value: str(r.value, original.value) };
+      case 'text': {
+        const next = { ...original, value: str(r.value, original.value) };
+        const style = 'style' in r ? cleanStyle(r.style, original.style) : original.style;
+        if (style) next.style = style;
+        else delete next.style;
+        return next;
+      }
       case 'button':
         return { ...original, label: str(r.label, original.label), href: str(r.href, original.href) };
       case 'icon':

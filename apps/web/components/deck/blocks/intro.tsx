@@ -5,7 +5,7 @@ import { cardProps } from '../cards';
 import { useSlide } from '../context';
 import { X } from 'lucide-react';
 import { useState, type KeyboardEvent, type MouseEvent } from 'react';
-import { Art, cls, Img, OptImg, T } from '../elements';
+import { Art, cls, DecoShape, Img, Mark, OptImg, T } from '../elements';
 import { layoutOf } from '../layouts';
 import { CodesignMark } from '@/components/app/CodesignMark';
 
@@ -20,11 +20,22 @@ export function Wordmark({ className }: { className?: string }) {
   );
 }
 
-/** Top-corner mark: "client logo × COdesign" when the deck has a client logo, else just COdesign. */
+/**
+ * Top-corner mark: "client logo × COdesign" when the deck has a client logo, else just COdesign.
+ * An editable slot (`deco.mark`): it can be moved, resized, hidden or replaced with any picture.
+ */
 export function CoverMark() {
+  return (
+    <Mark p="deco.mark" className="cover-mark">
+      <CoverLockup />
+    </Mark>
+  );
+}
+
+function CoverLockup() {
   const { deck } = useSlide();
   return (
-    <div className="cover-mark">
+    <>
       {deck.client.logo && (
         <>
           <span className="client-logo-plate">
@@ -37,7 +48,7 @@ export function CoverMark() {
         </>
       )}
       <Wordmark />
-    </div>
+    </>
   );
 }
 
@@ -47,7 +58,7 @@ export function Cover() {
       <div className="stagger cover-copy">
         <T p="eyebrow" className="eyebrow" />
         <T p="title" as="h1" className="cover-title" />
-        <span className="rule" />
+        <DecoShape p="deco.rule" className="rule" />
         <T p="subtitle" className="cover-sub" />
       </div>
       <div className="cover-art">
@@ -88,7 +99,7 @@ export function Divider() {
     <div className="b-divider stagger">
       <T p="num" className="divider-num" />
       <T p="title" as="h2" className="divider-title" />
-      <span className="rule" />
+      <DecoShape p="deco.rule" className="rule" />
       <T p="desc" className="divider-desc" />
     </div>
   );
@@ -128,7 +139,11 @@ export function BrandHero() {
   return (
     <div className="b-hero stagger">
       <div className="hero-logo">{logo?.src ? <Img p="logo" /> : <OptImg p="logo" addLabel="Logo" />}</div>
-      {!logo?.src && <Wordmark className="hero-wordmark" />}
+      {!logo?.src && (
+        <Mark p="deco.mark" className="hero-wordmark">
+          <Wordmark />
+        </Mark>
+      )}
       <div className="hero-co">
         <T p="co" as="h1" />
       </div>
@@ -136,7 +151,7 @@ export function BrandHero() {
         <T p="design" as="h1" />
       </div>
       <div className="hero-badge">
-        <span className="hero-dot" />
+        <DecoShape p="deco.dot" className="hero-dot" />
         <T p="badge" />
       </div>
       <div className="hero-tagline">
@@ -152,9 +167,9 @@ export function Clientele() {
   const { deck, get, update, editable } = useSlide();
   const mode = deck.settings.clientele;
   const logoStyle = (get<string>('logoStyle') as string | undefined) ?? 'mono';
-  const groups: { key: 'local' | 'international'; name: string }[] = [];
-  if (mode === 'both' || mode === 'international') groups.push({ key: 'international', name: 'International' });
-  if (mode === 'both' || mode === 'local') groups.push({ key: 'local', name: 'Local' });
+  const groups: { key: 'local' | 'international'; label: string }[] = [];
+  if (mode === 'both' || mode === 'international') groups.push({ key: 'international', label: 'deco.intlLabel' });
+  if (mode === 'both' || mode === 'local') groups.push({ key: 'local', label: 'deco.localLabel' });
   return (
     <div className={cls('b-clientele', `logos-${logoStyle}`)}>
       <div className="clientele-head">
@@ -177,7 +192,7 @@ export function Clientele() {
         const list = ((get<ContentNode[]>(g.key) ?? []) as unknown) as Client[];
         return (
           <section key={g.key} className="client-group">
-            <h3 className="eyebrow">{g.name}</h3>
+            <T p={g.label} as="h3" className="eyebrow" />
             <div className="logo-wall stagger">
               {list.map((c, i) => (
                 <div key={i} className={cls('logo-tile', c.logo?.src && 'has-logo')}>
@@ -241,7 +256,7 @@ export function Services() {
           return (
             <div key={i} className={cls('service-col', isFocus ? 'is-focus' : 'is-dim')} {...cardProps(c, `columns.${i}`)}>
               <T p={`columns.${i}.name`} as="h3" className="service-name" />
-              <span className="dash" />
+              <DecoShape p="deco.dash" className="dash" />
               <ul>
                 {items.map((_, j) => (
                   <li key={j}>

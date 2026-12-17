@@ -218,7 +218,7 @@ function Spotlight({ list, d, frame, onView }: LayoutProps) {
         <RefDetails i={cur} d={d} onView={onView} big />
         {list.length > 1 && (
           <div className="ref-spot-more">
-            <p className="ref-more-label">Also picked</p>
+            <T p="deco.moreLabel" className="ref-more-label" />
             {list.map((i, n) =>
               i === cur ? null : (
                 <button key={i} type="button" className="ref-spot-pick" onClick={stop(() => setActive(n))}>

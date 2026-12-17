@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import {
+  stripDecor,
+  withDecor,
   CARD_KEY,
   DEFAULT_SCENE,
   FREE_KEY,
@@ -10,6 +12,7 @@ import {
   duplicateItem,
   getAt,
   isElement,
+  walkElements,
   itemLevels,
   keepMeta,
   cleanBox,
@@ -40,7 +43,8 @@ import { api } from '@/lib/api';
 import { BLOCKS } from './blocks';
 import { SlideContext, type SlideCtx } from './context';
 import { EditBar } from './EditBar';
-import { cls, FreeLayer } from './elements';
+import { AskAI } from './AskAI';
+import { cls, FreeLayer, T } from './elements';
 import { cardVars } from './cards';
 import { newFreeElement, type InsertKind } from './insert';
 import { ImmersiveBackdrop } from './ImmersiveBackdrop';
@@ -53,33 +57,97 @@ import { Rulers, useRulers } from './Rulers';
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
 
-/** Put the caret where the user double-clicked (or at the end). */
-function placeCaret(node: HTMLElement, point?: { x: number; y: number }) {
-  node.focus();
-  const sel = window.getSelection();
-  if (!sel) return;
-  let range: Range | null = null;
-  if (point) {
-    const doc = document as Document & {
-      caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
-    };
-    if (doc.caretPositionFromPoint) {
-      const pos = doc.caretPositionFromPoint(point.x, point.y);
-      if (pos && node.contains(pos.offsetNode)) {
-        range = document.createRange();
-        range.setStart(pos.offsetNode, pos.offset);
-      }
-    } else if (document.caretRangeFromPoint) {
-      const r = document.caretRangeFromPoint(point.x, point.y);
-      if (r && node.contains(r.startContainer)) range = r;
-    }
+/** The caret position under a point, if it falls inside `node`. */
+function caretAt(node: HTMLElement, point: { x: number; y: number }): { n: Node; o: number } | null {
+  const doc = document as Document & {
+    caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+  };
+  if (doc.caretPositionFromPoint) {
+    const pos = doc.caretPositionFromPoint(point.x, point.y);
+    return pos && node.contains(pos.offsetNode) ? { n: pos.offsetNode, o: pos.offset } : null;
   }
-  if (!range) {
-    range = document.createRange();
+  const r = document.caretRangeFromPoint?.(point.x, point.y);
+  return r && node.contains(r.startContainer) ? { n: r.startContainer, o: r.startOffset } : null;
+}
+
+/** Text-node position <-> character offset in the element's whole text. */
+function charOffset(node: HTMLElement, n: Node, o: number): number {
+  const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  let total = 0;
+  for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+    if (t === n) return total + o;
+    total += t.textContent?.length ?? 0;
+  }
+  return total;
+}
+function nodeAt(node: HTMLElement, offset: number): { n: Node; o: number } | null {
+  const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  let last: Node | null = null;
+  for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+    const len = t.textContent?.length ?? 0;
+    if (offset <= len) return { n: t, o: offset };
+    offset -= len;
+    last = t;
+  }
+  return last ? { n: last, o: last.textContent?.length ?? 0 } : null;
+}
+
+/** Where typing starts: a character range of the element's text (a word, or a caret when a === b). */
+type TypeSpot = { a: number; b: number };
+
+/**
+ * The word under a point, read right away (at the double-click): starting to type changes the edit bar, which can
+ * re-scale the slide and move the text, so the pointer's coordinates are only right at that moment.
+ */
+function spotAt(node: HTMLElement, point: { x: number; y: number }): TypeSpot | null {
+  // The selection frame lies over the element: let the hit test reach the text under it.
+  const frames = Array.from(document.querySelectorAll<HTMLElement>('.xf-box, .xf'));
+  const before = frames.map((f) => f.style.pointerEvents);
+  frames.forEach((f) => (f.style.pointerEvents = 'none'));
+  const at = caretAt(node, point);
+  frames.forEach((f, i) => (f.style.pointerEvents = before[i]));
+  if (!at) return null;
+  if (at.n.nodeType !== Node.TEXT_NODE) {
+    const o = charOffset(node, at.n, 0);
+    return { a: o, b: o };
+  }
+  // Expand to the word around the caret (letters, digits, apostrophes, hyphens).
+  const text = at.n.textContent ?? '';
+  let a = at.o;
+  let b = at.o;
+  const isWord = (ch: string | undefined) => !!ch && /[\p{L}\p{N}'’-]/u.test(ch);
+  while (a > 0 && isWord(text[a - 1])) a--;
+  while (b < text.length && isWord(text[b])) b++;
+  const base = charOffset(node, at.n, 0);
+  return { a: base + a, b: base + b };
+}
+
+/**
+ * Start typing: the word under the double-click is selected (Canva / Figma), else the caret goes to the end.
+ * Waits until the element really is editable: focusing it a frame too early let the browser drop the caret at
+ * the start once React switched contentEditable on (worse on formatted text, which takes longer to render).
+ */
+function placeCaret(find: () => HTMLElement | null, spot?: TypeSpot | null, tries = 12) {
+  const node = find();
+  if (!node || (!node.isContentEditable && tries > 0)) {
+    if (tries > 0) requestAnimationFrame(() => placeCaret(find, spot, tries - 1));
+    return;
+  }
+  const sel = window.getSelection();
+  // The pointer already made a selection inside the text (a drag): keep it.
+  if (sel && !sel.isCollapsed && node.contains(sel.anchorNode) && document.activeElement === node) return;
+  node.focus({ preventScroll: true });
+  if (!sel) return;
+  const range = document.createRange();
+  const from = spot && nodeAt(node, spot.a);
+  const to = spot && nodeAt(node, spot.b);
+  if (from && to) {
+    range.setStart(from.n, from.o);
+    range.setEnd(to.n, to.o);
+  } else {
     range.selectNodeContents(node);
     range.collapse(false);
   }
-  range.collapse(true);
   sel.removeAllRanges();
   sel.addRange(range);
 }
@@ -240,14 +308,20 @@ export function SlideView({
   onScene,
 }: SlideViewProps) {
   // The editable slide keeps a local working copy (fast while dragging) that autosaves into the deck.
-  const [draft, setDraft] = useState<Content>(slide.content);
-  const draftRef = useRef<Content>(slide.content);
-  /** Last content handed to the deck (or received from it). */
+  // The copy includes the template's decorations (logo, rules, labels, footer: decor.ts); only the ones
+  // a PM changed are saved.
+  const [draft, setDraft] = useState<Content>(() => withDecor(slide.content, slide.block));
+  const draftRef = useRef<Content>(draft);
+  /** Last content handed to the deck (or received from it), as stored. */
   const savedRef = useRef<Content>(slide.content);
+  /** The working copy that matches savedRef. */
+  const savedDraftRef = useRef<Content>(draft);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onCommitRef = useRef(onCommit);
   onCommitRef.current = onCommit;
   const [selected, setSelected] = useState<string | null>(null);
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
   /** Shift-selected elements besides `selected`. */
   const [multi, setMulti] = useState<string[]>([]);
   const [, setClipTick] = useState(0);
@@ -255,6 +329,12 @@ export function SlideView({
   /** Image being cropped (crop mode). */
   const [cropping, setCropping] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The element Ask AI is rewriting (glows while it works), and the one it just finished (a short afterglow). */
+  const [ai, setAi] = useState<{ paths: string[]; done: boolean } | null>(null);
+  /** Ask AI is working on the whole slide (the slide glows). */
+  const [aiSlide, setAiSlide] = useState(false);
+  const aiTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => void (aiTimer.current && clearTimeout(aiTimer.current)), []);
   const slideRef = useRef<HTMLElement>(null);
   const xfRef = useRef<TransformerApi>(null);
   /** Undo / redo stacks of content states. */
@@ -277,12 +357,15 @@ export function SlideView({
     return () => window.removeEventListener('keydown', onKey);
   }, [editable, rulers.toggle]);
 
-  const content = editable ? draft : slide.content;
+  const shownContent = useMemo(() => withDecor(slide.content, slide.block), [slide.content, slide.block]);
+  const content = editable ? draft : shownContent;
   const layer = resolveLayer(deck, slide);
   const theme = useMemo(() => slideTheme(deck, slide), [deck, slide]);
   const sceneBase = useMemo(() => backdropProps(deck, slide, theme), [deck, slide, theme]);
   /** The background scene is selected (click on an empty part of an Immersive slide). */
   const [bgSel, setBgSel] = useState(false);
+  const bgSelRef = useRef(bgSel);
+  bgSelRef.current = bgSel;
   /** Scene placement while it is being dragged (saved on release). */
   const [liveScene, setLiveScene] = useState<{ x: number; y: number } | null>(null);
   const scene = sceneBase && liveScene ? { ...sceneBase, ...liveScene } : sceneBase;
@@ -294,16 +377,17 @@ export function SlideView({
   const flush = useCallback(() => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = null;
-    if (draftRef.current === savedRef.current) return;
-    savedRef.current = draftRef.current;
-    onCommitRef.current?.(slide.id, draftRef.current);
-  }, [slide.id]);
+    if (draftRef.current === savedDraftRef.current) return;
+    savedDraftRef.current = draftRef.current;
+    savedRef.current = stripDecor(draftRef.current, slide.block);
+    onCommitRef.current?.(slide.id, savedRef.current);
+  }, [slide.id, slide.block]);
 
   // Autosave after a pause in editing (a drag keeps resetting the timer, so it saves once, at the end).
   const onPendingRef = useRef(onPending);
   onPendingRef.current = onPending;
   useEffect(() => {
-    if (!editable || draft === savedRef.current) return;
+    if (!editable || draft === savedDraftRef.current) return;
     onPendingRef.current?.();
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(flush, AUTOSAVE_MS);
@@ -323,8 +407,10 @@ export function SlideView({
   useEffect(() => {
     if (slide.content === savedRef.current) return;
     savedRef.current = slide.content;
-    draftRef.current = slide.content;
-    setDraft(slide.content);
+    const next = withDecor(slide.content, slide.block);
+    savedDraftRef.current = next;
+    draftRef.current = next;
+    setDraft(next);
     past.current = [];
     future.current = [];
     setHistoryTick((n) => n + 1);
@@ -386,14 +472,14 @@ export function SlideView({
       draftRef.current = next;
       setDraft(next);
     }
+    // Read the word under the pointer now, before the re-render can move the text.
+    const now = point && slideRef.current ? findNode(slideRef.current, path ?? '') : null;
+    const spot = now && point ? spotAt(now, point) : null;
     setEditingPath(path);
     if (!path) return;
     setSelected(inShape ? owner : path);
     setBgSel(false);
-    requestAnimationFrame(() => {
-      const node = slideRef.current && findNode(slideRef.current, path);
-      if (node) placeCaret(node, point);
-    });
+    requestAnimationFrame(() => placeCaret(() => (slideRef.current ? findNode(slideRef.current, path) : null), spot));
   }, []);
 
   const ctx: SlideCtx = {
@@ -430,6 +516,8 @@ export function SlideView({
     setEditing: startTyping,
     grab: (e, path) => xfRef.current?.start('move', e, path),
     get: <T extends ContentNode = DeckElement>(path: string) => getAt(content, path) as T | undefined,
+    vars: { client: deck.client.name, n: number },
+    ai: editable ? ai : null,
     goTo,
   };
 
@@ -1216,33 +1304,115 @@ export function SlideView({
 
   const ask = async (instruction: string) => {
     if (!selected || !element || elementLocked) return;
+    const target = selected;
     setBusy(true);
     setError(null);
+    if (aiTimer.current) clearTimeout(aiTimer.current);
+    setAi({ paths: [target], done: false });
+    let ok = false;
     try {
       const res = await api.editElement({
         element,
         instruction,
-        context: {
-          client: deck.client.name,
-          industry: deck.client.industry,
-          block: slide.block,
-          slideText: slideText(content).join(' | ').slice(0, 2000),
-          // From the deck builder, so edits stay grounded in what we know about the client.
-          research: deck.research?.summary,
-          brief: deck.brief?.slice(0, 3000),
-        },
+        // Research + brief from the deck builder keep edits grounded in what we know about the client.
+        context: aiContext(content),
       });
       // AI rewrites the content; where the element sits, its animation, link, lock… stay the PM's choice.
       const next = keepMeta(res.element, element);
       // Keep the crop while the picture stays the same.
       if (next.kind === 'image' && element.kind === 'image' && element.crop && next.src === element.src) next.crop = element.crop;
-      update(selected, next);
+      update(target, next);
+      ok = true;
     } catch (e) {
       setError(e instanceof Error ? e.message : 'AI request failed');
     } finally {
       setBusy(false);
+      // Done: the glow eases out over the new content; failed: it just stops.
+      if (ok) {
+        setAi({ paths: [target], done: true });
+        aiTimer.current = setTimeout(() => setAi(null), 1100);
+      } else setAi(null);
     }
   };
+
+  /** What the AI knows about the deck besides the slide (shared by element and slide edits). */
+  const aiContext = (c: Content) => ({
+    client: deck.client.name,
+    industry: deck.client.industry,
+    block: slide.block,
+    slideText: slideText(c).join(' | ').slice(0, 2000),
+    research: deck.research?.summary,
+    brief: deck.brief?.slice(0, 3000),
+    brand: deck.theme.brand.primary,
+  });
+
+  /**
+   * Ask AI about the whole slide: every visible, unlocked element goes along; the answer replaces elements by
+   * path (layout, animation, links and locks stay), as one undo step. Changed elements get the afterglow.
+   */
+  const askSlide = async (instruction: string) => {
+    const base = draftRef.current;
+    const elements: Record<string, DeckElement> = {};
+    walkElements(base, (el, path) => {
+      if (el.hidden || (el.lock && !(el.lock === 'admin' && isAdmin))) return;
+      // Automatic texts (slide number, item number, totals) aren't the AI's to rewrite.
+      if (el.kind === 'text' && /^\{\w+\}$/.test(el.value.trim())) return;
+      elements[path] = el;
+    });
+    if (!Object.keys(elements).length) return;
+    setBusy(true);
+    setError(null);
+    setAiSlide(true);
+    if (aiTimer.current) clearTimeout(aiTimer.current);
+    setAi(null);
+    try {
+      const res = await api.editSlide({ elements, instruction, context: aiContext(base) });
+      // Apply onto the current draft: edits made meanwhile stay, unless the AI rewrote the same element.
+      let next = draftRef.current;
+      const changed: string[] = [];
+      for (const [path, el] of Object.entries(res.elements ?? {})) {
+        const cur = getAt(next, path);
+        if (!isElement(cur) || cur.kind !== el.kind) continue;
+        const merged = keepMeta(el, cur);
+        if (merged.kind === 'image' && cur.kind === 'image' && cur.crop && merged.src === cur.src) merged.crop = cur.crop;
+        next = setAt(next, path, merged);
+        changed.push(path);
+      }
+      // The AI says what it couldn't do (move things, change the background…) in a note.
+      if (!changed.length) setError(res.note || 'AI found nothing to change on this slide. Try saying which text and how.');
+      else {
+        replace(next);
+        setAi({ paths: changed, done: true });
+        aiTimer.current = setTimeout(() => setAi(null), 1400);
+        if (res.note) setError(res.note);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'AI request failed');
+    } finally {
+      setBusy(false);
+      setAiSlide(false);
+    }
+  };
+
+  // A click outside the slide (the canvas around it, the top bar, the filmstrip…) drops the selection, the
+  // background's too. Editor chrome that works on the selection keeps it: edit bar, Ask AI, rulers, panels, dialogs.
+  useEffect(() => {
+    if (!editable) return;
+    const KEEP = '.editbar, .editbar-slot, .ask-ai-dock, .rulers, .panel, .modal-backdrop, .drawer-backdrop, [role="dialog"], [role="menu"], [role="listbox"]';
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Element | null;
+      const s = slideRef.current;
+      if (!t || !s || !t.isConnected || s.contains(t) || t.closest(KEEP)) return;
+      if (!selectedRef.current && !bgSelRef.current) return;
+      setSelected(null);
+      setMulti([]);
+      setBgSel(false);
+      setEditingPath(null);
+      setCropping(null);
+    };
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, [editable]);
 
   /** Change the selected element; with several text elements selected, style changes go to all of them. */
   const changeSelected = (el: DeckElement) => {
@@ -1376,9 +1546,7 @@ export function SlideView({
             <EditBar
               path={selected}
               element={element}
-              busy={busy}
               error={error}
-              onAsk={ask}
               onChange={changeSelected}
               actions={actions}
               locked={elementLocked}
@@ -1400,6 +1568,15 @@ export function SlideView({
             />
           </div>
         )}
+        {editable && (
+          <AskAI
+            slideRef={slideRef}
+            element={element && !elementLocked ? element : null}
+            targetKey={element && !elementLocked && selected ? `el:${selected}` : 'slide'}
+            busy={busy}
+            onAsk={(t) => (element && !elementLocked ? ask(t) : askSlide(t))}
+          />
+        )}
         <div className={cls('slide-wrap', showRulers && 'has-rulers')}>
         <section
           className={cls(
@@ -1414,6 +1591,7 @@ export function SlideView({
             editable && 'is-editing',
             background && 'bg-selected',
             liveScene && 'bg-moving',
+            aiSlide && 'ai-slide-working',
             scene && sceneOutside && 'scene-outside',
           )}
           style={cards ? { ...theme.vars, ...cards.style } : theme.vars}
@@ -1441,8 +1619,8 @@ export function SlideView({
             <FreeLayer />
           </div>
           <footer className="slide-foot">
-            <span>{deck.client.name} × COdesign</span>
-            <span>{number}</span>
+            <T p="deco.footLabel" as="span" className="foot-label" />
+            <T p="deco.footNum" as="span" className="foot-num" />
           </footer>
           {croppingEl && selected && (
             <CropOverlay

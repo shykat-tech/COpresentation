@@ -19,7 +19,10 @@ import {
   Globe,
   Layers,
   LayoutTemplate,
+  Mail,
+  MapPin,
   PenTool,
+  Phone,
   Search,
   Shield,
   ShoppingCart,
@@ -30,7 +33,7 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react';
-import { FREE_KEY, SHAPE_POINTS, fontFamily, hasFormatting, richFor, richText, sanitizeRich, textOn } from '@pm-deck/shared';
+import { FREE_KEY, SHAPE_POINTS, fillTokens, fontFamily, hasFormatting, richFor, richText, sanitizeRich, textOn } from '@pm-deck/shared';
 import type {
   ButtonElement,
   DeckElement,
@@ -67,6 +70,9 @@ export const ICONS: Record<IconName, LucideIcon> = {
   'pen-tool': PenTool,
   search: Search,
   users: Users,
+  mail: Mail,
+  phone: Phone,
+  'map-pin': MapPin,
 };
 
 // ---------- Free placement ----------
@@ -132,6 +138,7 @@ function metaProps(el: DeckElement, ctx: Ctx, p: string): { className: string; s
       animating && `anim anim-${a.kind}`,
       animating && (a.step ?? 0) > ctx.step && 'anim-wait',
       ctx.multi.includes(p) && 'is-multi',
+      ctx.ai?.paths.includes(p) && (ctx.ai.done ? 'is-ai-done' : 'is-ai-working'),
     ),
   };
 }
@@ -171,7 +178,7 @@ function Selectable({
 }: {
   p: string;
   el: DeckElement;
-  children: ReactNode;
+  children?: ReactNode;
   className?: string;
   style?: CSSProperties;
 }) {
@@ -239,6 +246,14 @@ export function textStyle(st: TextStyle | undefined): {
   };
 }
 
+const escaped = (vars: Record<string, string | number | undefined>) =>
+  Object.fromEntries(
+    Object.entries(vars).map(([k, v]) => [
+      k,
+      v === undefined ? v : String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
+    ]),
+  );
+
 /**
  * "We Design For Impact" → "We" / "Design" / "For ——— Impact": one word per line,
  * with the last two words and the line kept together.
@@ -269,10 +284,13 @@ export function T({
   className,
   lineBeforeLast,
   inner,
+  vars,
 }: {
   p: string;
   as?: ElementType;
   className?: string;
+  /** Values for `{tokens}` in the text besides the slide's own ({client}, {n}), e.g. {i} for an item number. */
+  vars?: Record<string, string | number | undefined>;
   /** Draw a horizontal line before the last word (decoration only; not part of the text). */
   lineBeforeLast?: boolean;
   /** Text inside another element (a shape): clicks and drags go to that element; only typing is its own. */
@@ -291,11 +309,15 @@ export function T({
   if (m.gone) return null;
   const base = cls('t', `t-${el.role}`, className, custom.className, b.className, m.className);
   const style = { ...custom.style, ...m.style, ...b.style };
+  // {tokens} (decorations: client name, slide number…) show their values.
+  const tokens = vars ? { ...ctx.vars, ...vars } : ctx.vars;
+  const shown = fillTokens(el.value, tokens);
   // Formatted part-of-text (bold word, highlight…) renders as sanitized HTML; plain text otherwise.
-  const html = richFor(el);
+  const rich = richFor(el);
+  const html = rich && rich.includes('{') ? fillTokens(rich, escaped(tokens)) : rich;
   const body = html
     ? { dangerouslySetInnerHTML: { __html: html } }
-    : { children: lineBeforeLast ? withLine(el.value) : el.value };
+    : { children: lineBeforeLast ? withLine(shown) : shown };
 
   if (!ctx.editable) return linked(el, ctx, <Tag className={base} style={style} {...body} />);
   const locked = !!el.lock;
@@ -314,6 +336,8 @@ export function T({
     if (lineBeforeLast) rich = rich.replace(/<br>/g, ' ');
     let value = richText(rich).trim();
     if (lineBeforeLast) value = value.replace(/\s+/g, ' ');
+    // Text with tokens left as it was shown keeps its tokens (so it keeps following the deck).
+    if (shown !== el.value && value === shown.trim() && !hasFormatting(rich)) return;
     const next: TextElement = { ...el, value };
     if (hasFormatting(rich)) next.rich = rich.trim();
     else delete next.rich;
@@ -557,6 +581,39 @@ function ShapePic({ pic }: { pic: NonNullable<ShapeElement['image']> }) {
       style={{ objectPosition: at, ...cropStyle(pic.crop) }}
     />
   );
+}
+
+// ---------- Template decorations (content key `deco`, see decor.ts) ----------
+
+/**
+ * A logo slot: the template's own drawing (`children`: the COdesign mark, the client lockup) until the PM
+ * puts a picture in it; removing the picture brings the template drawing back. Resized by scale.
+ */
+export function Mark({ p, className, children }: { p: string; className?: string; children: ReactNode }) {
+  const ctx = useSlide();
+  const el = ctx.get<ImageElement>(p);
+  if (!el || el.kind !== 'image') return <span className={className}>{children}</span>;
+  return (
+    <Selectable p={p} el={el} className={cls('deco-mark', className, el.src && 'has-pic', el.fx && 'has-fx')}>
+      {el.src ? (
+        <Mockup frame={el.frame} src={el.src} alt={el.alt} label={el.alt} crop={el.crop} fx={el.fx} />
+      ) : (
+        children
+      )}
+    </Selectable>
+  );
+}
+
+/** A rule, dash or dot drawn by the template: its CSS look until the PM gives it a fill or an outline. */
+export function DecoShape({ p, className }: { p: string; className?: string }) {
+  const ctx = useSlide();
+  const el = ctx.get<ShapeElement>(p);
+  if (!el || el.kind !== 'shape') return <span className={className} />;
+  const style: CSSProperties = {};
+  if (el.fill) style.background = shapeColor(el.fill);
+  if (el.stroke) style.boxShadow = `inset 0 0 0 ${el.strokeW ? (el.strokeW / 12.8).toFixed(3) + 'cqw' : '1px'} ${shapeColor(el.stroke)}`;
+  if (el.radius !== undefined) style.borderRadius = `${el.radius}cqw`;
+  return <Selectable p={p} el={el} className={cls('deco-shape', className)} style={style} />;
 }
 
 // ---------- Free elements (Insert menu) ----------

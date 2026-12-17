@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   AlignCenter,
   AlignCenterHorizontal,
@@ -48,7 +48,6 @@ import {
   RotateCcw,
   RotateCw,
   SendToBack,
-  Sparkles,
   Strikethrough,
   Trash2,
   Ruler,
@@ -1397,21 +1396,11 @@ const KIND_LABEL: Record<DeckElement['kind'], string> = {
   shape: 'Shape',
 };
 
-const PLACEHOLDER: Record<DeckElement['kind'], string> = {
-  text: 'Ask AI, e.g. “make this more polite” or “shorter, more confident”',
-  image: 'Ask AI, e.g. “show this in a phone mockup”',
-  button: 'Ask AI, e.g. “make the label more inviting”',
-  icon: 'Ask AI, e.g. “pick an icon that means security”',
-  lineart: 'Ask AI, e.g. “use something about growth”',
-  shape: 'Ask AI, e.g. “use a softer color”',
-};
 
 export interface EditBarProps {
   path: string | null;
   element: DeckElement | null;
-  busy: boolean;
   error: string | null;
-  onAsk: (instruction: string) => void;
   onChange: (el: DeckElement) => void;
   /** The selected text is being typed in: show selection formatting instead of whole-text styles. */
   typing: boolean;
@@ -1440,9 +1429,7 @@ export interface EditBarProps {
 export function EditBar({
   path,
   element,
-  busy,
   error,
-  onAsk,
   onChange,
   typing,
   brand,
@@ -1460,15 +1447,7 @@ export function EditBar({
   rulers,
   onRulers,
 }: EditBarProps) {
-  const [prompt, setPrompt] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!prompt.trim() || !element || busy) return;
-    onAsk(prompt.trim());
-    setPrompt('');
-  };
 
   const [uploading, setUploading] = useState(false);
   const upload = (file: File | undefined) => {
@@ -1779,22 +1758,6 @@ export function EditBar({
         <div className="editbar-controls">
           <MoreControls el={element} onChange={onChange} actions={actions} />
         </div>
-      )}
-
-      {element && !locked && element.kind !== 'shape' && (
-        <form className="ask" onSubmit={submit}>
-          <Sparkles size={15} className="ask-icon" />
-          <input
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            placeholder={PLACEHOLDER[element.kind]}
-            disabled={busy}
-            aria-label="Ask AI to change this element"
-          />
-          <button type="submit" className="tool-btn" disabled={busy || !prompt.trim()}>
-            {busy ? <Loader2 size={15} className="spin" /> : 'Ask AI'}
-          </button>
-        </form>
       )}
 
       <div className="editbar-actions">

@@ -103,6 +103,10 @@ export const api = {
     request<Deck>(`/decks/${id}/versions/${versionId}/restore`, { method: 'POST' }),
   editElement: (body: { element: DeckElement; instruction: string; context?: Record<string, string | undefined> }) =>
     request<{ element: DeckElement }>('/ai/edit-element', { method: 'POST', body: JSON.stringify(body) }),
+  editSlide: (body: { elements: Record<string, DeckElement>; instruction: string; context?: Record<string, string | undefined> }) =>
+    request<{ elements: Record<string, DeckElement>; note?: string }>('/ai/edit-slide', { method: 'POST', body: JSON.stringify(body) }),
+  aiScene: (body: { prompt: string; html?: string; colors?: { colorA?: string; colorB?: string; background?: string } }) =>
+    request<{ html: string; name: string }>('/ai/scene', { method: 'POST', body: JSON.stringify(body) }),
   aiSettings: () => request<AiSettings>('/settings/ai'),
   storageSettings: () => request<{ supabase: boolean; store: 'supabase' | 'files' }>('/settings/storage'),
 

@@ -1,5 +1,5 @@
 import { Body, Controller, Post } from '@nestjs/common';
-import { AiService, EditElementRequest } from './ai.service';
+import { AiService, EditElementRequest, EditSlideRequest, SceneRequest } from './ai.service';
 
 @Controller('ai')
 export class AiController {
@@ -8,5 +8,17 @@ export class AiController {
   @Post('edit-element')
   async editElement(@Body() body: EditElementRequest) {
     return { element: await this.ai.editElement(body) };
+  }
+
+  /** One instruction for the whole slide: returns the elements that changed, by path. */
+  @Post('edit-slide')
+  async editSlide(@Body() body: EditSlideRequest) {
+    return this.ai.editSlide(body);
+  }
+
+  /** Write or change a custom background scene (HTML) from a description. */
+  @Post('scene')
+  async scene(@Body() body: SceneRequest) {
+    return this.ai.scene(body);
   }
 }

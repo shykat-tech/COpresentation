@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { BackdropProps } from './ImmersiveBackdrop';
 import {
+  customSceneOf,
   DEFAULT_SCENE,
   fontById,
   resolveLayer,
@@ -120,8 +121,11 @@ export function slideTheme(deck: Deck, slide: Slide): SlideTheme {
 export function backdropProps(deck: Deck, slide: Slide, theme = slideTheme(deck, slide)): BackdropProps | null {
   if (resolveLayer(deck, slide) !== 'immersive') return null;
   const sc = theme.scene;
+  // A custom scene that was removed from the deck shows as the default scene.
+  const own = customSceneOf(deck, sc);
   return {
-    preset: sc.preset,
+    preset: sc.preset === 'custom' && !own ? DEFAULT_SCENE.preset : sc.preset,
+    ...(own ? { custom: own.id, html: own.html } : {}),
     noise: sc.noise,
     speed: sc.speed,
     intensity: sc.intensity,

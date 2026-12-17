@@ -93,8 +93,8 @@ export function AnimatedFavicon() {
           const q = route(Math.max(0, u - k * 0.018));
           const glow = g.createRadialGradient(q.x, q.y, 0, q.x, q.y, 9);
           const alpha = k === 0 ? 1 : 0.55 * (1 - k / 8);
-          glow.addColorStop(0, `rgba(91, 140, 255, ${alpha})`);
-          glow.addColorStop(1, 'rgba(91, 140, 255, 0)');
+          glow.addColorStop(0, `rgba(245, 198, 107, ${alpha})`);
+          glow.addColorStop(1, 'rgba(245, 198, 107, 0)');
           g.fillStyle = glow;
           g.fillRect(q.x - 9, q.y - 9, 18, 18);
         }

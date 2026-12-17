@@ -26,6 +26,8 @@ import {
   settingHiding,
   visibleSlides,
   blankSlide,
+  stripDecor,
+  withDecor,
   type Content,
   type Deck,
   type Slide,
@@ -383,7 +385,14 @@ export function DeckEditor({ deckId }: { deckId: string }) {
           goTo={goTo}
           isAdmin={isAdmin}
           onApplyDeck={(fn) =>
-            persist((d) => ({ ...d, slides: d.slides.map((sl) => ({ ...sl, content: fn(sl.content) })) }))
+            // With each slide's template decorations, so a style reaches its labels and footer too.
+            persist((d) => ({
+              ...d,
+              slides: d.slides.map((sl) => ({
+                ...sl,
+                content: stripDecor(fn(withDecor(sl.content, sl.block)), sl.block),
+              })),
+            }))
           }
           onScene={(scene) => patchSlideById(current.id, { scene })}
         />
@@ -580,6 +589,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
             onSlide={(patch) => patchSlideById(current.id, patch)}
             onSettings={(patch) => persist((d) => ({ ...d, settings: { ...d.settings, ...patch } }))}
             onAllSlides={patchAll}
+            onDeck={persist}
             onDuplicate={() => duplicateSlide(current.id)}
             onDelete={() => deleteSlide(current.id)}
           />

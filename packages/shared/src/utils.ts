@@ -230,7 +230,9 @@ const OLD_SCENES: Record<string, ScenePreset> = {
   terrain: 'drift',
   fluid: 'aurora',
 };
-const SCENE_PRESETS = new Set<ScenePreset>(['aurora', 'silk', 'mesh', 'drift', 'halo']);
+/** Current transitions; retired ones (dissolve, liquid, pixels, sort) load as fade. */
+const TRANSITION_KINDS = new Set<string>(['cut', 'fade', 'push', 'zoom']);
+const SCENE_PRESETS = new Set<ScenePreset>(['aurora', 'silk', 'mesh', 'drift', 'halo', 'custom']);
 
 /**
  * Bring decks saved by older versions up to the current schema, so the API and
@@ -266,17 +268,31 @@ export function normalizeDeck(input: Deck): Deck {
       const list = (c.items as Record<string, ContentNode>[] | undefined) ?? [];
       c.items = list.map((item) => (item.image ? item : { ...item, image: emptyImg() }));
     }
+    if (s.transition && !TRANSITION_KINDS.has(s.transition)) s.transition = 'fade';
     s.content = c as Slide['content'];
     return s as Slide;
   });
+  const transition = { ...DEFAULT_TRANSITION, ...input.theme.transition };
+  if (!TRANSITION_KINDS.has(transition.kind)) transition.kind = 'fade';
   return {
     ...input,
-    theme: { ...input.theme, transition: { ...DEFAULT_TRANSITION, ...input.theme.transition } },
+    theme: { ...input.theme, transition },
     slides,
   };
 }
 
 /** The dashboard's view of a deck (see DeckSummary). */
+function summaryTheme(theme: Deck['theme']): Deck['theme'] {
+  if (!theme.scenes?.length) return theme;
+  return { ...theme, scenes: theme.scenes.map((sc) => ({ ...sc, html: '' })) };
+}
+
+/** The deck's custom HTML scene a slide's scene points at (undefined when it isn't custom or is gone). */
+export function customSceneOf(deck: Pick<Deck, 'theme'>, scene: Pick<SceneSettings, 'preset' | 'custom'> | undefined) {
+  if (scene?.preset !== 'custom' || !scene.custom) return undefined;
+  return deck.theme.scenes?.find((sc) => sc.id === scene.custom);
+}
+
 export function deckSummary(input: Deck): DeckSummary {
   const deck = normalizeDeck(input);
   const shown = visibleSlides(deck);
@@ -288,7 +304,8 @@ export function deckSummary(input: Deck): DeckSummary {
     ...(deck.createdById ? { createdById: deck.createdById } : {}),
     createdVia: deck.createdVia,
     updatedAt: deck.updatedAt,
-    theme: deck.theme,
+    // Custom scene code stays out: dashboard cards draw scenes as CSS stills.
+    theme: summaryTheme(deck.theme),
     settings: deck.settings,
     ...(shown[0] ? { cover: shown[0] } : {}),
     slideCount: shown.length,

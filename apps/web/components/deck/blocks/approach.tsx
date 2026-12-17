@@ -20,11 +20,11 @@ export function Brief() {
         {cards.map((_, i) => (
           <article key={i} className="card brief-card" {...cardProps(cards[i], `cards.${i}`)}>
             <T p={`cards.${i}.name`} as="h3" className="card-title" />
-            <span className="eyebrow">They ask</span>
+            <T p="deco.askLabel" as="span" className="eyebrow" />
             <T p={`cards.${i}.ask`} />
-            <span className="eyebrow">They land on</span>
+            <T p="deco.landLabel" as="span" className="eyebrow" />
             <T p={`cards.${i}.land`} />
-            <span className="eyebrow">We want them to</span>
+            <T p="deco.wantLabel" as="span" className="eyebrow" />
             <T p={`cards.${i}.want`} />
           </article>
         ))}
@@ -79,7 +79,7 @@ export function WhatWeBuild() {
             <Ico p={`options.${i}.icon`} size={30} />
             <T p={`options.${i}.name`} as="h3" className="card-title" />
             <T p={`options.${i}.desc`} />
-            {o.chosen && <span className="badge">Recommended</span>}
+            {o.chosen && <T p="deco.badge" as="span" className="badge" />}
             {editable && !o.chosen && (
               <button
                 type="button"

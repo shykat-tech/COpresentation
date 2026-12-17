@@ -1,4 +1,4 @@
-import { fontById, sceneOf, visibleSlides, type Deck, type DeviceScene, type FontDef } from '@pm-deck/shared';
+import { DECO_KEY, fontById, sceneOf, visibleSlides, type Deck, type DeviceScene, type FontDef } from '@pm-deck/shared';
 
 /** Keys whose values are internal to COdesign and never go to a client. */
 const INTERNAL_KEYS = new Set(['addedBy', 'refId']);
@@ -10,6 +10,11 @@ function clientCopy(deck: Deck): Deck {
   delete copy.brief;
   copy.createdBy = 'COdesign';
   copy.slides = visibleSlides(copy);
+  // Only the custom HTML scenes the shown slides use.
+  if (copy.theme.scenes?.length) {
+    const used = new Set(copy.slides.map((s) => (s.scene?.preset === 'custom' ? s.scene.custom : undefined)));
+    copy.theme = { ...copy.theme, scenes: copy.theme.scenes.filter((sc) => used.has(sc.id)) };
+  }
   const scrub = (node: unknown): void => {
     if (Array.isArray(node)) node.forEach(scrub);
     else if (node && typeof node === 'object') {
@@ -36,7 +41,13 @@ function clientCopy(deck: Deck): Deck {
       }
     }
   };
-  copy.slides.forEach((s) => scrub(s.content));
+  copy.slides.forEach((s) => {
+    // Template decorations (logo, rules, footer…) stay as stored: a switched-off one must stay off,
+    // and leaving it out would bring back its default. They hold no internal notes.
+    const { [DECO_KEY]: deco, ...rest } = s.content;
+    scrub(rest);
+    s.content = deco === undefined ? rest : { ...rest, [DECO_KEY]: deco };
+  });
   return copy;
 }
 

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { GALLERY_SLOTS, type GalleryLayout, type ImageElement, type TextElement } from '@pm-deck/shared';
 import { useSlide } from '../context';
-import { cls, Img, T } from '../elements';
+import { cls, Img, Mark, T } from '../elements';
 import { layoutOf } from '../layouts';
 import { Wordmark } from './intro';
 
@@ -38,7 +38,9 @@ export function CaseStudy() {
       <div className="case-media">
         <Img p="image" />
       </div>
-      <Wordmark className="case-mark" />
+      <Mark p="deco.mark" className="case-mark">
+        <Wordmark />
+      </Mark>
     </div>
   );
 }

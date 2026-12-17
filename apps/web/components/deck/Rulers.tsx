@@ -1,11 +1,26 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { findNode } from './Transformer';
 
 /** The slide's design size: ruler numbers are in these pixels whatever size it is shown at. */
 const SW = 1280;
 const SH = 720;
+/** Ruler thickness, px (keep in step with --rw in globals.css). */
+const RW = 20;
+
+/** Where the slide sits inside the canvas (.stage-frame), px. */
+interface Geo {
+  /** Slide left / top / width / height relative to the canvas. */
+  l: number;
+  t: number;
+  w: number;
+  h: number;
+  /** Canvas size. */
+  fw: number;
+  fh: number;
+}
 
 /** Guides, in % of the slide (x for vertical lines, y for horizontal ones). */
 export interface Guides {
@@ -75,8 +90,9 @@ export function useRulers(deckId: string) {
 const round = (v: number) => Math.round(v * 100) / 100;
 
 /**
- * Top and left rulers around the slide (numbers in slide pixels, 1280 × 720), the selection's extent and the
- * pointer marked on them, and the guides. Drag out of a ruler to add a guide; drag a guide back onto it to remove it.
+ * Top and left rulers along the canvas edges (under the top bar, beside the left panel), so turning them on never
+ * moves or shrinks the slide. Numbers are in slide pixels (1280 × 720) lined up with the slide, and run on past it
+ * (negative left of / above it); the selection's extent and the pointer are marked on them. Guides cross the slide. Drag out of a ruler to add a guide; drag a guide back onto it to remove it.
  */
 export function Rulers({
   slideRef,
@@ -89,7 +105,8 @@ export function Rulers({
   guides: Guides;
   onGuides: (g: Guides) => void;
 }) {
-  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [geo, setGeo] = useState<Geo | null>(null);
+  const [frame, setFrame] = useState<HTMLElement | null>(null);
   const [sel, setSel] = useState<{ l: number; t: number; r: number; b: number } | null>(null);
   const [ptr, setPtr] = useState<{ x: number; y: number } | null>(null);
   /** A guide being dragged: which axis, its index (-1 = new), where it is (%), and whether it would be removed. */
@@ -98,8 +115,24 @@ export function Rulers({
   useEffect(() => {
     const el = slideRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
-    ro.observe(el);
+    const host = el.closest<HTMLElement>('.stage-frame');
+    setFrame(host);
+    // The slide moves without resizing when panels open or close: follow it every frame.
+    let id = 0;
+    const tick = () => {
+      if (host) {
+        const f = host.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        const next: Geo = { l: r.left - f.left, t: r.top - f.top, w: r.width, h: r.height, fw: f.width, fh: f.height };
+        setGeo((g) =>
+          g && g.l === next.l && g.t === next.t && g.w === next.w && g.h === next.h && g.fw === next.fw && g.fh === next.fh
+            ? g
+            : next,
+        );
+      }
+      id = requestAnimationFrame(tick);
+    };
+    tick();
     const move = (e: PointerEvent) => {
       const r = el.getBoundingClientRect();
       setPtr({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 });
@@ -108,7 +141,7 @@ export function Rulers({
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerleave', leave);
     return () => {
-      ro.disconnect();
+      cancelAnimationFrame(id);
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerleave', leave);
     };
@@ -182,39 +215,64 @@ export function Rulers({
     window.addEventListener('pointerup', onUp);
   };
 
-  if (!size.w) return null;
-  // Numbers every 100 slide px, or every 200 when the slide is shown small.
-  const every = size.w < 760 ? 200 : 100;
-  const xs = Array.from({ length: Math.floor(SW / every) + 1 }, (_, i) => i * every);
-  const ys = Array.from({ length: Math.floor(SH / every) + 1 }, (_, i) => i * every);
+  if (!geo || !frame) return null;
+  const kx = geo.w / SW; // screen px per slide px
+  const ky = geo.h / SH;
+  // Numbers every 100 slide px, or every 200 when the slide is shown small; across the whole canvas.
+  const every = geo.w < 760 ? 200 : 100;
+  const nums = (from: number, size: number, k: number) => {
+    const out: number[] = [];
+    for (let v = Math.ceil((RW - from) / k / every) * every; from + v * k <= size - 12; v += every) out.push(v);
+    return out;
+  };
+  const xs = nums(geo.l, geo.fw, kx);
+  const ys = nums(geo.t, geo.fh, ky);
   const pxOf = (axis: 'v' | 'h', at: number) => Math.round((at / 100) * (axis === 'v' ? SW : SH));
   const shown = (axis: 'v' | 'h') =>
     guides[axis]
       .map((at, i) => ({ at, i }))
       .filter((g) => !(drag && drag.axis === axis && drag.i === g.i));
+  // Tick marks every 10 / 50 / 100 slide px, starting at the slide's edge.
+  const ticks = (k: number, from: number, axis: 'x' | 'y') => ({
+    backgroundSize:
+      axis === 'x' ? `${10 * k}px 4px, ${50 * k}px 7px, ${100 * k}px 11px` : `4px ${10 * k}px, 7px ${50 * k}px, 11px ${100 * k}px`,
+    backgroundPosition: axis === 'x' ? `${from}px 100%` : `100% ${from}px`,
+  });
+  const X = (pct: number) => geo.l + (pct / 100) * geo.w;
+  const Y = (pct: number) => geo.t + (pct / 100) * geo.h;
 
-  return (
-    <>
-      <div className="ruler ruler-x" onPointerDown={startGuide('h', -1)} title="Drag down to add a guide">
-        {sel && <span className="ruler-sel" style={{ left: `${sel.l}%`, width: `${sel.r - sel.l}%` }} />}
+  return createPortal(
+    <div className="rulers" aria-hidden={false}>
+      <div
+        className="ruler ruler-x"
+        style={ticks(kx, geo.l, 'x')}
+        onPointerDown={startGuide('h', -1)}
+        title="Drag down to add a guide"
+      >
+        {sel && <span className="ruler-sel" style={{ left: X(sel.l), width: X(sel.r) - X(sel.l) }} />}
         {xs.map((v) => (
-          <span key={v} className="ruler-num" style={{ left: `${(v / SW) * 100}%` }}>
+          <span key={v} className="ruler-num" style={{ left: geo.l + v * kx }}>
             {v}
           </span>
         ))}
-        {ptr && ptr.x >= 0 && ptr.x <= 100 && <span className="ruler-ptr" style={{ left: `${ptr.x}%` }} />}
+        {ptr && ptr.x >= 0 && ptr.x <= 100 && <span className="ruler-ptr" style={{ left: X(ptr.x) }} />}
       </div>
-      <div className="ruler ruler-y" onPointerDown={startGuide('v', -1)} title="Drag right to add a guide">
-        {sel && <span className="ruler-sel" style={{ top: `${sel.t}%`, height: `${sel.b - sel.t}%` }} />}
+      <div
+        className="ruler ruler-y"
+        style={ticks(ky, geo.t, 'y')}
+        onPointerDown={startGuide('v', -1)}
+        title="Drag right to add a guide"
+      >
+        {sel && <span className="ruler-sel" style={{ top: Y(sel.t), height: Y(sel.b) - Y(sel.t) }} />}
         {ys.map((v) => (
-          <span key={v} className="ruler-num" style={{ top: `${(v / SH) * 100}%` }}>
+          <span key={v} className="ruler-num" style={{ top: geo.t + v * ky }}>
             {v}
           </span>
         ))}
-        {ptr && ptr.y >= 0 && ptr.y <= 100 && <span className="ruler-ptr" style={{ top: `${ptr.y}%` }} />}
+        {ptr && ptr.y >= 0 && ptr.y <= 100 && <span className="ruler-ptr" style={{ top: Y(ptr.y) }} />}
       </div>
       <span className="ruler-corner" aria-hidden />
-      <div className="guides" aria-hidden>
+      <div className="guides" aria-hidden style={{ left: geo.l, top: geo.t, width: geo.w, height: geo.h }}>
         {shown('v').map(({ at, i }) => (
           <span
             key={`v${i}`}
@@ -242,6 +300,7 @@ export function Rulers({
           </span>
         )}
       </div>
-    </>
+    </div>,
+    frame,
   );
 }
