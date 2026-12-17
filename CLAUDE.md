@@ -259,7 +259,9 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
 - No new UI libraries without reason; styling lives in `globals.css`.
 - Immersive scenes: cap pixel ratio, pause on hidden tab, reduced-motion still frame, CSS fallback.
 - Don't paste or commit secrets. `.env*` and `apps/api/data/decks/*.json` are gitignored.
-- Push to GitHub `main` for now (`git@github.com:shykat-tech/COpresentation.git`); GitLab branch-per-feature later.
+- Push `main` to GitHub and GitLab together: `git push origin main` (origin has two push URLs:
+  `git@github.com:shykat-tech/COpresentation.git` and `git@gitlab.com:codesigntheory/codeck/deck-builder.git`; remote
+  `gitlab` = GitLab alone). GitLab branch-per-feature later.
 
 ## Status
 
