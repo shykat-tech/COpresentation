@@ -75,6 +75,9 @@ export function CropOverlay({
   onDone: () => void;
 }) {
   const crop = element.crop ?? DEFAULT_CROP;
+  // Flipped pictures show mirrored; a photo mockup flips its device, not the picture on the screen.
+  const onScreen = element.frame.startsWith('scene:');
+  const mirror = { x: !onScreen && !!element.flipX, y: !onScreen && !!element.flipY };
   const [geo, setGeo] = useState<Geo | null>(null);
   const cropRef = useRef(crop);
   cropRef.current = crop;
@@ -146,13 +149,14 @@ export function CropOverlay({
     e.preventDefault();
     e.stopPropagation();
     const start = { x: e.clientX, y: e.clientY, crop: cropRef.current };
+    // A flipped picture moves the other way under the pointer.
     // How far the picture overflows the frame: dragging it the full overflow moves the focus 0 → 1.
     const overX = geo.iw - geo.fw;
     const overY = geo.ih - geo.fh;
     let started = false;
     const move = (ev: PointerEvent) => {
-      const dx = ev.clientX - start.x;
-      const dy = ev.clientY - start.y;
+      const dx = (ev.clientX - start.x) * (mirror.x ? -1 : 1);
+      const dy = (ev.clientY - start.y) * (mirror.y ? -1 : 1);
       if (!started) {
         if (Math.abs(dx) + Math.abs(dy) < 2) return;
         started = true;
@@ -186,7 +190,16 @@ export function CropOverlay({
       }}
       onClick={(e) => e.stopPropagation()}
     >
-      <div className="crop-frame" style={{ left: fx, top: fy, width: fw, height: fh }}>
+      <div
+        className="crop-frame"
+        style={{
+          left: fx,
+          top: fy,
+          width: fw,
+          height: fh,
+          transform: mirror.x || mirror.y ? `scale(${mirror.x ? -1 : 1}, ${mirror.y ? -1 : 1})` : undefined,
+        }}
+      >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           className="crop-ghost"

@@ -7,6 +7,8 @@
  * the AI address elements by their path inside `content`, e.g. "cards.1.title".
  */
 
+import type { DeviceScene } from './mockups';
+
 export type ThemeBase = 'dark' | 'light';
 export type StyleLayer = 'regular' | 'premium' | 'immersive';
 export type SlideStyle = 'auto' | StyleLayer;
@@ -201,6 +203,36 @@ export interface ImageElement extends BaseElement {
   crop?: ImageCrop;
   /** Look adjustments (plain CSS filters and overlay, so exports match). */
   fx?: ImageFx;
+  /**
+   * A copy of the mockup from the library that `frame` ('scene:<id>') points at, so the deck carries everything it
+   * needs (client download, other decks, a mockup later deleted from the library). Ignored when `frame` is something else.
+   */
+  mockup?: DeviceScene;
+  /**
+   * Mirrored left–right / upside down. A plain picture flips itself; in a photo mockup the device photo flips and the
+   * picture on its screen stays readable.
+   */
+  flipX?: boolean;
+  flipY?: boolean;
+  /** How a photo mockup sits on the slide (edge fade, crop, zoom, photo brightness). Only for 'scene:' frames. */
+  mockupLook?: MockupLook;
+}
+
+/** How a photo mockup sits on the slide. Plain CSS (mask, sizes, filter), so exports match. */
+export interface MockupLook {
+  /** Fade into the slide, 0–0.5: the share of the frame (per side) that fades out. */
+  fade?: number;
+  /** Where it fades: left and right, all four edges, or a soft oval. Default 'sides'. */
+  fadeShape?: 'sides' | 'edges' | 'round';
+  /** Frame width / height; unset = the photo's own shape. A different shape crops the photo (it covers the frame). */
+  ratio?: number;
+  /** Zoom into the photo, 1–3. */
+  zoom?: number;
+  /** What stays in view when cropped or zoomed, 0–1 (0.5 = middle). */
+  x?: number;
+  y?: number;
+  /** Brightness of the photo around the screen, 0.3–1.3 (the screen keeps its own). */
+  photo?: number;
 }
 
 export interface ImageFx {

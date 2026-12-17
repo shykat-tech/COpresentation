@@ -15,6 +15,7 @@ import {
   walkElements,
   itemLevels,
   keepMeta,
+  flipped,
   cleanBox,
   moveItem,
   removeItem,
@@ -276,6 +277,11 @@ export interface EditActions {
   paste: (() => void) | null;
   /** The selected shape holds a picture: take it out as its own picture, on top of the shape. */
   unclip?: () => void;
+  /**
+   * Opacity (0.05–1) of everything selected: elements and cards, Shift-clicked ones too. `live` = while dragging a
+   * slider (no undo step; the gesture's first call, without `live`, takes one).
+   */
+  opacity: (value: number, live?: boolean) => void;
 }
 
 /** Edits are saved this long after the last change. */
@@ -447,6 +453,32 @@ export function SlideView({
     },
     [snapshot],
   );
+
+  /** Opacity of the selection (elements and whole cards), one undo step per gesture; see EditActions.opacity. */
+  const setOpacity = (value: number, live = false) => {
+    const v = Math.min(1, Math.max(0.05, value));
+    const paths = [selectedRef.current, ...multiRef.current].filter((p): p is string => !!p);
+    if (!paths.length) return;
+    let next = draftRef.current;
+    for (const path of paths) {
+      const node = getAt(next, path);
+      if (isElement(node)) {
+        if (node.lock && !(node.lock === 'admin' && isAdmin)) continue;
+        next = setAt(next, path, withBox(node, { ...node.box, opacity: v }));
+      } else if (node && typeof node === 'object' && !Array.isArray(node)) {
+        // A whole card: its own box (`_box`).
+        const item = { ...(node as Content) };
+        const clean = cleanBox({ ...((item[ITEM_BOX_KEY] as ElementBox | undefined) ?? {}), opacity: v });
+        if (clean) item[ITEM_BOX_KEY] = clean as unknown as ContentNode;
+        else delete item[ITEM_BOX_KEY];
+        next = setAt(next, path, item);
+      }
+    }
+    if (next === draftRef.current) return;
+    if (!live) snapshot();
+    draftRef.current = next;
+    setDraft(next);
+  };
 
   const travel = useCallback((from: typeof past, to: typeof past) => {
     if (!from.current.length) return;
@@ -1119,6 +1151,7 @@ export function SlideView({
   const cardPath = cardLevel ? `${cardLevel.path}.${CARD_KEY}` : null;
 
   const actions: EditActions = {
+    opacity: setOpacity,
     items: levels,
     item: itemOp,
     card: cardPath ? { path: cardPath, style: getAt(draft, cardPath) as CardStyle | undefined } : null,
@@ -1195,6 +1228,14 @@ export function SlideView({
         return;
       }
       const el = elementRef.current;
+      // 1–9 = 10–90% opacity, 0 = 100% (as in Figma), for whatever is selected (elements or a card).
+      if (selected && !mod && !e.altKey && !e.shiftKey && /^Digit[0-9]$/.test(e.code) && !croppingRef.current) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const n = Number(e.code.slice(5));
+        actionsRef.current.opacity(n === 0 ? 1 : n / 10);
+        return;
+      }
       if (e.key === 'Escape' && !selected) {
         setBgSel(false);
         return;
@@ -1233,6 +1274,13 @@ export function SlideView({
       if (!selected || !el) return;
       const act = actionsRef.current;
       const locked = !!el.lock && !(el.lock === 'admin' && act.isAdmin);
+      // Shift+H / Shift+V: flip a picture (as in Figma).
+      if (e.shiftKey && !mod && !e.altKey && (e.code === 'KeyH' || e.code === 'KeyV') && el.kind === 'image' && !locked) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        update(selected, flipped(el, e.code === 'KeyH' ? 'x' : 'y'));
+        return;
+      }
       // Ctrl+Alt+C / V: copy and paste the style.
       if (mod && e.altKey && e.code === 'KeyC') {
         e.preventDefault();

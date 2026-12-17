@@ -18,6 +18,8 @@ import type {
   SectionBox,
   WorkInput,
   WorkItem,
+  MockupInput,
+  MockupItem,
 } from '@pm-deck/shared';
 import { accessToken, SESSION_ENDED } from './session';
 
@@ -142,6 +144,11 @@ export const api = {
   recaptureReference: (id: string) => request<ReferenceItem>(`/references/${id}/recapture`, { method: 'POST' }),
   deleteReference: (id: string) => request<{ ok: true }>(`/references/${id}`, { method: 'DELETE' }),
 
+  listMockups: () => request<MockupItem[]>('/mockups'),
+  createMockup: (body: MockupInput) => request<MockupItem>('/mockups', { method: 'POST', body: JSON.stringify(body) }),
+  updateMockup: (id: string, patch: MockupInput) =>
+    request<MockupItem>(`/mockups/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  deleteMockup: (id: string) => request<{ ok: true }>(`/mockups/${id}`, { method: 'DELETE' }),
   listWorks: () => request<WorkItem[]>('/works'),
   addWork: (body: WorkInput) => request<WorkItem>('/works', { method: 'POST', body: JSON.stringify(body) }),
   updateWork: (id: string, patch: WorkInput) =>

@@ -422,7 +422,7 @@ export function Img({
   if (!ctx.editable && !el.src && (frame ?? el.frame) === 'none') return null;
   return (
     <Selectable p={p} el={el} className={cls('el-image', className, el.fx && 'has-fx', !el.src && 'is-empty')}>
-      <Mockup frame={frame ?? el.frame} src={el.src} alt={el.alt} label={label ?? el.alt} crop={el.crop} fx={el.fx} />
+      <Mockup frame={frame ?? el.frame} scene={el.mockup} look={el.mockupLook} flipX={el.flipX} flipY={el.flipY} src={el.src} alt={el.alt} label={label ?? el.alt} crop={el.crop} fx={el.fx} />
     </Selectable>
   );
 }
@@ -596,7 +596,7 @@ export function Mark({ p, className, children }: { p: string; className?: string
   return (
     <Selectable p={p} el={el} className={cls('deco-mark', className, el.src && 'has-pic', el.fx && 'has-fx')}>
       {el.src ? (
-        <Mockup frame={el.frame} src={el.src} alt={el.alt} label={el.alt} crop={el.crop} fx={el.fx} />
+        <Mockup frame={el.frame} scene={el.mockup} look={el.mockupLook} flipX={el.flipX} flipY={el.flipY} src={el.src} alt={el.alt} label={el.alt} crop={el.crop} fx={el.fx} />
       ) : (
         children
       )}

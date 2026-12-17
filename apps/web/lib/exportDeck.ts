@@ -172,7 +172,8 @@ async function inlineScenes(deck: Deck): Promise<Record<string, string>> {
     if (Array.isArray(node)) node.forEach(walk);
     else if (node && typeof node === 'object') {
       const o = node as Record<string, unknown>;
-      const sc = typeof o.frame === 'string' ? sceneOf(o.frame) : undefined;
+      // Built-in scenes and pictures' own copies of library mockups.
+      const sc = typeof o.frame === 'string' ? sceneOf(o.frame, o.mockup as DeviceScene | undefined) : undefined;
       if (sc) used.set(sc.id, sc);
       Object.values(o).forEach(walk);
     }

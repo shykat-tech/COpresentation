@@ -8,6 +8,7 @@ import { ActivityModule } from './activity/activity.module';
 import { ReferencesModule } from './references/references.module';
 import { BuilderModule } from './builder/builder.module';
 import { WorksModule } from './works/works.module';
+import { MockupsModule } from './mockups/mockups.module';
 import { AuthModule } from './auth/auth.module';
 
 @Module({
@@ -22,6 +23,7 @@ import { AuthModule } from './auth/auth.module';
     ReferencesModule,
     BuilderModule,
     WorksModule,
+    MockupsModule,
   ],
 })
 export class AppModule {}

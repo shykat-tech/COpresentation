@@ -3,6 +3,13 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   AlignCenter,
+  Droplet,
+  FlipHorizontal2,
+  FlipVertical2,
+  Blend,
+  ImageOff,
+  ChevronDown,
+  MonitorSmartphone,
   AlignCenterHorizontal,
   AlignCenterVertical,
   AlignEndHorizontal,
@@ -62,7 +69,17 @@ import {
   SHAPE_KINDS,
   SHAPE_POINTS,
   DEVICE_SCENES,
+  MOCKUP_DEVICES,
+  sceneCopy,
+  sceneOf,
+  flipped,
+  cleanMockupLook,
+  MOCKUP_LOOKS,
+  type MockupLook,
   withBox,
+  type ImageElement,
+  type DeviceScene,
+  type MockupItem,
   type AnimKind,
   type CardStyle,
   type ElementAnim,
@@ -84,6 +101,8 @@ import { DEFAULT_CROP, MAX_ZOOM, cleanCrop } from './CropOverlay';
 import type { BackgroundActions, EditActions } from './SlideView';
 import type { InsertKind } from './insert';
 import { api } from '@/lib/api';
+import { useMockupLibrary } from '@/lib/mockups';
+import { Mockup } from './Mockup';
 
 /** A button that opens a small panel under the edit bar; closes on a click elsewhere. */
 function Pop({
@@ -116,6 +135,187 @@ function Pop({
         {label && ` ${label}`}
       </summary>
       <div className="box-controls pop-panel">{children}</div>
+    </details>
+  );
+}
+
+const FRAME_SHAPES: { label: string; ratio?: number }[] = [
+  { label: 'Photo' },
+  { label: '16:9', ratio: 16 / 9 },
+  { label: '3:2', ratio: 3 / 2 },
+  { label: '4:3', ratio: 4 / 3 },
+  { label: '1:1', ratio: 1 },
+  { label: '4:5', ratio: 4 / 5 },
+  { label: '9:16', ratio: 9 / 16 },
+];
+
+/** How a photo mockup sits on the slide: ready-made looks, edge fade, frame shape, zoom, focus, photo brightness. */
+function MockupLookControls({ el, onChange }: { el: ImageElement; onChange: (el: DeckElement) => void }) {
+  const look = el.mockupLook ?? {};
+  const set = (patch: Partial<MockupLook> | null, replace = false) => {
+    const next = cleanMockupLook(patch === null ? undefined : replace ? patch : { ...look, ...patch });
+    const out = { ...el };
+    if (next) out.mockupLook = next;
+    else delete out.mockupLook;
+    onChange(out);
+  };
+  const same = (a: MockupLook, b: MockupLook) => JSON.stringify(cleanMockupLook(a) ?? {}) === JSON.stringify(cleanMockupLook(b) ?? {});
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  const fade = look.fade ?? 0;
+  const moved = (look.zoom ?? 1) > 1.001 || look.ratio !== undefined;
+  return (
+    <Pop icon={<Blend size={14} />} label="Look" title="How the mockup sits on the slide: fade its edges, crop, zoom" on={!!el.mockupLook} className="mlook-pop">
+      <div className="mlook-presets">
+        {MOCKUP_LOOKS.map((p) => (
+          <button key={p.id} type="button" className={cls('tog', same(look, p.look) && 'on')} onClick={() => set(p.id === 'plain' ? null : p.look, true)}>
+            {p.label}
+          </button>
+        ))}
+      </div>
+      <Range label="Fade edges" value={fade} min={0} max={0.5} step={0.01} fmt={(v) => (v ? pct(v * 2) : 'Off')} onChange={(v) => set({ fade: v })} />
+      {fade > 0 && (
+        <div className="pop-row">
+          <span>Fade</span>
+          <div className="seg-mini">
+            {(
+              [
+                ['sides', 'Sides'],
+                ['edges', 'All edges'],
+                ['round', 'Round'],
+              ] as const
+            ).map(([v, l]) => (
+              <button key={v} type="button" className={cls((look.fadeShape ?? 'sides') === v && 'on')} onClick={() => set({ fadeShape: v })}>
+                {l}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="pop-row">
+        <span>Shape</span>
+        <div className="seg-mini mlook-shapes">
+          {FRAME_SHAPES.map((f) => (
+            <button
+              key={f.label}
+              type="button"
+              className={cls((f.ratio === undefined ? look.ratio === undefined : look.ratio !== undefined && Math.abs(look.ratio - f.ratio) < 1e-3) && 'on')}
+              onClick={() => set({ ratio: f.ratio })}
+              title={f.ratio === undefined ? 'The photo’s own shape' : `Crop the photo to ${f.label}`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <Range label="Zoom" value={look.zoom ?? 1} min={1} max={3} step={0.01} fmt={(v) => `${v.toFixed(2)}×`} onChange={(v) => set({ zoom: v })} />
+      {moved && (
+        <>
+          <Range label="Left – right" value={look.x ?? 0.5} min={0} max={1} step={0.01} fmt={pct} onChange={(v) => set({ x: v })} />
+          <Range label="Up – down" value={look.y ?? 0.5} min={0} max={1} step={0.01} fmt={pct} onChange={(v) => set({ y: v })} />
+        </>
+      )}
+      <Range label="Photo light" value={look.photo ?? 1} min={0.3} max={1.3} step={0.01} fmt={pct} onChange={(v) => set({ photo: v })} />
+      {el.mockupLook && (
+        <button type="button" className="tool-btn" onClick={() => set(null)}>
+          Reset look
+        </button>
+      )}
+    </Pop>
+  );
+}
+
+/**
+ * Mockup: the picture shown inside a device photo. A button with a panel of tiles, each showing this picture in
+ * that mockup (built-in ones and the shared library, by device). A library mockup is copied onto the picture.
+ */
+function MockupPicker({
+  el,
+  library,
+  onChange,
+}: {
+  el: ImageElement;
+  library: MockupItem[] | null;
+  onChange: (el: DeckElement) => void;
+}) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      if (ref.current?.open && !ref.current.contains(e.target as Node)) ref.current.open = false;
+    };
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, []);
+  const choose = (frame: MockupFrame) => {
+    const lib = library?.find((m) => `scene:${m.id}` === frame);
+    const next: ImageElement = { ...el, frame };
+    if (lib) next.mockup = sceneCopy(lib);
+    else if (!(el.mockup && frame === `scene:${el.mockup.id}`)) delete next.mockup;
+    onChange(next);
+    if (ref.current) ref.current.open = false;
+  };
+  const all: DeviceScene[] = [...DEVICE_SCENES, ...(library ?? [])];
+  // The picture's own copy of a mockup that isn't in the list (deleted from the library, or from another account).
+  if (el.mockup && el.frame === `scene:${el.mockup.id}` && !all.some((m) => m.id === el.mockup!.id)) all.push(el.mockup);
+  const current = sceneOf(el.frame, el.mockup);
+  const basic = ['browser', 'laptop', 'phone'].includes(el.frame);
+  const name = current ? current.label : basic ? `${el.frame[0].toUpperCase()}${el.frame.slice(1)} (basic)` : 'None';
+  const tile = (frame: MockupFrame, label: string, art: React.ReactNode, ratio = 4 / 3) => (
+    <button
+      key={frame}
+      type="button"
+      className={cls('mockup-tile', el.frame === frame && 'on')}
+      onClick={() => choose(frame)}
+      title={label}
+    >
+      <span className="mockup-tile-art mockup-fit" style={{ ['--r' as string]: ratio }}>
+        {art}
+      </span>
+      <span className="mockup-tile-name">{label}</span>
+    </button>
+  );
+  return (
+    <details className="box-pop mockup-pop" ref={ref} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className={cls('tool-btn', el.frame !== 'none' && 'on')} title="Show the picture in a device mockup">
+        <MonitorSmartphone size={14} /> Mockup
+        <span className="mockup-pop-current">{name}</span>
+        <ChevronDown size={13} />
+      </summary>
+      {open && (
+        <div className="box-controls pop-panel mockup-pop-panel">
+          <div className="mockup-pop-grid">
+            {tile(
+              'none',
+              'No mockup',
+              <span className="mockup-tile-none">
+                <ImageOff size={18} />
+              </span>,
+            )}
+            {basic && tile(el.frame, name, <Mockup frame={el.frame} src={el.src} alt="" />)}
+          </div>
+          {MOCKUP_DEVICES.map(({ value: dev, label: devLabel }) => {
+            const list = all.filter((m) => m.device === dev);
+            return list.length ? (
+              <section key={dev}>
+                <h4>{devLabel}</h4>
+                <div className="mockup-pop-grid">
+                  {list.map((m) =>
+                    tile(
+                      `scene:${m.id}`,
+                      m.label,
+                      <Mockup frame={`scene:${m.id}`} scene={m} src={el.src} alt="" crop={el.crop} look={el.mockupLook} />,
+                      el.mockupLook?.ratio ?? m.w / m.h,
+                    ),
+                  )}
+                </div>
+              </section>
+            ) : null;
+          })}
+          <a className="mockup-pop-manage" href="/mockups" target="_blank" rel="noreferrer">
+            {library === null ? 'Loading your mockups…' : library.length ? 'Manage mockups' : 'Add your own mockups'} →
+          </a>
+        </div>
+      )}
     </details>
   );
 }
@@ -1318,7 +1518,6 @@ function BoxControls({ el, onChange }: { el: DeckElement; onChange: (el: DeckEle
   const set = (patch: Partial<ElementBox>) => onChange(withBox(el, { ...b, ...patch }));
   const z = b.z ?? 0;
   const rot = Math.round(b.rotate ?? 0);
-  const opacity = Math.round((b.opacity ?? 1) * 100);
   const ref = useRef<HTMLDetailsElement>(null);
   // Close the panel on a click elsewhere.
   useEffect(() => {
@@ -1330,7 +1529,7 @@ function BoxControls({ el, onChange }: { el: DeckElement; onChange: (el: DeckEle
   }, []);
   return (
     <details className="box-pop" ref={ref}>
-      <summary className={cls('tool-btn', el.box && 'on')} title="Layer, rotation, opacity">
+      <summary className={cls('tool-btn', !!el.box && Object.keys(el.box).some((k) => k !== 'opacity') && 'on')} title="Layer and rotation">
         <Move size={14} /> Position
       </summary>
       <div className="box-controls">
@@ -1358,25 +1557,11 @@ function BoxControls({ el, onChange }: { el: DeckElement; onChange: (el: DeckEle
             aria-label="Rotation"
           />
         </label>
-        <label className="num-field range" title={`Opacity ${opacity}%`}>
-          <span>{opacity}%</span>
-          <input
-            type="range"
-            className="ui-range"
-            style={{ '--f': (opacity - 5) / 95 } as CSSProperties}
-            min={5}
-            max={100}
-            step={5}
-            value={opacity}
-            onChange={(e) => set({ opacity: Number(e.target.value) / 100 })}
-            aria-label="Opacity"
-          />
-        </label>
         {el.box && (
           <button
             type="button"
             className="tool-btn"
-            onClick={() => onChange(withBox(el, undefined))}
+            onClick={() => onChange(withBox(el, el.box?.opacity !== undefined ? { opacity: el.box.opacity } : undefined))}
             title="Put it back where the template has it"
           >
             <RotateCcw size={14} /> Reset position
@@ -1384,6 +1569,61 @@ function BoxControls({ el, onChange }: { el: DeckElement; onChange: (el: DeckEle
         )}
       </div>
     </details>
+  );
+}
+
+/**
+ * Opacity of the selection (elements, a card, several Shift-clicked ones): the current % on the button, a slider,
+ * quick values and a number field. Keys 1–9 / 0 do the same (10–90% / 100%).
+ */
+function OpacityControl({ value, count, actions }: { value: number; count: number; actions: EditActions }) {
+  const pct = Math.round(value * 100);
+  const dragging = useRef(false);
+  return (
+    <Pop
+      icon={<Droplet size={14} />}
+      label={`${pct}%`}
+      title={count > 1 ? `Opacity of the ${count} selected (keys 1–9, 0 = 100%)` : 'Opacity (keys 1–9, 0 = 100%)'}
+      on={pct < 100}
+      className="opacity-pop"
+    >
+      <label className="pop-range">
+        <span>Opacity</span>
+        <input
+          type="range"
+          className="ui-range"
+          min={5}
+          max={100}
+          step={1}
+          value={pct}
+          style={{ '--f': (pct - 5) / 95 } as CSSProperties}
+          onPointerDown={() => {
+            // One undo step for the whole drag.
+            actions.opacity(value);
+            dragging.current = true;
+          }}
+          onPointerUp={() => (dragging.current = false)}
+          onChange={(e) => actions.opacity(Number(e.target.value) / 100, dragging.current)}
+          aria-label="Opacity"
+        />
+        <input
+          type="number"
+          className="opacity-num"
+          min={5}
+          max={100}
+          value={pct}
+          onChange={(e) => e.target.value && actions.opacity(Number(e.target.value) / 100)}
+          aria-label="Opacity in percent"
+        />
+      </label>
+      <div className="seg-mini opacity-quick">
+        {[10, 25, 50, 75, 100].map((v) => (
+          <button key={v} type="button" className={cls(pct === v && 'on')} onClick={() => actions.opacity(v / 100)}>
+            {v}%
+          </button>
+        ))}
+      </div>
+    </Pop>
   );
 }
 
@@ -1450,6 +1690,8 @@ export function EditBar({
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [uploading, setUploading] = useState(false);
+  // The shared mockup library, for the frame picker (loaded once a picture is selected).
+  const library = useMockupLibrary(element?.kind === 'image');
   const upload = (file: File | undefined) => {
     if (!file || (element?.kind !== 'image' && element?.kind !== 'icon')) return;
     const reader = new FileReader();
@@ -1502,6 +1744,7 @@ export function EditBar({
             <Move size={13} /> Drag the card · handles resize · click inside to edit its text
           </span>
           <BoxControls el={item.el} onChange={item.onChange} />
+          <OpacityControl value={item.el.box?.opacity ?? 1} count={1} actions={actions} />
           {actions.items.length > 0 && <ItemControls key={actions.items[0]?.path} actions={actions} />}
           <button
             type="button"
@@ -1599,29 +1842,28 @@ export function EditBar({
             {uploading ? 'Uploading…' : 'Upload'}
           </button>
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} />
-          <select
-            className="field"
-            value={element.frame}
-            onChange={(e) => onChange({ ...element, frame: e.target.value as MockupFrame })}
-            aria-label="Mockup frame"
-          >
-            {/* Photo scenes only; a picture still on an older basic frame keeps it until changed. */}
-            {['browser', 'laptop', 'phone'].includes(element.frame) && (
-              <option value={element.frame}>
-                {element.frame === 'browser' ? 'Browser' : element.frame === 'laptop' ? 'Laptop' : 'Phone'} (basic)
-              </option>
-            )}
-            <option value="none">No frame</option>
-            {(['phone', 'laptop'] as const).map((dev) => (
-              <optgroup key={dev} label={dev === 'phone' ? 'Phone scenes' : 'Laptop scenes'}>
-                {DEVICE_SCENES.filter((sc) => sc.device === dev).map((sc) => (
-                  <option key={sc.id} value={`scene:${sc.id}`}>
-                    {sc.label}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
+          <MockupPicker el={element} library={library} onChange={onChange} />
+          {sceneOf(element.frame, element.mockup) && <MockupLookControls el={element} onChange={onChange} />}
+          <span className="flip-btns" role="group" aria-label="Flip">
+            <button
+              type="button"
+              className={cls('tog', element.flipX && 'on')}
+              onClick={() => onChange(flipped(element, 'x'))}
+              title="Flip horizontal (Shift+H)"
+              aria-pressed={!!element.flipX}
+            >
+              <FlipHorizontal2 size={15} />
+            </button>
+            <button
+              type="button"
+              className={cls('tog', element.flipY && 'on')}
+              onClick={() => onChange(flipped(element, 'y'))}
+              title="Flip vertical (Shift+V)"
+              aria-pressed={!!element.flipY}
+            >
+              <FlipVertical2 size={15} />
+            </button>
+          </span>
           {element.src && onCrop && (
             <button type="button" className="tool-btn" onClick={() => onCrop(true)} title="Crop: move and zoom the picture inside its frame">
               <Crop size={14} /> Crop
@@ -1724,6 +1966,9 @@ export function EditBar({
       )}
 
       {!locked && element && !typing && <BoxControls el={element} onChange={onChange} />}
+      {!locked && element && !typing && (
+        <OpacityControl value={element.box?.opacity ?? 1} count={actions.multi.length + 1} actions={actions} />
+      )}
 
       {!locked && element && !typing && !cropping && actions.items.length > 0 && !actions.free && (
         <ItemControls key={actions.items[0]?.path} actions={actions} />

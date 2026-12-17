@@ -1,7 +1,7 @@
 'use client';
 
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { sceneOf, type DeviceScene, type ImageCrop, type ImageFx, type MockupFrame } from '@pm-deck/shared';
+import { sceneOf, type DeviceScene, type ImageCrop, type ImageFx, type MockupFrame, type MockupLook } from '@pm-deck/shared';
 
 /** CSS for a cropped picture: fill the frame, then zoom around the focus point. */
 export function cropStyle(crop: ImageCrop | undefined): CSSProperties | undefined {
@@ -56,6 +56,10 @@ export function Mockup({
   label,
   crop,
   fx,
+  scene: own,
+  look: sceneLook,
+  flipX,
+  flipY,
 }: {
   frame: MockupFrame;
   src: string;
@@ -63,6 +67,13 @@ export function Mockup({
   label?: string;
   crop?: ImageCrop;
   fx?: ImageFx;
+  /** The picture's own copy of a library mockup (`ImageElement.mockup`). */
+  scene?: DeviceScene;
+  /** How a photo mockup sits on the slide (`ImageElement.mockupLook`). */
+  look?: MockupLook;
+  /** Mirror left–right / upside down: the picture itself, or a mockup's device photo (its screen stays readable). */
+  flipX?: boolean;
+  flipY?: boolean;
 }) {
   const look = fxProps(fx);
   const screen = src ? (
@@ -74,12 +85,13 @@ export function Mockup({
   ) : (
     <Skeleton label={label ?? alt} compact={frame === 'phone'} />
   );
-  const k = (base: string) => [base, look.className].filter(Boolean).join(' ');
+  const flip = [flipX && 'flip-x', flipY && 'flip-y'].filter(Boolean).join(' ');
+  const k = (base: string) => [base, look.className, flip].filter(Boolean).join(' ');
 
-  const scene = sceneOf(frame);
+  const scene = sceneOf(frame, own);
   if (scene)
     return (
-      <SceneMockup scene={scene} className={k('mock mock-scene')} style={look.style}>
+      <SceneMockup scene={scene} look={sceneLook} flipX={flipX} flipY={flipY} className={[ 'mock mock-scene', look.className].filter(Boolean).join(' ')} style={look.style}>
         {src ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -95,7 +107,7 @@ export function Mockup({
   // No picture yet, no device frame: a plain empty box, like an input waiting for a picture.
   if (frame === 'none' && !src)
     return (
-      <div className="mock mock-none mock-empty">
+      <div className={['mock mock-none mock-empty', flip].filter(Boolean).join(' ')}>
         <span className="img-empty">
           <svg viewBox="0 0 24 24" aria-hidden>
             <rect x="3" y="4" width="18" height="16" rx="2.5" />
@@ -194,17 +206,54 @@ function squareToQuad(q: [number, number][]): number[] {
 /** Picture laid out at this width (px) before it is warped onto the screen. */
 const SCREEN_W = 400;
 
+/** The fade into the slide as a CSS mask (plain CSS, so the client file matches). */
+function fadeMask(look: MockupLook | undefined): CSSProperties {
+  const f = look?.fade ?? 0;
+  if (!f) return {};
+  const pct = +(f * 100).toFixed(2);
+  const lin = (dir: string) => `linear-gradient(${dir}, transparent 0%, #000 ${pct}%, #000 ${100 - pct}%, transparent 100%)`;
+  if (look?.fadeShape === 'round') {
+    const m = `radial-gradient(ellipse closest-side at 50% 50%, #000 ${Math.max(0, 100 - pct * 1.5).toFixed(1)}%, transparent 100%)`;
+    return { maskImage: m, WebkitMaskImage: m };
+  }
+  if (look?.fadeShape === 'edges') {
+    const m = `${lin('90deg')}, ${lin('180deg')}`;
+    return { maskImage: m, WebkitMaskImage: m, maskComposite: 'intersect', WebkitMaskComposite: 'source-in' };
+  }
+  return { maskImage: lin('90deg'), WebkitMaskImage: lin('90deg') };
+}
+
+/**
+ * Where the photo sits in the frame, in % of the frame: it covers the frame (a frame shape other than the photo's
+ * crops it), zoomed, with the focus point deciding what stays in view (like object-position).
+ */
+function photoRect(scene: DeviceScene, look: MockupLook | undefined) {
+  const frame = look?.ratio ?? scene.w / scene.h;
+  const photo = scene.w / scene.h;
+  const zoom = look?.zoom ?? 1;
+  const w = zoom * Math.max(1, photo / frame) * 100;
+  const h = zoom * Math.max(1, frame / photo) * 100;
+  return { frame, w, h, left: (100 - w) * (look?.x ?? 0.5), top: (100 - h) * (look?.y ?? 0.5) };
+}
+
 /**
  * A photo device scene: the picture is drawn at the screen's own ratio, warped onto the screen quad
  * (CSS matrix3d, from the frame's measured size) and seen through the photo's transparent screen.
+ * The look can crop, zoom, dim the photo and fade it into the slide.
  */
-function SceneMockup({
-  scene,
+export function SceneMockup({
+  scene: original,
+  look,
+  flipX,
+  flipY,
   className,
   style,
   children,
 }: {
   scene: DeviceScene;
+  look?: MockupLook;
+  flipX?: boolean;
+  flipY?: boolean;
   className: string;
   style: CSSProperties;
   children: React.ReactNode;
@@ -224,20 +273,41 @@ function SceneMockup({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  // A flipped photo: its screen corners mirror too, re-ordered so the screen's top-left stays top-left (the picture
+  // on it isn't mirrored).
+  let quad = original.quad;
+  if (flipX) quad = [quad[1], quad[0], quad[3], quad[2]].map(([x, y]) => [1 - x, y] as [number, number]);
+  if (flipY) quad = [quad[3], quad[2], quad[1], quad[0]].map(([x, y]) => [x, 1 - y] as [number, number]);
+  const scene = quad === original.quad ? original : { ...original, quad };
+  const rect = photoRect(scene, look);
   const sw = SCREEN_W;
   const sh = SCREEN_W / scene.screen;
   let transform: string | undefined;
   if (size && size.w > 0) {
-    // A hair bigger than the cut-out, so no photo edge shows between picture and bezel.
+    // The photo's box in px; a hair bigger than the cut-out, so no photo edge shows between picture and bezel.
+    const pw = (rect.w / 100) * size.w;
+    const ph = (rect.h / 100) * size.h;
+    const px = (rect.left / 100) * size.w;
+    const py = (rect.top / 100) * size.h;
     const cx = scene.quad.reduce((t, p) => t + p[0], 0) / 4;
     const cy = scene.quad.reduce((t, p) => t + p[1], 0) / 4;
-    const q = scene.quad.map(([x, y]) => [(cx + (x - cx) * 1.01) * size.w, (cy + (y - cy) * 1.01) * size.h] as [number, number]);
+    const q = scene.quad.map(
+      ([x, y]) => [px + (cx + (x - cx) * 1.01) * pw, py + (cy + (y - cy) * 1.01) * ph] as [number, number],
+    );
     const [a, b, c, d, e, f, g, h] = squareToQuad(q);
     const m = [a / sw, d / sw, 0, g / sw, b / sh, e / sh, 0, h / sh, 0, 0, 1, 0, c, f, 0, 1];
     transform = `matrix3d(${m.map((v) => +v.toFixed(8)).join(',')})`;
   }
+  const photoStyle: CSSProperties = {
+    left: `${rect.left}%`,
+    top: `${rect.top}%`,
+    width: `${rect.w}%`,
+    height: `${rect.h}%`,
+    filter: look?.photo && look.photo !== 1 ? `brightness(${look.photo})` : undefined,
+    transform: flipX || flipY ? `scale(${flipX ? -1 : 1}, ${flipY ? -1 : 1})` : undefined,
+  };
   return (
-    <div ref={ref} className={className} style={{ ...style, aspectRatio: `${scene.w} / ${scene.h}` }}>
+    <div ref={ref} className={className} style={{ ...style, ...fadeMask(look), aspectRatio: `${rect.frame}` }}>
       <div
         className="scene-screen"
         style={{ width: sw, height: sh, transform, visibility: transform ? undefined : 'hidden' }}
@@ -245,7 +315,7 @@ function SceneMockup({
         {children}
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="scene-photo" src={sceneSrc(scene)} alt="" aria-hidden draggable={false} />
+      <img className="scene-photo" src={sceneSrc(scene)} alt="" aria-hidden draggable={false} style={photoStyle} />
     </div>
   );
 }

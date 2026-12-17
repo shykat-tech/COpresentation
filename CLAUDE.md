@@ -34,7 +34,7 @@ e-commerce), with **design services** as optional add-ons.
   - `player/main.tsx` + `app/player/bundle/route.ts` + `lib/exportDeck.ts` — "Download for client": esbuild bundles a
     present-only player; the export inlines it, the fonts, images and a scrubbed deck (shown slides only, no research,
     brief or addedBy) into one offline HTML file. The sample deck is stubbed out of that bundle: keep it that way.
-- `apps/api` — NestJS 11. Modules: `supabase` (global client, secret key), `decks` (Supabase store, JSON-file
+- `apps/api` — NestJS 11. Modules: `supabase` (global client, secret key), `mockups` (mockup library CRUD), `decks` (Supabase store, JSON-file
   fallback when Supabase isn't configured; first run imports `data/decks/*.json`), `assets` (image uploads →
   Storage bucket `assets`), `references` (library CRUD, Playwright screenshots, section pick + crop with sharp),
   `activity` (dashboard feed), `works` (works library CRUD), `ai` (Claude: edit-element, edit-slide, pickSection, `json()` structured outputs,
@@ -88,7 +88,8 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   (`FREE_KEY`; Insert menu `insert.ts`: text, image, icon, shapes rect/circle/pill/line = `ShapeElement`, placed from the
   slide's top-left by `box`, `box.h` for height; double-click an empty spot = new text there). A shape takes text
   (double-click it; `ShapeElement.text`, rendered by `T inner`). Shift-click multi-select (align / distribute / move /
-  style together); copy / paste style (Ctrl+Alt+C / V); one text role's style on the slide or the whole deck
+  style together); opacity: edit bar "Opacity" (any element, cards, several at once; keys 1–9 / 0, `EditActions.opacity`,
+  stored as `box.opacity` / the item's `_box`, applies at every slide width); copy / paste style (Ctrl+Alt+C / V); one text role's style on the slide or the whole deck
   (`styleAllText`). Ctrl+C / X / V (document copy/cut/paste events, not while typing): elements paste as free elements
   at the spot they had, on any slide or deck (module clip in `SlideView`); a card pastes into same-field cards
   (`appendItem`); outside text → text box, outside picture → uploaded image. Filmstrip menu: Copy slide / Paste slide
@@ -130,6 +131,15 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   in `Mockup.tsx` warps the picture onto the quad (matrix3d from the measured frame size) behind the photo. The client
   export inlines used scene photos as `window.__MOCKUPS`. To add one: a photo with a transparent screen + its corner
   points (fractions of the photo) in `DEVICE_SCENES`.
+  **Mockup library** (`/mockups`, table `mockups`, migration 0009, `apps/api/src/mockups`): PMs upload a PNG/WebP with
+  a see-through screen; `findScreen` (`lib/mockups.ts`) finds it (largest inner transparent area → corners, sides
+  refined by line fits so rounded phone screens and camera cut-outs don't skew it); `MockupEditor.tsx` = drag / nudge
+  corners, Turn, device + `SCREEN_SHAPES`, live preview. A picture using one stores a copy in `ImageElement.mockup`
+  (`sceneCopy`); `sceneOf(frame, el.mockup)` resolves built-ins first. Deleting from the library never breaks a deck.
+  `ImageElement.mockupLook` (`MockupLook`, `cleanMockupLook`, presets `MOCKUP_LOOKS`; edit bar "Look"): edge fade
+  (CSS mask: sides / edges / round), frame shape (photo covers it), zoom + focus, photo brightness (screen keeps its own).
+  Flip: `ImageElement.flipX / flipY` (`flipped()`, edit bar buttons, Shift+H / Shift+V): a plain picture mirrors itself;
+  a photo mockup mirrors the device photo and its quad (re-ordered), the picture on the screen stays readable.
 - **Rulers & guides** (`Rulers.tsx`): edit bar ruler button or Shift+R. Rulers in slide px (1280 × 720) along the
   canvas's top / left edges, selection extent + pointer marked; drag out of a ruler = guide (Shift = 10 px steps), drag it back =
   removed. Moving snaps to guides (`rulerGuides` on Transformer). On/off + guides per deck in localStorage (shared by

@@ -228,6 +228,8 @@ export class AiService {
           lean.src = el.src.startsWith('data:') ? '[uploaded image]' : el.src;
           delete lean.crop;
           delete lean.fx;
+          delete lean.mockup;
+          delete lean.mockupLook;
         }
         if (el.kind === 'text') delete lean.rich;
         return [path, lean];
@@ -467,7 +469,7 @@ Return ONLY JSON: {"index": <number>, "label": "<2-5 word section name, e.g. Imm
           : original;
       case 'image': {
         const frame =
-          r.frame === 'none' || sceneOf(r.frame as string)
+          r.frame === 'none' || sceneOf(r.frame as string, original.mockup)
             ? (r.frame as typeof original.frame)
             : r.frame === 'phone' || r.frame === 'laptop'
               ? (`scene:${DEVICE_SCENES.find((d) => d.device === r.frame)!.id}` as typeof original.frame)

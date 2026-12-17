@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BriefcaseBusiness, History, Library, LogOut, Settings, Sparkles, UserRound } from 'lucide-react';
+import { BriefcaseBusiness, History, Library, LogOut, MonitorSmartphone, Settings, Sparkles, UserRound } from 'lucide-react';
 import { ROLES } from '@pm-deck/shared';
 import { useAuth } from '@/lib/auth';
 import { CodesignMark } from './CodesignMark';
@@ -11,6 +11,7 @@ const LINKS = [
   { href: '/', label: 'Decks', icon: Sparkles },
   { href: '/works', label: 'Works', icon: BriefcaseBusiness },
   { href: '/library', label: 'Reference library', icon: Library },
+  { href: '/mockups', label: 'Mockups', icon: MonitorSmartphone },
   { href: '/activity', label: 'Activity', icon: History },
   { href: '/settings', label: 'Settings', icon: Settings },
 ];

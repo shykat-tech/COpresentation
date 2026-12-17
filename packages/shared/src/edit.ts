@@ -5,6 +5,7 @@ import {
   type ContentNode,
   type Deck,
   type DeckElement,
+  type ImageElement,
   type TextElement,
   type TextStyle,
 } from './deck';
@@ -194,4 +195,13 @@ export function enforceAdminLocks(before: Deck | null, after: Deck): Deck {
     return content === s.content ? s : { ...s, content };
   });
   return { ...after, slides };
+}
+
+/** The picture mirrored the other way along one axis (Shift+H / Shift+V); `false` is never stored. */
+export function flipped(el: ImageElement, axis: 'x' | 'y'): ImageElement {
+  const key = axis === 'x' ? 'flipX' : 'flipY';
+  const out = { ...el };
+  if (el[key]) delete out[key];
+  else out[key] = true;
+  return out;
 }
