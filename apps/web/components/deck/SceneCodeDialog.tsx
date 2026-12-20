@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { FileUp, Loader2, Sparkles, Undo2, X } from 'lucide-react';
+import { Check, Copy, FileUp, Loader2, Sparkles, Undo2, X } from 'lucide-react';
 import { CUSTOM_SCENE_MAX, type CustomScene, type Deck, type Slide } from '@pm-deck/shared';
-import { CustomBackdrop, SCENE_API_DOC } from './CustomBackdrop';
+import { CustomBackdrop, SCENE_API_DOC, scenePrompt } from './CustomBackdrop';
 import { slideTheme } from './theme';
 import { api } from '@/lib/api';
+import { notify } from '@/lib/dialog';
 
 /** Add or edit one of the deck's own HTML background scenes, with a live preview in the slide's colors. */
 export function SceneCodeDialog({
@@ -104,6 +105,20 @@ export function SceneCodeDialog({
     setBeforeAi(null);
   };
   const changing = !!html.trim();
+
+  // A ready prompt for the PM's own AI (with what's typed in the Ask AI box, if anything).
+  const [copied, setCopied] = useState(false);
+  const copyPrompt = async () => {
+    try {
+      await navigator.clipboard.writeText(
+        scenePrompt({ colorA: t.colorA, colorB: t.colorB, background: t.background }, idea),
+      );
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      notify({ title: 'Could not copy', message: 'The browser blocked the clipboard. Try again from this tab.' });
+    }
+  };
 
   return (
     <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && !building && onClose()}>
@@ -238,6 +253,18 @@ export function SceneCodeDialog({
               change, and the CSS variables <code>--scene-a</code>, <code>--scene-b</code>, <code>--scene-bg</code> follow
               them. It can&apos;t reach the app or anyone&apos;s sign-in.
             </p>
+            <div className="scene-code-own">
+              <div>
+                <strong>Use your own AI</strong>
+                <span>
+                  Copy a ready prompt for Claude, ChatGPT or any agent, add what you want, then paste the HTML it
+                  writes here.
+                </span>
+              </div>
+              <button type="button" className="tool-btn" onClick={() => void copyPrompt()}>
+                {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Copied' : 'Copy prompt'}
+              </button>
+            </div>
           </div>
         </div>
         <footer className="scene-code-foot">

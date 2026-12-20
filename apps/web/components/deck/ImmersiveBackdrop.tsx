@@ -217,7 +217,13 @@ const SCENE_GLSL: Record<ShaderPreset, string> = {
       float f = fbm(p + r * warp);
       float band = smoothstep(0.3, 0.9, f);
       vec3 col = mix(uBg, uColA, band * uIntensity);
-      col = mix(col, uColB, smoothstep(0.6, 1.15, length(r) + f * 0.3) * 0.7 * uIntensity);
+      float L = pageLight();
+      float deep = smoothstep(0.6, 1.15, length(r) + f * 0.3);
+      col = mix(col, uColB, deep * 0.7 * uIntensity);
+      // Light pages: pearly ribbons, white light on the crests and the deep tone in the folds.
+      col = mix(col, uColB, L * smoothstep(0.42, 0.7, f) * smoothstep(0.95, 0.7, f) * 0.35 * uIntensity);
+      col = mix(col, vec3(1.0), L * smoothstep(0.66, 0.9, f) * (1.0 - deep) * 0.8 * uIntensity);
+      col = mix(col, uColB * 0.85, L * smoothstep(0.85, 1.3, length(r) + f * 0.3) * 0.4 * uIntensity);
       return col;
     }`,
 
@@ -243,7 +249,13 @@ const SCENE_GLSL: Record<ShaderPreset, string> = {
       float light = smoothstep(0.35, 1.0, diff);
       vec3 col = mix(uBg, uColA, uIntensity * (0.15 + 0.85 * light) * (0.5 + 0.5 * h0));
       col = mix(col, uColB, spec * 0.85 * uIntensity);
-      return col;
+      // Light pages: satin in daylight: the color lives in the shaded folds, the lit sides go pearly
+      // white with a crisp sheen, so the cloth has real volume instead of tinted patches.
+      vec3 cloth = mix(uColA, uColB, smoothstep(0.75, 0.2, diff) * (0.55 + 0.45 * (1.0 - h0)));
+      cloth = mix(cloth, vec3(1.0), smoothstep(0.55, 1.0, diff) * 0.8);
+      cloth = mix(cloth, vec3(1.0), spec * 0.9);
+      vec3 day = mix(uBg, cloth, uIntensity * (0.35 + 0.65 * smoothstep(0.1, 0.9, 1.0 - h0 * 0.6)));
+      return mix(col, day, pageLight());
     }`,
 
   // Mesh gradient: large soft color fields drifting slowly, one follows the pointer.
@@ -256,11 +268,18 @@ const SCENE_GLSL: Record<ShaderPreset, string> = {
       vec2 c2 = vec2(a * (0.78 + 0.1 * cos(t * 0.19)), 0.72 + 0.12 * sin(t * 0.23));
       vec2 c3 = vec2(a * (0.55 + 0.18 * sin(t * 0.13 + 2.0)), 0.18 + 0.1 * sin(t * 0.29));
       vec2 c4 = vec2(a * (0.5 + uMouse.x), 0.5 + uMouse.y);
+      float L = pageLight();
+      float k = uIntensity * (1.0 + 0.45 * L);              // color reads weaker on a white page
       vec3 col = uBg;
-      col = mix(col, uColA, smoothstep(0.85, 0.0, length(p - c1)) * 0.9 * uIntensity);
-      col = mix(col, uColB, smoothstep(0.7, 0.0, length(p - c2)) * 0.75 * uIntensity);
-      col = mix(col, mix(uColA, uColB, 0.5), smoothstep(0.6, 0.0, length(p - c3)) * 0.6 * uIntensity);
+      col = mix(col, uColA, min(1.0, smoothstep(0.85 + 0.2 * L, 0.0, length(p - c1)) * 0.9 * k));
+      col = mix(col, uColB, min(1.0, smoothstep(0.7 + 0.15 * L, 0.0, length(p - c2)) * 0.75 * k));
+      col = mix(col, mix(uColA, uColB, 0.5), min(1.0, smoothstep(0.6, 0.0, length(p - c3)) * 0.6 * k));
       col = mix(col, uColA, smoothstep(0.45, 0.0, length(p - c4)) * 0.35 * uIntensity);
+      // Light pages: the fields get a luminous core and a soft deeper rim, like light through glass.
+      vec2 c5 = vec2(a * (0.38 + 0.16 * cos(t * 0.15 + 1.0)), 0.62 + 0.12 * sin(t * 0.2));
+      col = mix(col, uColB * 0.9, L * smoothstep(0.32, 0.0, length(p - c2 - vec2(0.06, -0.05))) * 0.45 * uIntensity);
+      col = mix(col, vec3(1.0), L * smoothstep(0.42, 0.0, length(p - c5)) * 0.7);
+      col = mix(col, vec3(1.0), L * smoothstep(0.3, 0.0, length(p - c1 + vec2(0.08, -0.06))) * 0.45 * uIntensity);
       return col;
     }`,
 
@@ -284,6 +303,7 @@ const SCENE_GLSL: Record<ShaderPreset, string> = {
       float streakB = fbm(vec2(q.x * 0.5 - flow * 4.2 - push * 1.4, q.y * 26.0 + 3.0 + push * 0.9));
       vec3 haze = uColB;
       vec3 body = uColA;
+      float L = pageLight();
       // Sky: bright haze over the horizon, settling into the page color at the top.
       vec3 col = mix(uBg, haze, smoothstep(1.15, 0.55, uv.y) * 0.7);
       col = mix(col, mix(haze, vec3(1.0), 0.25), exp(-abs(uv.y - 0.72) * 9.0) * 0.2 * uIntensity);
@@ -298,8 +318,9 @@ const SCENE_GLSL: Record<ShaderPreset, string> = {
         float blur = (0.035 + fi * 0.012) * (0.55 + push * 0.6);  // nearer hills, stronger gusts: more blur
         float m = smoothstep(ridge + blur, ridge - blur, q.y);
         // Atmospheric perspective: far hills dissolve into the haze, near ones are deep and rich.
-        vec3 c = mix(mix(haze, body, 0.35), mix(body, uBg, 0.35) * 0.8, depth);
-        c *= mix(1.0, 0.6, smoothstep(ridge, ridge - 0.4, q.y));                 // shade down the slope
+        vec3 c = mix(mix(haze, body, 0.35), mix(mix(body, uBg, 0.35) * 0.8, mix(body, haze, 0.55), L), depth);
+        float slope = smoothstep(ridge, ridge - 0.4, q.y);
+        c = mix(c * mix(1.0, 0.6, slope), mix(c, haze * 0.92, slope * 0.55), L);  // shade down the slope (light pages: into color, not gray)
         c += haze * exp(-abs(q.y - ridge + blur * 0.5) * 30.0) * (0.35 - depth * 0.2) * (0.8 + gust * 0.5); // light on the crest
         c += haze * (streakB - 0.45) * (0.25 + depth * 0.35);                     // speed lines
         // Wind over the field: shimmering bands sweeping across the slope.
@@ -308,7 +329,8 @@ const SCENE_GLSL: Record<ShaderPreset, string> = {
         c += haze * pow(wave, 3.0) * push * 0.16 * (0.3 + depth * 0.7) * smoothstep(ridge + 0.02, ridge - 0.12, q.y);
         col = mix(col, c, m);
       }
-      col *= 0.88 + 0.24 * streakA;
+      col *= mix(0.88 + 0.24 * streakA, 1.0, L * 0.5);
+      col = mix(col, vec3(1.0), L * pow(streakA, 3.0) * 0.35);                    // light pages: white glare in the streaks
       return mix(uBg, col, clamp(0.35 + uIntensity * 0.9, 0.0, 1.0));
     }`,
 
@@ -323,8 +345,8 @@ const SCENE_GLSL: Record<ShaderPreset, string> = {
     vec3 scene(vec2 uv, float t) {
       float a = uRes.x / uRes.y;
       vec2 p = (uv - 0.5) * vec2(a, 1.0) + uMouse * 0.05;
-      float dark = step(dot(uBg, vec3(0.299, 0.587, 0.114)), 0.5);
-      vec3 hi = mix(uColB * 0.35, vec3(1.0), dark);          // glints: white on dark pages, deep on light ones
+      float L = pageLight();
+      vec3 hi = mix(vec3(1.0), uColB * 0.55, L);             // glints: white on dark pages, deep on light ones
       // Light sweeps: long anisotropic streaks on a diagonal.
       float sa = 0.62;
       vec2 sq = mat2(cos(sa), sin(sa), -sin(sa), cos(sa)) * p;
@@ -348,7 +370,7 @@ const SCENE_GLSL: Record<ShaderPreset, string> = {
         float warp = ringWarp(dir, th, lag);
         float rr = R * (1.0 + warp * uNoise) * (1.0 + fi * 0.018);
         float d = abs(length(e) - rr) / squash;
-        float w = (0.0018 + 0.0022 * front) * (1.0 + fi * 0.8);
+        float w = (0.0018 + 0.0022 * front) * (1.0 + fi * 0.8) * (1.0 + L * 1.4);  // a bolder line on light pages
         float ring = exp(-d / w) * (fi == 0.0 ? 1.0 : 0.22 / fi);
         float glint = pow(0.5 + 0.5 * cos(th - t * 0.35 - fi * 0.08), 10.0);
         vec3 rc = mix(uColB, hi, glint * 0.85 + front * 0.15);
@@ -357,7 +379,10 @@ const SCENE_GLSL: Record<ShaderPreset, string> = {
       // Soft bloom around the ring.
       float w0 = ringWarp(dir, th, t);
       float d0 = abs(length(e) - R * (1.0 + w0 * uNoise)) / squash;
-      col += uColB * exp(-d0 * 18.0) * 0.12 * uIntensity;
+      col += uColB * exp(-d0 * 18.0) * 0.12 * uIntensity * (1.0 - L);
+      // Light pages: adding light to white shows nothing: a colored aura and a white lit band instead.
+      col = mix(col, uColA, L * exp(-d0 * 5.0) * 0.6 * uIntensity);
+      col = mix(col, uColB, L * exp(-d0 * 16.0) * 0.35 * uIntensity * (0.5 + 0.5 * front));
       return col;
     }`,
 };
@@ -378,6 +403,8 @@ function shaderSource(preset: ShaderPreset) {
     uniform vec2 uOffset;
     uniform float uZoom;
     ${NOISE_GLSL}
+    // 1 on light pages (the theme's light tone), 0 on dark ones: presets add a daylight look there.
+    float pageLight() { return step(0.36, dot(uBg, vec3(0.2126, 0.7152, 0.0722))); }
     ${SCENE_GLSL[preset]}
     void main() {
       // Placement: the PM moved / resized the scene (the vignette moves with it).

@@ -6889,6 +6889,33 @@ textarea.field.scene-code-src {
 .scene-code-warn {
   color: var(--ui-danger);
 }
+.scene-code-own {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 10px;
+  background: rgb(var(--tint) / 0.04);
+  box-shadow: 0 0 0 1px var(--ui-line);
+}
+.scene-code-own > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ui-muted);
+}
+.scene-code-own strong {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ui-fg);
+}
+.scene-code-own .tool-btn {
+  flex: none;
+}
 .scene-code-foot {
   display: flex;
   align-items: center;
@@ -9025,7 +9052,7 @@ a.el-link:hover > .t {
 }
 .pop-range {
   display: grid;
-  grid-template-columns: 78px 1fr 52px;
+  grid-template-columns: 84px 1fr 44px;
   align-items: center;
   gap: 8px;
   font-size: 12px;
@@ -9048,7 +9075,13 @@ a.el-link:hover > .t {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-width: 70px;
+  min-width: 84px;
+}
+/* A swatch next to a segmented control: the same height, so the row reads as one line. */
+.pop-row > .swatch {
+  flex: none;
+  width: 32px;
+  height: 32px;
 }
 .pop-row .ui-range {
   flex: 1;
@@ -13420,7 +13453,7 @@ button.mockup-card:hover {
 }
 /* First step: Insert / Layers / Position / Animate / More… lose their labels, the picture tools keep theirs. */
 .editor .editbar.is-tidy > .box-pop > summary.tool-btn,
-.editor .editbar.is-tidy .box-pop:not(.replace-pop):not(.mockup-pop) > summary.tool-btn,
+.editor .editbar.is-tidy .box-pop:not(.replace-pop):not(.mockup-pop):not(.insert-pop) > summary.tool-btn,
 .editor .editbar.is-tidy .editbar-controls > .tool-btn:not(.keep-label) {
   font-size: 0;
   gap: 0;
@@ -13821,4 +13854,280 @@ button.mockup-card:hover {
 /* Line breaks typed with Shift+Enter (kept as "\n" in the text) show as breaks. */
 .t {
   white-space: pre-line;
+}
+
+/* Insert stands out in the edit bar: the main way to add things, filled with the accent (keeps its label
+   until the bar goes icons-only). */
+.editbar .insert-pop > summary.tool-btn {
+  background: var(--ui-focus);
+  border-color: transparent;
+  color: var(--ui-focus-ink);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgb(0 0 0 / calc(0.3 * var(--shade)));
+}
+.editbar .insert-pop > summary.tool-btn:hover,
+.editbar .insert-pop[open] > summary.tool-btn {
+  background: var(--ui-focus);
+  filter: brightness(1.12);
+}
+.editor .editbar.is-tidy:not(.is-compact) .insert-pop > summary.tool-btn {
+  font-size: 13px;
+  gap: 6px;
+  padding: 0 11px;
+}
+
+/* ---------- Effects pop-up: sections, shadow tiles with a live sample ---------- */
+.pop-title {
+  padding: 2px 2px 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ui-soft);
+}
+.fx-pop .pop-panel {
+  width: 320px;
+  gap: 10px;
+  padding: 12px;
+}
+.fx-shadows {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.fx-shadows button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  padding: 4px 4px 6px;
+  border: 1px solid var(--ui-line);
+  border-radius: 9px;
+  background: var(--ui-bg);
+  color: var(--ui-muted);
+  font-size: 11.5px;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+.fx-shadows button:hover {
+  color: var(--ui-fg);
+  border-color: var(--ui-line-strong);
+}
+.fx-shadows button.on {
+  color: var(--ui-fg);
+  border-color: rgb(var(--hl) / 0.7);
+  box-shadow: 0 0 0 1px rgb(var(--hl) / 0.7);
+}
+/* The sample is a little slide: light paper for the drop shadows, dark for glow and neon (where they belong). */
+.fx-sample {
+  display: grid;
+  place-items: center;
+  height: 34px;
+  border-radius: 6px;
+  background: #f4f3f0;
+  color: #17171a;
+  font: 700 17px/1 var(--font-display, inherit);
+  letter-spacing: -0.02em;
+}
+.fx-soft .fx-sample {
+  text-shadow: 0 0.04em 0.14em rgba(0, 0, 0, 0.45);
+}
+.fx-lift .fx-sample {
+  text-shadow: 0 0.08em 0.06em rgba(0, 0, 0, 0.35), 0 0.25em 0.4em rgba(0, 0, 0, 0.3);
+}
+.fx-hard .fx-sample {
+  text-shadow: 0.05em 0.05em 0 rgba(0, 0, 0, 0.85);
+}
+.fx-glow .fx-sample,
+.fx-neon .fx-sample {
+  background: #141418;
+  color: #fff;
+}
+.fx-glow .fx-sample {
+  text-shadow: 0 0 0.3em rgba(255, 255, 255, 0.75);
+}
+.fx-neon .fx-sample {
+  color: #ffd6f0;
+  text-shadow: 0 0 0.04em #ff5cc8, 0 0 0.18em #ff5cc8, 0 0 0.5em #ff5cc8;
+}
+.fx-pop .pop-check {
+  padding-left: 92px;
+}
+.fx-pop .fx-reset {
+  justify-content: center;
+  height: 30px;
+  border-color: transparent;
+  background: rgb(var(--tint) / 0.05);
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.fx-pop .fx-reset:hover:not(:disabled) {
+  color: var(--ui-fg);
+}
+
+/* ---------- Layers pop-up ---------- */
+.layers-pop .pop-panel {
+  padding: 10px 8px 8px;
+}
+.layers-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 6px 6px;
+  letter-spacing: 0;
+  text-transform: none;
+  border-bottom: 1px solid var(--ui-line);
+}
+.layers-head strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ui-fg);
+}
+.layers-count {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgb(var(--tint) / 0.08);
+  color: var(--ui-soft);
+  font-size: 11px;
+  font-weight: 500;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.layers-head small {
+  margin-left: auto;
+}
+/* Front / back: a quiet label with a rule, so the stack order reads without shouting. */
+.layers-edge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 2px;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ui-muted);
+}
+.layers-edge::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--ui-line);
+}
+.layers-list li {
+  position: relative;
+  border-radius: 8px;
+}
+.layers-list li.on {
+  background: rgb(var(--hl) / 0.1);
+  box-shadow: none;
+}
+.layers-list li.on::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 2px;
+  border-radius: 2px;
+  background: rgb(var(--hl) / 0.9);
+}
+.layer-name {
+  height: 36px;
+}
+.layer-ico {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: rgb(var(--tint) / 0.06);
+  box-shadow: inset 0 0 0 1px var(--ui-line);
+}
+.layers-list li.on .layer-ico {
+  color: var(--ui-fg);
+}
+.layer-name em {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--ui-line);
+  font-size: 9.5px;
+  letter-spacing: 0.02em;
+}
+/* Actions: reorder appears on hover; eye and lock stay visible when they are in effect. */
+.layer-acts {
+  opacity: 1;
+  gap: 0;
+}
+.layer-acts button {
+  opacity: 0;
+  transition: opacity 0.12s, background 0.12s;
+}
+.layers-list li:hover .layer-acts button,
+.layers-list li.on .layer-acts button,
+.layer-acts button.on,
+.layer-acts button:focus-visible {
+  opacity: 1;
+}
+.layer-acts button.on {
+  color: var(--ui-fg);
+  background: rgb(var(--tint) / 0.08);
+}
+
+/* ---------- canvas right-click menu ---------- */
+.menu.ctx-menu {
+  transform: none;
+  min-width: 232px;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--ui-panel);
+  animation: ctx-in 0.12s ease-out both;
+}
+@keyframes ctx-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+.ctx-title {
+  padding: 5px 10px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ui-muted);
+}
+.ctx-menu button {
+  height: 30px;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.ctx-menu button:focus-visible {
+  outline: none;
+  background: var(--ui-hover);
+  color: var(--ui-fg);
+}
+.ctx-ico {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  flex: none;
+  color: var(--ui-muted);
+}
+.ctx-menu button:hover:not(:disabled) .ctx-ico {
+  color: var(--ui-fg);
+}
+.ctx-menu button.danger .ctx-ico {
+  color: inherit;
+}
+.ctx-label {
+  flex: 1;
+}
+.ctx-menu kbd {
+  margin-left: 16px;
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--ui-muted);
+  letter-spacing: 0.02em;
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu.ctx-menu {
+    animation: none;
+  }
 }

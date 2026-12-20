@@ -635,28 +635,38 @@ function TextEffects({ el, onChange }: { el: TextElement; onChange: (el: DeckEle
   const set = (patch: Partial<TextStyle>) => onChange({ ...el, style: clean({ ...st, ...patch }) });
   const on = !!(st.shadow || st.outline || st.highlight);
   return (
-    <Pop icon={<Sparkle size={14} />} label="Effects" title="Shadow, glow, outline and highlight" on={on}>
-      <div className="pop-row">
-        <span>Shadow</span>
-        <div className="seg-mini fx-shadows">
-          <button type="button" className={cls(!st.shadow && 'on')} onClick={() => set({ shadow: undefined, shadowColor: undefined })}>
-            None
+    <Pop icon={<Sparkle size={14} />} label="Effects" title="Shadow, glow, outline and highlight" on={on} className="fx-pop">
+      <div className="pop-title">Shadow</div>
+      <div className="fx-shadows" role="radiogroup" aria-label="Shadow">
+        <button
+          type="button"
+          role="radio"
+          aria-checked={!st.shadow}
+          className={cls(!st.shadow && 'on')}
+          onClick={() => set({ shadow: undefined, shadowColor: undefined })}
+        >
+          <span className="fx-sample">Aa</span>
+          None
+        </button>
+        {TEXT_SHADOWS.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            role="radio"
+            aria-checked={st.shadow === s.id}
+            className={cls(st.shadow === s.id && 'on', 'fx-' + s.id)}
+            onClick={() => set({ shadow: s.id })}
+          >
+            <span className="fx-sample">Aa</span>
+            {s.label}
           </button>
-          {TEXT_SHADOWS.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              className={cls(st.shadow === s.id && 'on', 'fx-' + s.id)}
-              onClick={() => set({ shadow: s.id })}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
+        ))}
       </div>
       {st.shadow && (
-        <EffectColor label="Shadow color" value={st.shadowColor} onChange={(shadowColor) => set({ shadowColor })} />
+        <EffectColor label="Color" value={st.shadowColor} onChange={(shadowColor) => set({ shadowColor })} />
       )}
+      <div className="pop-sep" />
+      <div className="pop-title">Outline &amp; highlight</div>
       <Range
         label="Outline"
         value={st.outline ?? 0}
@@ -668,7 +678,7 @@ function TextEffects({ el, onChange }: { el: TextElement; onChange: (el: DeckEle
       />
       {!!st.outline && (
         <>
-          <EffectColor label="Outline color" value={st.outlineColor} onChange={(outlineColor) => set({ outlineColor })} />
+          <EffectColor label="Color" value={st.outlineColor} onChange={(outlineColor) => set({ outlineColor })} />
           <label className="pop-check">
             <input type="checkbox" checked={!!st.hollow} onChange={(e) => set({ hollow: e.target.checked || undefined })} />
             Hollow letters (outline only)
@@ -684,7 +694,7 @@ function TextEffects({ el, onChange }: { el: TextElement; onChange: (el: DeckEle
       {on && (
         <button
           type="button"
-          className="tool-btn"
+          className="tool-btn fx-reset"
           onClick={() =>
             set({
               shadow: undefined,
@@ -1529,9 +1539,11 @@ function LayersPop({ actions, selected }: { actions: EditActions; selected: stri
   return (
     <Pop icon={<Layers size={14} />} label="Layers" title="Every element on the slide: select, reorder, hide, lock" className="layers-pop">
       <div className="layers-head">
-        <span>Front</span>
+        <strong>Layers</strong>
+        <span className="layers-count">{actions.layers.length}</span>
         <small>Shift-click to select several</small>
       </div>
+      <div className="layers-edge">Front</div>
       <ul className="layers-list">
         {actions.layers.map((l) => (
           <li key={l.path} className={cls(sel.has(l.path) && 'on', l.hidden && 'is-off', l.group && 'in-group')}>
@@ -1576,9 +1588,7 @@ function LayersPop({ actions, selected }: { actions: EditActions; selected: stri
           </li>
         ))}
       </ul>
-      <div className="layers-head">
-        <span>Back</span>
-      </div>
+      <div className="layers-edge">Back</div>
     </Pop>
   );
 }
@@ -1596,8 +1606,35 @@ const INSERTS: { kind: InsertKind; label: string }[] = [
 
 function InsertMenu({ actions }: { actions: EditActions }) {
   const [photos, setPhotos] = useState(false);
+  // Image: straight to the file picker; the picture lands on the slide once chosen (no empty box first).
+  const file = useRef<HTMLInputElement>(null);
+  const addImage = async (f: File | undefined) => {
+    if (!f) return;
+    if (!f.type.startsWith('image/')) {
+      notify({ title: 'Not a picture', message: 'Pick an image file (PNG, JPEG, WebP, SVG or GIF).' });
+      return;
+    }
+    try {
+      const dataUrl = await prepareImage(f);
+      // Without storage the picture stays inline (the API moves data URLs to Storage on save).
+      const src = await api.uploadImage(dataUrl).then((r) => r.url, () => dataUrl);
+      actions.insert('image', undefined, { src, alt: f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ') });
+    } catch {
+      notify({ title: 'Could not add the picture', message: 'That file could not be read. Try another one.' });
+    }
+  };
   return (
     <>
+    <input
+      ref={file}
+      type="file"
+      accept="image/*"
+      hidden
+      onChange={(e) => {
+        void addImage(e.target.files?.[0]);
+        e.target.value = '';
+      }}
+    />
     {photos && (
       <StockPhotoDialog
         onClose={() => setPhotos(false)}
@@ -1618,7 +1655,8 @@ function InsertMenu({ actions }: { actions: EditActions }) {
             className="insert-btn"
             onClick={(e) => {
               (e.currentTarget.closest('details') as HTMLDetailsElement | null)?.removeAttribute('open');
-              actions.insert(it.kind);
+              if (it.kind === 'image') file.current?.click();
+              else actions.insert(it.kind);
             }}
           >
             <span className={`insert-ico ins-${it.kind}`} aria-hidden />

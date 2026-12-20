@@ -59,6 +59,35 @@ import { CropOverlay } from './CropOverlay';
 import { layoutOf } from './layouts';
 import { BOX_MIN_WIDTH, findNode, Transformer, type TransformerApi } from './Transformer';
 import { Rulers, useRulers } from './Rulers';
+import { CanvasMenu, type MenuEntry } from './CanvasMenu';
+import { prepareImage } from '@/lib/images';
+import {
+  ArrowDownToLine,
+  ArrowUpToLine,
+  ChevronDown,
+  ChevronUp,
+  ClipboardCopy,
+  ClipboardPaste,
+  Copy,
+  Crop,
+  EyeOff,
+  Group,
+  ImagePlus,
+  Lock,
+  MoveDown,
+  MoveUp,
+  Paintbrush,
+  PaintBucket,
+  Redo2,
+  Ruler,
+  Scissors,
+  Trash2,
+  Type,
+  Undo2,
+  Ungroup,
+  Unlock,
+  Wallpaper,
+} from 'lucide-react';
 
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
@@ -1904,6 +1933,232 @@ export function SlideView({
     });
   };
 
+  // ---- Right-click menu: what's under the pointer gets selected (unless it already is), then its actions. ----
+  const [menu, setMenu] = useState<{ x: number; y: number; at: { x: number; y: number }; on: boolean } | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const pictureInput = useRef<HTMLInputElement>(null);
+  const pictureAt = useRef<{ x: number; y: number } | undefined>(undefined);
+  const slideContextMenu = (e: ReactMouseEvent<HTMLElement>) => {
+    if (!editable) return;
+    const t = e.target as Element;
+    // While typing, the browser's own menu (spelling, paste as text) is the useful one.
+    if (editingPath && t.closest('[contenteditable="true"]')) return;
+    e.preventDefault();
+    const rect = slideRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const at = { x: ((e.clientX - rect.left) / rect.width) * 100, y: ((e.clientY - rect.top) / rect.height) * 100 };
+    let path: string | null = null;
+    if (t.closest('.xf')) path = selected;
+    else if (!onEmpty(t)) {
+      path = itemUnder(t) ?? t.closest('[data-path]')?.getAttribute('data-path') ?? null;
+      // The text inside a shape: the shape.
+      if (path?.endsWith('.text')) {
+        const owner = getAt(draftRef.current, path.slice(0, -5));
+        if (isElement(owner) && owner.kind === 'shape') path = path.slice(0, -5);
+      }
+    }
+    if (path && path !== selected && !multi.includes(path)) ctx.select(path);
+    if (!path) {
+      ctx.select(null);
+      setBgSel(false);
+    }
+    setEditingPath(null);
+    setMenu({ x: e.clientX, y: e.clientY, at, on: !!path });
+  };
+
+  /** Delete from the menu: free elements go, template ones are switched off, a card is removed. */
+  const deleteSelection = () => {
+    if (selectedItem) return itemOp(0, 'remove');
+    let next = draftRef.current;
+    const gone: number[] = [];
+    for (const p of selPaths) {
+      const n = getAt(next, p);
+      if (!isElement(n) || (n.lock && !(n.lock === 'admin' && isAdmin))) continue;
+      const parts = p.split('.');
+      if (parts[0] === FREE_KEY && parts.length === 2) gone.push(Number(parts[1]));
+      else next = setAt(next, p, { ...n, hidden: true } as DeckElement);
+    }
+    if (gone.length) {
+      const list = ((getAt(next, FREE_KEY) as DeckElement[] | undefined) ?? []).filter((_, i) => !gone.includes(i));
+      next = { ...next };
+      if (list.length) next[FREE_KEY] = list;
+      else delete next[FREE_KEY];
+    }
+    replace(next);
+    setSelected(null);
+    setMulti([]);
+  };
+
+  const menuEntries = (): { title: string; entries: MenuEntry[] } => {
+    const mod = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
+    const alt = mod === '⌘' ? '⌥' : 'Alt+';
+    const shift = mod === '⌘' ? '⇧' : 'Shift+';
+    const paste: MenuEntry = {
+      label: 'Paste',
+      icon: <ClipboardPaste size={14} />,
+      kbd: `${mod}V`,
+      onClick: () => void pasteClip(),
+      disabled: !elementClip,
+      title: elementClip ? undefined : 'Copy something first (this or another slide)',
+    };
+    if (!menu?.on || !selected) {
+      // An empty spot of the slide.
+      const wide = (slideRef.current?.getBoundingClientRect().width ?? 0) >= BOX_MIN_WIDTH;
+      return {
+        title: 'Slide',
+        entries: [
+          paste,
+          'sep',
+          ...(wide
+            ? ([
+                { label: 'Add text here', icon: <Type size={14} />, kbd: 'Double-click', onClick: () => insert('text', menu?.at) },
+                {
+                  label: 'Add a picture here…',
+                  icon: <ImagePlus size={14} />,
+                  onClick: () => {
+                    pictureAt.current = menu?.at;
+                    pictureInput.current?.click();
+                  },
+                },
+              ] as MenuEntry[])
+            : []),
+          ...(canBg
+            ? ([{ label: 'Move or resize the background', icon: <Wallpaper size={14} />, onClick: () => setBgSel(true) }] as MenuEntry[])
+            : []),
+          'sep',
+          { label: 'Undo', icon: <Undo2 size={14} />, kbd: `${mod}Z`, onClick: undo, disabled: !past.current.length },
+          { label: 'Redo', icon: <Redo2 size={14} />, kbd: `${shift}${mod}Z`, onClick: redo, disabled: !future.current.length },
+          'sep',
+          { label: rulers.on ? 'Hide rulers' : 'Show rulers', icon: <Ruler size={14} />, kbd: `${shift}R`, onClick: rulers.toggle },
+        ],
+      };
+    }
+    const act = actions;
+    const copyCut: MenuEntry[] = [
+      { label: 'Cut', icon: <Scissors size={14} />, kbd: `${mod}X`, onClick: act.cut, disabled: elementLocked },
+      { label: 'Copy', icon: <ClipboardCopy size={14} />, kbd: `${mod}C`, onClick: act.copy },
+      paste,
+    ];
+    if (selectedItem) {
+      const lv = levels[0];
+      return {
+        title: 'Card',
+        entries: [
+          ...copyCut,
+          { label: 'Duplicate', icon: <Copy size={14} />, kbd: `${mod}D`, onClick: () => act.item(0, 'duplicate') },
+          'sep',
+          { label: 'Move earlier', icon: <MoveUp size={14} />, onClick: () => act.item(0, 'up'), disabled: !lv || lv.index === 0 },
+          { label: 'Move later', icon: <MoveDown size={14} />, onClick: () => act.item(0, 'down'), disabled: !lv || lv.index >= lv.count - 1 },
+          'sep',
+          { label: 'Delete', icon: <Trash2 size={14} />, kbd: 'Del', onClick: deleteSelection, danger: true, disabled: !lv || lv.count <= 1 },
+        ],
+      };
+    }
+    const els = selPaths.map((p) => getAt(draft, p)).filter(isElement) as DeckElement[];
+    const several = els.length > 1;
+    const allLocked = els.length > 0 && els.every((n) => !!n.lock);
+    const adminLocked = els.some((n) => n.lock === 'admin') && !isAdmin;
+    const z = (to: 'front' | 'back' | 'up' | 'down') => () => {
+      // Front first when raising, back first when lowering, so the selection keeps its own order.
+      const ps = selPaths.filter((p) => isElement(getAt(draftRef.current, p)));
+      for (const p of to === 'front' || to === 'up' ? ps : [...ps].reverse()) act.layerZ(p, to);
+    };
+    const one = !several ? element : null;
+    const title = several
+      ? act.grouped
+        ? `Group of ${els.length}`
+        : `${els.length} selected`
+      : one?.kind === 'text'
+        ? 'Text'
+        : one?.kind === 'image'
+          ? one.qr
+            ? 'QR code'
+            : 'Picture'
+          : one?.kind === 'shape'
+            ? 'Shape'
+            : one?.kind === 'icon'
+              ? 'Icon'
+              : one?.kind === 'button'
+                ? 'Button'
+                : 'Element';
+    const canDuplicate = !several && (act.free || act.items.length > 0);
+    return {
+      title,
+      entries: [
+        ...(one && !elementLocked && (one.kind === 'text' || one.kind === 'shape')
+          ? ([
+              {
+                label: 'Edit text',
+                icon: <Type size={14} />,
+                kbd: 'Double-click',
+                onClick: () => startTyping(one.kind === 'shape' ? `${selected}.text` : selected),
+              },
+            ] as MenuEntry[])
+          : []),
+        ...(one?.kind === 'image' && one.src && !one.qr && !elementLocked
+          ? ([{ label: 'Crop', icon: <Crop size={14} />, onClick: () => setCropping(selected) }] as MenuEntry[])
+          : []),
+        'sep',
+        ...copyCut,
+        ...(canDuplicate
+          ? ([
+              {
+                label: act.free ? 'Duplicate' : 'Duplicate card',
+                icon: <Copy size={14} />,
+                kbd: `${mod}D`,
+                onClick: () => (act.free ? act.duplicateFree() : act.item(0, 'duplicate')),
+              },
+            ] as MenuEntry[])
+          : []),
+        ...(one
+          ? ([
+              'sep',
+              { label: 'Copy style', icon: <Paintbrush size={14} />, kbd: `${alt}${mod}C`, onClick: act.copyStyle },
+              {
+                label: 'Paste style',
+                icon: <PaintBucket size={14} />,
+                kbd: `${alt}${mod}V`,
+                onClick: () => act.pasteStyle?.(),
+                disabled: !act.pasteStyle || elementLocked,
+              },
+            ] as MenuEntry[])
+          : []),
+        'sep',
+        { label: 'Bring to front', icon: <ArrowUpToLine size={14} />, onClick: z('front') },
+        { label: 'Bring forward', icon: <ChevronUp size={14} />, onClick: z('up') },
+        { label: 'Send backward', icon: <ChevronDown size={14} />, onClick: z('down') },
+        { label: 'Send to back', icon: <ArrowDownToLine size={14} />, onClick: z('back') },
+        'sep',
+        ...(several && !act.grouped
+          ? ([{ label: 'Group', icon: <Group size={14} />, kbd: `${mod}G`, onClick: act.makeGroup }] as MenuEntry[])
+          : []),
+        ...(els.some((n) => n.group)
+          ? ([{ label: 'Ungroup', icon: <Ungroup size={14} />, kbd: `${shift}${mod}G`, onClick: act.ungroup }] as MenuEntry[])
+          : []),
+        {
+          label: allLocked ? 'Unlock' : 'Lock',
+          icon: allLocked ? <Unlock size={14} /> : <Lock size={14} />,
+          onClick: () => act.setLock(allLocked ? undefined : 'pm'),
+          disabled: adminLocked,
+          title: adminLocked ? 'Brand lock: only admins change it' : undefined,
+        },
+        {
+          label: 'Hide',
+          icon: <EyeOff size={14} />,
+          onClick: () => {
+            act.setHidden(true);
+            setSelected(null);
+            setMulti([]);
+          },
+          disabled: elementLocked,
+          title: 'Switched off: a ghost here, gone for the audience (Layers brings it back)',
+        },
+        'sep',
+        { label: 'Delete', icon: <Trash2 size={14} />, kbd: 'Del', onClick: deleteSelection, danger: true, disabled: elementLocked },
+      ],
+    };
+  };
+
   const typingSel =
     !!editingPath &&
     !!selected &&
@@ -1976,6 +2231,7 @@ export function SlideView({
           ref={slideRef}
           onClick={slideClick}
           onDoubleClick={slideDoubleClick}
+          onContextMenu={slideContextMenu}
           onDragOver={onFileDragOver}
           onDragLeave={(e) => {
             if (!e.currentTarget.contains(e.relatedTarget as Node | null)) markDrop(null);
@@ -2089,6 +2345,30 @@ export function SlideView({
         </section>
         {showRulers && (
           <Rulers slideRef={slideRef} selected={selected} guides={rulers.guides} onGuides={rulers.setGuides} />
+        )}
+        {editable && menu && (() => {
+          const m = menuEntries();
+          return <CanvasMenu x={menu.x} y={menu.y} title={m.title} entries={m.entries} onClose={closeMenu} />;
+        })()}
+        {editable && (
+          <input
+            ref={pictureInput}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (!f || !f.type.startsWith('image/')) return;
+              try {
+                const dataUrl = await prepareImage(f);
+                const src = await api.uploadImage(dataUrl).then((r) => r.url, () => dataUrl);
+                addPicture(src, pictureAt.current);
+              } catch {
+                void notify({ title: 'Could not add the picture', message: 'That file could not be read. Try another one.' });
+              }
+            }}
+          />
         )}
         </div>
       </div>

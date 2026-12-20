@@ -42,6 +42,45 @@ function mix(a: string, b: string, t: number) {
   );
 }
 
+/** hex → [hue 0–360, saturation 0–1, lightness 0–1] */
+function toHsl(hex: string): [number, number, number] {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (!d) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [(h * 60 + 360) % 360, s, l];
+}
+function fromHsl(h: number, s: number, l: number): string {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  const [r, g, b] =
+    h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return '#' + [r, g, b].map((v) => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('');
+}
+
+/** Pearl: the neutral scene colors on light pages (cool silver, a deeper slate for depth). */
+const PEARL = { colorA: '#d5dbe9', colorB: '#8790ab' };
+
+/**
+ * Scene colors from one color on a light page: a luminous tint and a deep, rich tone a little
+ * along the color wheel, so the scene has light, depth and color (mixing toward white alone
+ * turns colors chalky, gold into khaki). Near-gray colors fall back to pearl.
+ */
+function lightScene(c: string): { colorA: string; colorB: string } {
+  const [h, s] = toHsl(c);
+  if (s < 0.12) return PEARL;
+  const sat = Math.min(0.92, Math.max(0.6, s));
+  return {
+    colorA: fromHsl(h, sat * 0.92, 0.76),
+    colorB: fromHsl((h + 352) % 360, Math.min(0.95, sat * 1.05), 0.5),
+  };
+}
+
 /**
  * Resolve the colors for one slide. Each slide picks its own surface (deck default,
  * dark, light, the client brand color or any custom color); text and card colors
@@ -91,15 +130,19 @@ export function slideTheme(deck: Deck, slide: Slide): SlideTheme {
   } else if (scene.color && /^#[0-9a-f]{6}$/i.test(scene.color)) {
     // The PM's own scene color, toned to the page like a brand accent.
     const c = scene.color;
-    colorA = tone === 'dark' ? mix(c, bg, 0.15) : mix(c, '#ffffff', 0.45);
-    colorB = tone === 'dark' ? shade(c, 0.45) : mix(c, bg, 0.25);
+    if (tone === 'dark') {
+      colorA = mix(c, bg, 0.15);
+      colorB = shade(c, 0.45);
+    } else ({ colorA, colorB } = lightScene(c));
   } else if (accentBrand) {
-    colorA = tone === 'dark' ? mix(brand, bg, 0.15) : mix(brand, '#ffffff', 0.45);
-    colorB = tone === 'dark' ? shade(brand, 0.45) : mix(brand, bg, 0.25);
-  } else {
-    colorA = tone === 'dark' ? '#3a3a48' : '#dcdbe4';
-    colorB = tone === 'dark' ? '#8e8ea3' : '#bdbccb';
-  }
+    if (tone === 'dark') {
+      colorA = mix(brand, bg, 0.15);
+      colorB = shade(brand, 0.45);
+    } else ({ colorA, colorB } = lightScene(brand));
+  } else if (tone === 'dark') {
+    colorA = '#3a3a48';
+    colorB = '#8e8ea3';
+  } else ({ colorA, colorB } = PEARL);
 
   return {
     tone,

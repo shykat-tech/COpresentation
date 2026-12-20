@@ -146,6 +146,8 @@ Hard rules:
 - If WebGL is unavailable, fall back to a CSS gradient of var(--scene-bg), var(--scene-a), var(--scene-b) on body.
 - Keep it under 20 KB. Plain JavaScript, no frameworks. No alert/prompt, no forms, no links.
 - Background color should match scene.background closely so the slide's text keeps its contrast.
+- Light pages (scene.background is light): adding light or glow onto white shows nothing and pale tints look chalky.
+  Build depth there with white sheen highlights, the deep color in folds and shadows, and saturated (not gray) shading.
 
 Answer with the HTML document only, no prose and no code fences. The very first line must be
 <!-- name: <2-4 word scene name> -->`;

@@ -130,3 +130,54 @@ export const SCENE_API_DOC = `<canvas id="c"></canvas>
   const gl = document.getElementById('c').getContext('webgl');
   …
 </script>`;
+
+/**
+ * A ready prompt for the PM's own AI (Claude, ChatGPT, any agent): the scene API and the rules the app's
+ * own scene builder follows (AiService.scene), with this slide's colors, so the HTML it writes pastes in as is.
+ */
+export function scenePrompt(
+  colors: { colorA: string; colorB: string; background: string },
+  idea = '',
+): string {
+  const want = idea.trim() || '[Describe your background here, e.g. "slow liquid gold silk waves with a soft glow"]';
+  return `Write an animated background scene for a pitch-deck slide, as ONE self-contained HTML document.
+
+What I want:
+${want}
+
+Look and feel
+- A premium, designed background (think Stripe, Linear or Apple keynote backdrops): the effect must clearly read at
+  default settings, with real depth, light and color variation, not a flat wash.
+- It sits behind the slide's text: keep motion slow and smooth, no fine high-contrast detail, no flashing, and keep a
+  darker or quieter base so the text stays readable. The base color should match scene.background closely.
+- On light pages (scene.background is light): adding light or glow onto white shows nothing and pale tints look chalky.
+  Build depth there with white sheen highlights, the deep color in folds and shadows, and saturated (not gray) shading.
+- Prefer a full-screen <canvas> with a WebGL fragment shader; use 2D canvas or CSS only when that clearly suits the idea better.
+
+Where it runs
+The app runs the page in a sandboxed iframe (no access to anything else) and, before your code runs, provides:
+  window.scene = { colorA, colorB, background,           // hex strings: the slide's two scene colors and page background
+                   intensity, noise, speed, grain, mouse, // numbers 0..1 from sliders (defaults ~0.5)
+                   pointer: { x, y },                     // pointer over the slide, -0.5..0.5, y up
+                   reducedMotion,                         // true = draw one still frame, no animation
+                   rgb(hex) }                             // -> [r, g, b] in 0..1, for shader uniforms
+  window.addEventListener('scene', ...)                   // fires when any of those settings change
+  CSS variables --scene-a, --scene-b, --scene-bg on <html>
+  html, body and canvas are already full size with no margin; canvas is display:block.
+
+Rules
+- Read colors and sliders from window.scene EVERY frame (they change live): never hard-code the palette. Map speed to
+  animation speed (0 = nearly frozen, 1 = lively), intensity to contrast/brightness, noise to the amount of
+  distortion/detail, grain to film grain, mouse to how much the pointer bends the scene (0 = not at all).
+- So I can also open the file on its own to try it, start with a fallback when window.scene is missing:
+  colorA ${colors.colorA}, colorB ${colors.colorB}, background ${colors.background}, sliders 0.5, pointer {x:0,y:0},
+  reducedMotion false, and your own hex -> [r, g, b] helper.
+- No external files, fonts, images, CDNs, imports or network requests. Everything inline.
+- Size the canvas to innerWidth/innerHeight times min(devicePixelRatio, 1.5); handle resize.
+- requestAnimationFrame loop; skip work while document.hidden; if scene.reducedMotion draw a single frame.
+- If WebGL is unavailable, fall back to a CSS gradient of var(--scene-bg), var(--scene-a), var(--scene-b) on body.
+- Keep it small (ideally under 20 KB, at most 500 KB). Plain JavaScript, no frameworks. No alert/prompt, no forms, no links.
+
+Answer with the HTML document only, no explanation. The very first line must be
+<!-- name: <2-4 word scene name> -->`;
+}

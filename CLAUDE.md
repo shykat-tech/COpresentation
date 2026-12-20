@@ -185,10 +185,13 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   `accent` neutral|brand; `scene` {preset aurora|silk|mesh|drift|halo, grain, noise, speed, intensity, mouse,
   x/y/zoom (placement: click an empty spot of the slide to select the background, drag / wheel; applied in the shader
   as `uOffset`/`uZoom`, CSS transform for stills), color (own scene color; unset = from the accent)}.
+  Light pages have their own look: `lightScene()` / `PEARL` in theme.ts (a luminous tint + a deep, saturated tone, not
+  colors mixed toward white), `pageLight()` in the shaders (white sheen, color in the shadows) and `lightStill()` in scenes.ts.
   AI picks presets/colors only — never writes shader code.
   **Custom scenes**: preset `custom` + `scene.custom` = id in `deck.theme.scenes` (`CustomScene` {id, name, html},
   ≤ `CUSTOM_SCENE_MAX`; "Your own" tile → `SceneCodeDialog.tsx`: paste / upload .html, or describe it → `POST /ai/scene`
-  (`AiService.scene`: Claude writes self-contained HTML on the scene API, or changes the current code; Undo), live preview). `CustomBackdrop.tsx`
+  (`AiService.scene`: Claude writes self-contained HTML on the scene API, or changes the current code; Undo), live preview;
+  "Copy prompt" = `scenePrompt()` in CustomBackdrop.tsx, the same rules + the slide's colors for the PM's own AI: keep it in step with `SCENE_SYSTEM`). `CustomBackdrop.tsx`
   runs the HTML in `<iframe sandbox="allow-scripts" srcdoc>` (opaque origin, no clicks); a boot script gives it
   `window.scene` (colors, sliders, pointer, `rgb()`), a `scene` event and `--scene-a/b/bg`, updated by postMessage.
   Thumbnails use a CSS still; a missing scene draws as aurora; `deckSummary` blanks the html; the export keeps used ones. `mouse` = pointer response. Retired presets (orbs, arc,
@@ -225,6 +228,9 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   shortcuts sheet (`?`, `ShortcutsSheet.tsx`), canvas zoom (Ctrl+wheel / Ctrl ± 0, `.stage-scroll`), layers popover
   (edit bar: order, hide, lock), grouping (`BaseElement.group` id; Ctrl+G / Ctrl+Shift+G, `groupMembers`/`setGroup`;
   clicking a member selects the group), filmstrip grid view + sections (`Slide.section` starts a named section).
+  Right-click on the canvas (`CanvasMenu.tsx`, entries built in `SlideView` `menuEntries`): the element / card / selection
+  under the pointer (edit text, crop, cut/copy/paste, duplicate, style, order, group, lock, hide, delete) or the empty slide
+  (paste, add text / picture there, background, undo/redo, rulers). The browser's own menu stays while typing.
 - **More elements** (free elements, Insert menu): `TableElement` (cells typed in place, Tab adds rows; looks),
   `ChartElement` (column/bar/line/area/pie/donut SVG, data grid + paste from a spreadsheet), `EmbedElement`
   (`embedInfo()` in shared `embed.ts`: YouTube nocookie, Vimeo, Loom, Figma, video files, any page; poster in the
