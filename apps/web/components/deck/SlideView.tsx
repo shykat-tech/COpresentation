@@ -242,6 +242,8 @@ export interface SlideViewProps {
   onApplyDeck?: (fn: (content: Content) => Content) => void;
   /** Background selected and moved, resized or recolored on the slide: saves the slide's scene. */
   onScene?: (scene: SceneSettings) => void;
+  /** The slide's background got selected on the canvas (the editor brings its settings forward). */
+  onBackgroundSelect?: () => void;
 }
 
 /** What the edit bar shows while the slide's background scene is selected. */
@@ -426,6 +428,7 @@ export function SlideView({
   isAdmin = false,
   onApplyDeck,
   onScene,
+  onBackgroundSelect,
 }: SlideViewProps) {
   // The editable slide keeps a local working copy (fast while dragging) that autosaves into the deck.
   // The copy includes the template's decorations (logo, rules, labels, footer: decor.ts); only the ones
@@ -495,6 +498,11 @@ export function SlideView({
   const sceneRef = useRef(sceneSettings);
   sceneRef.current = sceneSettings;
   const canBg = editable && !!sceneBase && !!onScene;
+  const onBgSelectRef = useRef(onBackgroundSelect);
+  onBgSelectRef.current = onBackgroundSelect;
+  useEffect(() => {
+    if (bgSel && canBg) onBgSelectRef.current?.();
+  }, [bgSel, canBg]);
 
   const flush = useCallback(() => {
     if (saveTimer.current) clearTimeout(saveTimer.current);

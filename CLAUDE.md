@@ -13,25 +13,43 @@ e-commerce), with **design services** as optional add-ons.
     workflow, techStack, budget, terms, contact). Registry in `blocks/index.ts`.
   - `components/deck/elements.tsx` — editable leaves: `T` (text), `Img`, `OptImg`, `Btn`, `Ico`, `Art`.
   - `components/deck/SlideView.tsx` — one slide: theme, working copy + autosave, edit bar, undo/redo, Ask AI.
-  - `components/deck/DeckEditor.tsx` — 3-column editor: `ControlPanel.tsx` (DeckPanel left, SlidePanel right),
-    canvas + `SlideStrip.tsx` (filmstrip: drag reorder, menu) in the middle; `AddSlideDialog.tsx` (`slideTemplates.ts`),
+  - `components/deck/DeckEditor.tsx` — the editor: canvas + `SlideStrip.tsx` (filmstrip: drag reorder, menu) and the
+    right inspector (`SlidePanel` in `ControlPanel.tsx`: one scroll, no tabs: slide header, Appearance (label-left
+    `InlineRow`s with dropdowns), Layout + Cards, Background (scene tiles, color, every slider); section titles stay
+    pinned, sliders are one line in side panels). Deck-wide settings = `DeckRail.tsx`: a rail of labelled icons on the
+    left (Brand · Look · Fonts · Motion · Audience · Work = `DECK_TABS`), each opening its `DeckPanel` pane in a drawer
+    beside the canvas (open tab remembered in localStorage `co-deck-tab`). **Settings search**: Ctrl/Cmd+K or the top
+    bar's "Search settings" = `SettingsSearch.tsx` (`SETTINGS` lists every setting with its place + `data-setting` id,
+    from `settingId(label)` in controls.tsx; plus editor actions). `reveal(place)` in DeckEditor opens the drawer tab or
+    the inspector, scrolls the `[data-setting]` into view and flashes it (`.is-found`); clicking the slide background
+    reveals the scene (`SlideView onBackgroundSelect`). A new setting worth finding: give its row a label (or
+    `data-setting`) and add it to `SETTINGS`. The top bar keeps back, title, save state, review, search, download
+    (HTML / PDF menu), version history, comments, the editor's light/dark button (sun / moon: the chrome only, slides keep
+    their own theme), a "⋯" menu (presenter view, find, shortcuts, light/dark), the
+    inspector toggle, Share and Present. `AddSlideDialog.tsx` (`slideTemplates.ts`),
     `HistoryDrawer.tsx` (versions). Hovering the gap between two thumbnails shows + (blank slide or a template, at
     that spot). Block `blank` (`blankSlide()` in shared) = an empty canvas of free elements. `Thumb.tsx` = the real SlideView scaled from 1280×720 (`still`: no WebGL).
-    Look = "neutral blocks" (globals.css "EDITOR · NEUTRAL BLOCKS", near the end; the older "FLOATING ISLANDS" section
-    above it still holds the island basics): each side panel is a full-height column of separate numbered blocks
-    (`Section` in ControlPanel = one `.psec` card with a title + `sub` line; `Group` = a titled group inside it; class
-    `panel-blocks`): left Client & brand · Look & type · Audience & content, right Slide (name, actions, Layout, Cards)
-    · Appearance · Background scene. The top bar sits over the canvas column only (inside `.stage-col`; labels drop by
+    Look = "clean pro" (globals.css "EDITOR · CLEAN PRO" near the end: it overrides the older "NEUTRAL BLOCKS"
+    and "FLOATING ISLANDS" sections above it): each side panel is one flat surface (class `panel-blocks`) whose sections
+    (`Section` in ControlPanel = a `.psec`, collapsible) sit under small uppercase labels, split by hairlines; `Group` = a
+    titled group inside one; a `Row` hint is a tooltip on its label (title), not a line of text. Selected = a quiet gray
+    fill (`--sel-fill`), edit-bar tools are ghost buttons; blue (`--ui-primary`) only for primary actions (Present, Insert,
+    `.primary-btn`), switches and focus; the canvas selection frame is `--ui-select`. Rail, drawer, search and sliders
+    are styled in "EDITOR · FRONTLINE" (the very last section). The top bar sits over the canvas column only (inside `.stage-col`; labels drop by
     container query). The edit bar stays on one line (up to the canvas column's width): `fit` in EditBar steps through
     `is-tidy` (secondary labels go) → `is-compact` (icons only) → `is-folded` (the last tools get `data-over` and sit
     behind the ≫ "More tools" button, which shows them on a second row; they stay in place so their pop-ups work).
-    No backdrop-filter on islands (it would trap the dialogs opened inside them). Below 1440px the left panel floats over
+    No backdrop-filter on islands (it would trap the dialogs opened inside them). Below 1440px the deck drawer floats over
     the canvas, below 1100px the right one too (canvas stays ≥ 720px). Panels are 352px (320px below 1700px).
-  - **Light / dark** (`lib/theme.ts`, `components/app/ThemeToggle.tsx` in the editor top bar and the side nav):
-    `<html data-theme>`, set before the first paint by `THEME_BOOT` in `app/layout.tsx`, kept in localStorage
-    (`co-theme`), else the system setting. Chrome colors come only from the `:root` tokens (`--ui-*`; dark default,
+  - **Interface font**: Inter (`--font-app`, @fontsource-variable/inter; 400 text, 500 labels, 600 titles). The chrome
+    sets `--font-ui` to it; `.slide` puts the slides' default text font back (Inter Tight), and `fontVars` overrides
+    both per deck, so slides never change with the chrome's font.
+  - **Light / dark** (`lib/theme.ts`; `ThemeSwitch` in `components/app/ThemeToggle.tsx` = System · Light · Dark, in the side
+    nav and the editor's "⋯" menu; a sun / moon button in the editor top bar; also in Ctrl+K): `<html data-theme>`, set before the first paint by `THEME_BOOT` in
+    `app/layout.tsx`, which also follows OS changes live while on System. The choice is kept in localStorage (`co-theme`
+    = light | dark; no key = System, the default); `useTheme()` = [theme shown, set choice, choice]. Chrome colors come only from the `:root` tokens (`--ui-*`; dark default,
     `[data-theme='light']` overrides): overlays `rgb(var(--tint) / a)`, the accent `--ui-accent` / `rgb(var(--hl) / a)`
-    (off-white on dark, charcoal on light), shadows `calc(a * var(--shade))`. No glows. Slides, presenting, the
+    (off-white on dark, charcoal on light), `--ui-primary` (blue) for primary actions, shadows `calc(a * var(--shade))`. No glows. Slides, presenting, the
     presenter view and overlays on pictures keep fixed colors. New chrome CSS: use the tokens, never raw colors.
   - `components/deck/theme.ts` — per-slide colors (surface → bg/fg/card/accent, scene colors).
   - `components/deck/ImmersiveBackdrop.tsx` — live scenes: full-screen shaders: aurora, silk, mesh, drift (long-exposure

@@ -2270,11 +2270,7 @@ export function EditBar({
           </span>
         ) : background ? (
           <span className="chip">Background</span>
-        ) : (
-          <span className="chip muted">
-            <MousePointerClick size={14} /> Click to select and drag · double-click to type · hold Alt to overlap
-          </span>
-        )}
+        ) : null}
       </div>
 
       {!typing && !cropping && <InsertMenu actions={actions} />}

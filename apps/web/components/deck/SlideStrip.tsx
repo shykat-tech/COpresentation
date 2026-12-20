@@ -260,8 +260,8 @@ export function SlideStrip({
               >
                 <Thumb deck={deck} slide={s} visible={visible} number={shownAt + 1 || i + 1} width={thumbW} />
                 {shownAt < 0 && (
-                  <span className="strip-hidden">
-                    <EyeOff size={13} /> Hidden
+                  <span className="strip-hidden" aria-hidden>
+                    <EyeOff size={12} />
                   </span>
                 )}
               </div>

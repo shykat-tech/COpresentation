@@ -6,6 +6,8 @@ import '@fontsource/poppins/500.css';
 import '@fontsource/poppins/600.css';
 // Font library (packages/shared/src/fonts.ts): bundled, so presenting never needs a font CDN.
 import '@fontsource-variable/inter-tight';
+// The app's own interface font (slides use the deck's fonts).
+import '@fontsource-variable/inter';
 import '@fontsource-variable/dm-sans';
 import '@fontsource-variable/manrope';
 import '@fontsource-variable/space-grotesk';

@@ -14,7 +14,6 @@ import {
   Loader2,
   Maximize2,
   Minimize2,
-  PanelLeft,
   PanelRight,
   Play,
   Presentation,
@@ -25,6 +24,11 @@ import {
   Share2,
   ZoomOut,
   StickyNote,
+  MoreHorizontal,
+  Sun,
+  Moon,
+  FileText,
+  Settings2,
 } from 'lucide-react';
 import {
   DEFAULT_TRANSITION,
@@ -45,9 +49,13 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { exportDeckHtml } from '@/lib/exportDeck';
 import { AddSlideDialog } from './AddSlideDialog';
-import { DeckPanel, SlidePanel } from './ControlPanel';
+import { SlidePanel } from './ControlPanel';
+import { DeckRail } from './DeckRail';
+import { SETTINGS, SettingsSearch, type SearchItem, type SettingPlace } from './SettingsSearch';
+import type { DeckTab } from './ControlPanel';
 import { cls } from './elements';
-import { ThemeToggle } from '@/components/app/ThemeToggle';
+import { useTheme } from '@/lib/theme';
+import { ThemeSwitch } from '@/components/app/ThemeToggle';
 import { HistoryDrawer } from './HistoryDrawer';
 import { SlideStrip } from './SlideStrip';
 import { PresentStage } from './PresentStage';
@@ -87,7 +95,8 @@ export function DeckEditor({ deckId }: { deckId: string }) {
   const [findOpen, setFindOpen] = useState(false);
   const [keysOpen, setKeysOpen] = useState(false);
   const [printWin, setPrintWin] = useState<Window | null>(null);
-  const [dlOpen, setDlOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [theme, setTheme] = useTheme();
   const [gridOpen, setGridOpen] = useState(false);
   const [commentsOn, setCommentsOn] = useState(false);
   const [activeComment, setActiveComment] = useState<string | null>(null);
@@ -139,9 +148,55 @@ export function DeckEditor({ deckId }: { deckId: string }) {
     previewTimers.current.forEach(clearTimeout);
   }, [currentId]);
   useEffect(() => () => previewTimers.current.forEach(clearTimeout), []);
-  const [leftOpen, setLeftOpen] = useState(true);
+  /** The deck drawer open beside the rail (null = closed); remembered in the browser. */
+  const [deckTab, setDeckTabState] = useState<DeckTab | null>(null);
+  const setDeckTab = useCallback((t: DeckTab | null) => {
+    setDeckTabState(t);
+    try {
+      localStorage.setItem('co-deck-tab', t ?? '');
+    } catch {}
+  }, []);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [dlMenu, setDlMenu] = useState(false);
   const [rightOpen, setRightOpen] = useState(true);
   const [historyOpen, setHistoryOpen] = useState(false);
+  /**
+   * Bring a setting to the front: open its deck drawer tab (or the slide inspector), scroll it into view and
+   * flash it; `focus` = put the keyboard on its control too (settings search), not when it follows a click.
+   */
+  const reveal = useCallback(
+    (place: SettingPlace, focus = true) => {
+      if ('deck' in place) setDeckTab(place.deck);
+      else {
+        setCommentsOn(false);
+        setRightOpen(true);
+      }
+      if (!place.setting) return;
+      let tries = 0;
+      const find = () => {
+        const root = document.querySelector('deck' in place ? '.deck-drawer' : '.inspector');
+        const el = root?.querySelector<HTMLElement>(`[data-setting="${place.setting}"]`);
+        if (!el) {
+          if (tries++ < 12) requestAnimationFrame(find);
+          return;
+        }
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        el.classList.remove('is-found');
+        void el.offsetWidth;
+        el.classList.add('is-found');
+        window.setTimeout(() => el.classList.remove('is-found'), 1600);
+        if (focus) {
+          const ctl = el.matches('input, select, button')
+            ? el
+            : (el.querySelector<HTMLElement>('input[type="range"], select, input:not([type="number"])') ??
+              el.querySelector<HTMLElement>('button'));
+          ctl?.focus({ preventScroll: true });
+        }
+      };
+      requestAnimationFrame(find);
+    },
+    [setDeckTab],
+  );
   const [adding, setAdding] = useState(false);
   /** The template picker was opened from the + between two slides: the new slide goes at this index. */
   const [addAt, setAddAt] = useState<number | null>(null);
@@ -166,8 +221,11 @@ export function DeckEditor({ deckId }: { deckId: string }) {
 
   // Where a panel would float over the canvas (see globals.css), it starts closed.
   useEffect(() => {
-    if (window.innerWidth < 1440) setLeftOpen(false);
     if (window.innerWidth < 1100 && window.innerWidth > 900) setRightOpen(false);
+    try {
+      const t = localStorage.getItem('co-deck-tab');
+      if (t) setDeckTabState(t as DeckTab);
+    } catch {}
   }, []);
 
   // ---------- load ----------
@@ -329,6 +387,11 @@ export function DeckEditor({ deckId }: { deckId: string }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
+      if (mod && !e.shiftKey && !e.altKey && e.code === 'KeyK' && mode === 'edit') {
+        e.preventDefault();
+        setSearchOpen((o) => !o);
+        return;
+      }
       if (mod && e.shiftKey && e.code === 'KeyF' && mode === 'edit') {
         e.preventDefault();
         setFindOpen(true);
@@ -552,6 +615,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
             }))
           }
           onScene={(scene) => patchSlideById(current.id, { scene })}
+          onBackgroundSelect={() => reveal({ slide: true, setting: 'scene' }, false)}
         />
       )}
     </div>
@@ -644,8 +708,9 @@ export function DeckEditor({ deckId }: { deckId: string }) {
     <div
       className={cls(
         'editor',
-        canEdit && leftOpen && 'has-left',
         ((canEdit && rightOpen) || commentsOn) && 'has-right',
+        canEdit && 'has-rail',
+        canEdit && deckTab && 'has-drawer',
         commentsOn && 'is-commenting',
       )}
     >
@@ -659,24 +724,23 @@ export function DeckEditor({ deckId }: { deckId: string }) {
       )}
 
       <main className="workspace">
-        {canEdit && leftOpen && <DeckPanel deck={deck} onDeck={persist} onGoTo={goTo} onPreview={previewTransition} />}
+        {canEdit && (
+          <DeckRail
+            deck={deck}
+            tab={deckTab}
+            onTab={setDeckTab}
+            onDeck={persist}
+            onGoTo={goTo}
+            onPreview={previewTransition}
+          />
+        )}
         <div className="stage-col">
           <header className="topbar">
             <div className="topbar-start">
               <Link href="/" className="icon-btn" aria-label="All decks" title="All decks">
                 <ArrowLeft size={18} />
               </Link>
-              {canEdit && (
-                <button
-                  type="button"
-                  className={cls('icon-btn', leftOpen && 'on')}
-                  onClick={() => setLeftOpen((o) => !o)}
-                  aria-pressed={leftOpen}
-                  title={leftOpen ? 'Hide deck settings' : 'Show deck settings'}
-                >
-                  <PanelLeft size={18} />
-                </button>
-              )}
+              
               <div className="topbar-title">
                 <strong title={deck.title}>{deck.title}</strong>
                 <span>
@@ -693,7 +757,62 @@ export function DeckEditor({ deckId }: { deckId: string }) {
               />
             </div>
             <div className="topbar-actions">
-              <ThemeToggle />
+              {mode === 'edit' && (
+                <button type="button" className="search-pill" onClick={() => setSearchOpen(true)} title="Search settings and actions (Ctrl+K)">
+                  <Search size={14} />
+                  <span>Search settings</span>
+                  <kbd>Ctrl K</kbd>
+                </button>
+              )}
+              <div className="dl-menu">
+                <button
+                  type="button"
+                  className={cls('icon-btn', dlMenu && 'on')}
+                  onClick={() => setDlMenu((o) => !o)}
+                  disabled={exporting}
+                  aria-expanded={dlMenu}
+                  title="Download for the client: HTML or PDF"
+                  aria-label="Download"
+                >
+                  {exporting ? <Loader2 size={17} className="spin" /> : <Download size={17} />}
+                </button>
+                {dlMenu && (
+                  <>
+                    <div className="dl-scrim" onPointerDown={() => setDlMenu(false)} />
+                    <div className="menu top-menu" role="menu">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setDlMenu(false);
+                          void download();
+                        }}
+                      >
+                        <Download size={15} />
+                        <span className="ctx-label">Interactive HTML</span>
+                        <kbd>offline file</kbd>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setDlMenu(false);
+                          void downloadPdf();
+                        }}
+                      >
+                        <FileText size={15} />
+                        <span className="ctx-label">PDF</span>
+                        <kbd>print / email</kbd>
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+              {canEdit && (
+                <button type="button" className="icon-btn" onClick={() => setHistoryOpen(true)} title="Version history" aria-label="Version history">
+                  <History size={17} />
+                </button>
+              )}
               <button
                 type="button"
                 className={cls('icon-btn cmt-btn', commentsOn && 'on')}
@@ -707,65 +826,60 @@ export function DeckEditor({ deckId }: { deckId: string }) {
               </button>
               <button
                 type="button"
-                className={cls('icon-btn', findOpen && 'on')}
-                onClick={() => setFindOpen((o) => !o)}
-                title="Find and replace (Ctrl+Shift+F)"
-                aria-label="Find and replace"
+                className="icon-btn editor-theme-btn"
+                onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                title={`Editor: switch to ${theme === 'dark' ? 'light' : 'dark'} mode (the slides keep their own theme)`}
+                aria-label={`Switch the editor to ${theme === 'dark' ? 'light' : 'dark'} mode`}
               >
-                <Search size={17} />
+                {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
               </button>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => setKeysOpen(true)}
-                title="Keyboard shortcuts (?)"
-                aria-label="Keyboard shortcuts"
-              >
-                <Keyboard size={17} />
-              </button>
-              {canEdit && (
-                <button type="button" className="bar-btn" onClick={() => setHistoryOpen(true)} title="Version history">
-                  <History size={16} /> <span>History</span>
-                </button>
-              )}
-    <div className="dl-menu">
+              <div className="dl-menu">
                 <button
                   type="button"
-                  className={cls('bar-btn', dlOpen && 'on')}
-                  onClick={() => setDlOpen((o) => !o)}
-                  disabled={exporting}
-                  aria-expanded={dlOpen}
-                  title="Download the deck for the client"
+                  className={cls('icon-btn', moreOpen && 'on')}
+                  onClick={() => setMoreOpen((o) => !o)}
+                  aria-expanded={moreOpen}
+                  aria-haspopup="menu"
+                  title="More: presenter view, find, shortcuts, appearance"
+                  aria-label="More"
                 >
-                  {exporting ? <Loader2 size={16} className="spin" /> : <Download size={16} />}{' '}
-                  <span>{exporting ? 'Packing…' : 'Download'}</span>
+                  {exporting ? <Loader2 size={17} className="spin" /> : <MoreHorizontal size={18} />}
                 </button>
-                {dlOpen && (
+                {moreOpen && (
                   <>
-                    <div className="dl-scrim" onPointerDown={() => setDlOpen(false)} />
-                    <div className="dl-pop" role="menu">
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setDlOpen(false);
-                          download();
-                        }}
-                      >
-                        <strong>Interactive HTML</strong>
-                        <span>One file that opens offline: live backgrounds, transitions, animations.</span>
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setDlOpen(false);
-                          downloadPdf();
-                        }}
-                      >
-                        <strong>PDF</strong>
-                        <span>One page per slide, for email and printing. Choose “Save as PDF” in the print dialog.</span>
-                      </button>
+                    <div className="dl-scrim" onPointerDown={() => setMoreOpen(false)} />
+                    <div className="menu top-menu" role="menu">
+                      {(
+                        [
+                          ['Presenter view', <Presentation key="i" size={15} />, () => present(true), undefined],
+                          ['Find and replace', <Search key="i" size={15} />, () => setFindOpen(true), 'Ctrl+Shift+F'],
+                          'sep',
+                          ['Keyboard shortcuts', <Keyboard key="i" size={15} />, () => setKeysOpen(true), '?'],
+                        ] as const
+                      ).map((it, i) =>
+                        it === 'sep' ? (
+                          <hr key={`s${i}`} />
+                        ) : (
+                          <button
+                            key={it[0]}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setMoreOpen(false);
+                              void it[2]();
+                            }}
+                          >
+                            {it[1]}
+                            <span className="ctx-label">{it[0]}</span>
+                            {it[3] && <kbd>{it[3]}</kbd>}
+                          </button>
+                        ),
+                      )}
+                      <hr />
+                      <div className="top-menu-row">
+                        <span>Appearance</span>
+                        <ThemeSwitch compact />
+                      </div>
                     </div>
                   </>
                 )}
@@ -783,15 +897,6 @@ export function DeckEditor({ deckId }: { deckId: string }) {
               )}
               <button type="button" className="bar-btn" onClick={() => setShareOpen(true)} title="Share a link with the client and see who watched">
                 <Share2 size={16} /> <span>Share</span>
-              </button>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => present(true)}
-                title="Presenter view: present here, with notes, the next slide and a timer in a second window"
-                aria-label="Present with presenter view"
-              >
-                <Presentation size={18} />
               </button>
               <button type="button" className="present-btn" onClick={() => present()}>
                 <Play size={15} /> Present
@@ -907,6 +1012,55 @@ export function DeckEditor({ deckId }: { deckId: string }) {
         )}
       </main>
 
+      {searchOpen && (
+        <SettingsSearch
+          onClose={() => setSearchOpen(false)}
+          items={[
+            ...(canEdit
+              ? SETTINGS.map(
+                  (st): SearchItem => ({
+                    id: `set:${st.label}`,
+                    label: st.label,
+                    group: 'deck' in st.place ? 'Deck settings' : 'This slide',
+                    keywords: st.keywords,
+                    run: () => reveal(st.place),
+                  }),
+                )
+              : []),
+            ...(
+              [
+                ['Present', () => present(), 'play show fullscreen'],
+                ['Presenter view', () => present(true), 'notes timer'],
+                ['Share a link', () => setShareOpen(true), 'client send stats'],
+                ['Download for the client (HTML)', () => void download(), 'export offline'],
+                ['Download as PDF', () => void downloadPdf(), 'export print'],
+                ...(canEdit
+                  ? ([
+                      ['Version history', () => setHistoryOpen(true), 'restore undo backup'],
+                      [
+                        'Add a slide',
+                        () => {
+                          setAddAt(null);
+                          setAdding(true);
+                        },
+                        'new template',
+                      ],
+                      ['Duplicate this slide', () => current && duplicateSlide(current.id), 'copy'],
+                    ] as const)
+                  : []),
+                ['Find and replace', () => setFindOpen(true), 'search text'],
+                ['Comments', () => setCommentsOn(true), 'review feedback'],
+                ['Keyboard shortcuts', () => setKeysOpen(true), 'keys help'],
+                ['Light mode', () => setTheme('light'), 'theme appearance white'],
+                ['Dark mode', () => setTheme('dark'), 'theme appearance black night'],
+                ['Match system theme', () => setTheme('system'), 'theme appearance auto computer os light dark'],
+              ] as const
+            ).map(
+              ([label, run, keywords]): SearchItem => ({ id: `act:${label}`, label, group: 'Actions', keywords, run }),
+            ),
+          ]}
+        />
+      )}
       {findOpen && (
         <FindReplace
           deck={deck}
@@ -993,8 +1147,8 @@ function SpeakerNotes({
     <div className={cls('notes-bar', open && 'is-open')}>
       <button type="button" className="notes-toggle" onClick={() => onOpen(!open)} aria-expanded={open}>
         <StickyNote size={14} />
-        <strong>Speaker notes</strong>
-        {!open && <span>{preview || (readOnly ? 'No notes' : 'Add what to say on this slide · only you see them')}</span>}
+        <strong>Notes</strong>
+        {!open && <span>{preview || (readOnly ? '' : 'Only you see them')}</span>}
         <ChevronLeft size={14} className="notes-chev" />
       </button>
       {open && (

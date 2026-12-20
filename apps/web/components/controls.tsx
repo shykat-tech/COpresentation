@@ -7,6 +7,11 @@ import { FONTS, FONT_GROUPS } from '@pm-deck/shared';
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
 /** On/off setting: the whole row is the switch. */
+/** A stable id for a setting from its label ("Motion speed" → "motion-speed"): settings search and reveal find it. */
+export function settingId(label: unknown): string | undefined {
+  return typeof label === 'string' && label ? label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : undefined;
+}
+
 export function Switch({
   checked,
   onChange,
@@ -26,6 +31,7 @@ export function Switch({
       role="switch"
       aria-checked={checked}
       className={cx('switch-row', checked && 'on')}
+      data-setting={settingId(label)}
       onClick={() => onChange(!checked)}
       disabled={disabled}
       title={disabled && checked ? 'At least one stays on' : undefined}
@@ -93,7 +99,10 @@ export function Slider({
   step = 0.05,
   def,
   unit = 'percent',
+  setting,
 }: {
+  /** Id for settings search / reveal (default: from the label). */
+  setting?: string;
   label: string;
   value: number;
   onChange: (v: number) => void;
@@ -111,7 +120,7 @@ export function Slider({
   const shown = unit === 'percent' ? Math.round(value * 100) : Math.round(value * 10) / 10;
   const changed = def !== undefined && Math.abs(value - def) > 1e-6;
   return (
-    <div className="ui-slider">
+    <div className="ui-slider" data-setting={setting ?? settingId(label)}>
       <div className="ui-slider-head">
         <label htmlFor={id}>{label}</label>
         {changed && (
