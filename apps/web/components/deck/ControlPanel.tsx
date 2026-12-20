@@ -38,6 +38,10 @@ import {
   type StyleLayer,
   type TransitionKind,
   type SurfaceMode,
+  deckPalette,
+  fontById,
+  fontFamily,
+  shade,
 } from '@pm-deck/shared';
 import { cls } from './elements';
 import { LAYOUTS, layoutOf } from './layouts';
@@ -199,25 +203,8 @@ export function DeckPanel({
           <ClientLogo deck={deck} onDeck={onDeck} />
         </Row>
         <BrandKitRow deck={deck} onDeck={onDeck} />
-        <Row label="Brand color" hint="Used by Brand page themes and Client brand accents.">
-          <div className="color-row">
-            <input
-              type="color"
-              value={deck.theme.brand.primary}
-              onChange={(e) => setTheme({ brand: { ...deck.theme.brand, primary: e.target.value } })}
-              aria-label="Brand color"
-            />
-            <input
-              className="field"
-              key={deck.theme.brand.primary}
-              defaultValue={deck.theme.brand.primary}
-              aria-label="Brand color hex"
-              onChange={(e) =>
-                /^#[0-9a-f]{6}$/i.test(e.target.value) &&
-                setTheme({ brand: { ...deck.theme.brand, primary: e.target.value } })
-              }
-            />
-          </div>
+        <Row label="Brand colors" hint="Primary drives brand themes and accents. All of them show as swatches in the color pickers.">
+          <BrandColors deck={deck} onBrand={(brand) => setTheme({ brand })} />
         </Row>
       </>
     ),
@@ -249,6 +236,18 @@ export function DeckPanel({
             ))}
           </div>
         </Row>
+        <Row label="Line art colors" hint="Every drawing in the deck uses these unless it has its own (right panel). Auto = the slide's colors.">
+          <ArtLookControls
+            deck={deck}
+            look={deck.theme.artColors ? { colors: { line: deck.theme.artColors.line, accent: deck.theme.artColors.accent }, weight: deck.theme.artColors.weight } : {}}
+            auto={{ line: deck.theme.base === 'light' ? '#0d0d0f' : '#f2f2f3', accent: deck.theme.brand.primary, weight: 1 }}
+            autoHint="Auto = the slide's text / accent color"
+            onChange={({ colors, weight }) => {
+              const next = { ...colors, ...(weight !== undefined && { weight }) };
+              setTheme({ artColors: Object.keys(next).length ? next : undefined });
+            }}
+          />
+        </Row>
         <Row label="Content slides use" hint="Covers and dividers get the strongest layer; budget and terms stay calm.">
           <Seg
             value={deck.theme.defaultLayer}
@@ -262,6 +261,7 @@ export function DeckPanel({
     fonts: (
       <>
 
+        <FontPairs deck={deck} onPick={(display, body) => setTheme({ fonts: display || body ? { ...(display && { display }), ...(body && { body }) } : undefined })} />
         <Row label="Heading font" hint="Titles, big numbers, covers.">
           <FontSelect
             label="Heading font"
@@ -327,7 +327,7 @@ export function DeckPanel({
             onChange={(relationship) => setSettings({ relationship, ...RELATIONSHIP_PRESETS[relationship] })}
           />
         </Row>
-        <Row label="Intro" hint="Long: hero + about. Short: hero only. Custom: hero + your own about.">
+        <Row label="Intro" hint="Long = hero + about · Short = hero only · Custom = hero + your own about">
           <Seg<IntroMode>
             value={deck.settings.intro}
             options={[
@@ -345,7 +345,7 @@ export function DeckPanel({
             options={[
               { value: 'both', label: 'Both' },
               { value: 'local', label: 'Local' },
-              { value: 'international', label: 'Intl' },
+              { value: 'international', label: 'International' },
               { value: 'off', label: 'Off' },
             ]}
             onChange={(clientele) => setSettings({ clientele })}
@@ -376,6 +376,7 @@ export function DeckPanel({
                 hint={sv === 'tech' ? 'Web, apps, e-commerce' : 'Brand, art direction'}
                 checked={on}
                 disabled={last}
+                why="At least one service is pitched: switch the other one on first."
                 onChange={(v) => toggleService(sv, v)}
               />
             );
@@ -783,32 +784,160 @@ function InlineRow({ label, hint, children }: { label: string; hint?: string; ch
   );
 }
 
-/** Line art → colors: lines and accent (Auto = the slide's), quick swatches, line weight. */
+/** Fonts → pairings: a heading + text font chosen together, each card drawn in its own fonts. */
+const FONT_PAIRS: { name: string; display?: string; body?: string }[] = [
+  { name: 'Studio', display: undefined, body: undefined },
+  { name: 'Editorial', display: 'fraunces', body: 'inter-tight' },
+  { name: 'Tech', display: 'space-grotesk', body: 'inter-tight' },
+  { name: 'Modern', display: 'sora', body: 'dm-sans' },
+  { name: 'Luxury', display: 'playfair-display', body: 'manrope' },
+  { name: 'Bold', display: 'unbounded', body: 'plus-jakarta-sans' },
+];
+function FontPairs({ deck, onPick }: { deck: Deck; onPick: (display?: string, body?: string) => void }) {
+  const cur = deck.theme.fonts ?? {};
+  const fam = (id: string | undefined, fallback: string) => fontFamily(id) ?? fallback;
+  return (
+    <div className="prow" data-setting="font-pairings">
+      <div className="prow-label">
+        Pairings
+        <small>A heading and a text font that work together. Fine-tune each below.</small>
+      </div>
+      <div className="font-pairs" role="radiogroup" aria-label="Font pairings">
+        {FONT_PAIRS.map((p) => {
+          const on = (cur.display ?? undefined) === p.display && (cur.body ?? undefined) === p.body;
+          return (
+            <button
+              key={p.name}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              className={cls('font-pair', on && 'on')}
+              onClick={() => onPick(p.display, p.body)}
+            >
+              <span className="font-pair-aa" style={{ fontFamily: fam(p.display, "'Poppins', sans-serif") }}>
+                Aa
+              </span>
+              <span className="font-pair-text">
+                <b>{p.name}</b>
+                <small style={{ fontFamily: fam(p.body, "'Inter Tight Variable', sans-serif") }}>
+                  {fontById(p.display)?.label ?? 'Poppins'} + {fontById(p.body)?.label ?? 'Inter Tight'}
+                </small>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Brand → colors: primary (always) + optional secondary and neutral, each a swatch + hex. */
+function BrandColors({ deck, onBrand }: { deck: Deck; onBrand: (b: Deck['theme']['brand']) => void }) {
+  const brand = deck.theme.brand;
+  const ROWS = [
+    { key: 'primary', label: 'Primary' },
+    { key: 'secondary', label: 'Secondary' },
+    { key: 'neutral', label: 'Neutral' },
+  ] as const;
+  const set = (key: 'primary' | 'secondary' | 'neutral', v: string | undefined) => {
+    const next = { ...brand, [key]: v };
+    if (!v) delete next[key];
+    onBrand(next as Deck['theme']['brand']);
+  };
+  return (
+    <div className="brand-colors">
+      {ROWS.map(({ key, label }) => {
+        const v = brand[key];
+        return (
+          <div key={key} className="brand-color">
+            <span className="brand-color-label">{label}</span>
+            {v ? (
+              <>
+                <ColorField value={v} label={`${label} brand color`} onChange={(hex) => set(key, hex)} />
+                {key !== 'primary' && (
+                  <button type="button" className="icon-btn" onClick={() => set(key, undefined)} aria-label={`Remove ${label.toLowerCase()} color`} title="Remove">
+                    <Trash2 size={13} />
+                  </button>
+                )}
+              </>
+            ) : (
+              <button
+                type="button"
+                className="brand-color-add"
+                onClick={() => set(key, key === 'neutral' ? '#1c1c21' : shade(brand.primary, -0.35))}
+              >
+                + Add {label.toLowerCase()}
+              </button>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+type ArtLook = { colors?: { line?: string; accent?: string }; weight?: number };
+
+/** Line art → colors: lines and accent (Auto = the deck's line-art colors, else the slide's), swatches, weight. */
 function ArtColors({ deck, slide, sel }: { deck: Deck; slide: Slide; sel: ArtSelection }) {
   const { el, set } = sel;
   const vars = slideTheme(deck, slide).vars as Record<string, string>;
-  const colors = el.colors ?? {};
+  const def = deck.theme.artColors;
+  return (
+    <ArtLookControls
+      deck={deck}
+      look={el}
+      auto={{ line: def?.line ?? vars['--fg'], accent: def?.accent ?? vars['--accent'], weight: def?.weight ?? 1 }}
+      autoHint={def?.line || def?.accent ? "Auto = the deck's line-art colors (Look tab)" : "Auto = the slide's colors"}
+      onChange={({ colors, weight }) => {
+        const { colors: _c, weight: _w, ...rest } = el;
+        set({ ...rest, ...(colors && { colors }), ...(weight !== undefined && { weight }) });
+      }}
+    />
+  );
+}
+
+/** Colors + weight for line art: one drawing (right panel) or the deck default (Look tab). */
+function ArtLookControls({
+  deck,
+  look,
+  auto,
+  autoHint,
+  onChange,
+}: {
+  deck: Deck;
+  look: ArtLook;
+  /** What Auto shows (to seed Custom) and the weight's default. */
+  auto: { line?: string; accent?: string; weight: number };
+  autoHint: string;
+  onChange: (next: ArtLook) => void;
+}) {
+  const colors = look.colors ?? {};
+  const emit = (nextColors: ArtLook['colors'], weight = look.weight) =>
+    onChange({
+      colors: nextColors && Object.keys(nextColors).length ? nextColors : undefined,
+      weight,
+    });
   const setColor = (key: 'line' | 'accent', v: string | undefined) => {
     const next = { ...colors, [key]: v };
     if (!v) delete next[key];
-    const { colors: _c, ...rest } = el;
-    set(Object.keys(next).length ? { ...rest, colors: next } : rest);
+    emit(next);
   };
-  const swatches = [...new Set([deck.theme.brand.primary, ...(deck.theme.brandKit?.colors ?? []), '#ffffff', '#111114', '#8b7cff', '#3b82f6', '#22c55e', '#f59e0b', '#ef4444'])]
+  const swatches = [...new Set([...deckPalette(deck), '#ffffff', '#111114', '#8b7cff', '#3b82f6', '#22c55e', '#f59e0b', '#ef4444'])]
     .filter((c) => /^#[0-9a-f]{6}$/i.test(c))
     .slice(0, 10);
-  const row = (key: 'line' | 'accent', label: string, auto: string) => {
+  const row = (key: 'line' | 'accent', label: string, seed: string | undefined) => {
     const v = colors[key];
     return (
       <>
-        <InlineRow label={label} hint={`Auto = the slide's ${key === 'line' ? 'text' : 'accent'} color`}>
+        <InlineRow label={label} hint={autoHint}>
           <Seg<'auto' | 'own'>
             value={v ? 'own' : 'auto'}
             options={[
               { value: 'auto', label: 'Auto' },
               { value: 'own', label: 'Custom' },
             ]}
-            onChange={(m) => setColor(key, m === 'auto' ? undefined : v ?? (/^#[0-9a-f]{6}$/i.test(auto) ? auto : '#8b7cff'))}
+            onChange={(m) => setColor(key, m === 'auto' ? undefined : v ?? (seed && /^#[0-9a-f]{6}$/i.test(seed) ? seed : '#8b7cff'))}
           />
         </InlineRow>
         {v && (
@@ -836,20 +965,17 @@ function ArtColors({ deck, slide, sel }: { deck: Deck; slide: Slide; sel: ArtSel
   };
   return (
     <div className="art-colors">
-      {row('line', 'Lines', vars['--fg'])}
-      {row('accent', 'Accent', vars['--accent'])}
+      {row('line', 'Lines', auto.line)}
+      {row('accent', 'Accent', auto.accent)}
       <Slider
         label="Line weight"
-        value={el.weight ?? 1}
+        value={look.weight ?? auto.weight}
         min={0.5}
         max={3}
         step={0.1}
-        def={1}
+        def={auto.weight}
         unit="times"
-        onChange={(w) => {
-          const { weight: _w, ...rest } = el;
-          set(Math.abs(w - 1) < 0.001 ? rest : { ...rest, weight: Math.round(w * 100) / 100 });
-        }}
+        onChange={(w) => emit(look.colors, Math.abs(w - auto.weight) < 0.001 ? undefined : Math.round(w * 100) / 100)}
       />
     </div>
   );
@@ -1219,6 +1345,8 @@ function ClientLogo({ deck, onDeck }: { deck: Deck; onDeck: (next: Deck) => void
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Preview only: the logo as uploaded, or on a dark / light slide to check it reads on both.
+  const [backdrop, setBackdrop] = useState<'clear' | 'dark' | 'light'>('clear');
   const setLogo = (logo: string | undefined) => onDeck({ ...deck, client: { ...deck.client, logo } });
   const upload = (file: File | undefined) => {
     if (!file) return;
@@ -1241,7 +1369,20 @@ function ClientLogo({ deck, onDeck }: { deck: Deck; onDeck: (next: Deck) => void
     <>
       <div className="logo-pick">
         {deck.client.logo ? (
-          <div className="logo-stage">
+          <div className={cls('logo-stage', `on-${backdrop}`)}>
+            <div className="logo-stage-tone" role="radiogroup" aria-label="Preview on">
+              {(['clear', 'dark', 'light'] as const).map((b) => (
+                <button
+                  key={b}
+                  type="button"
+                  role="radio"
+                  aria-checked={backdrop === b}
+                  className={cls(`bk-${b}`, backdrop === b && 'on')}
+                  onClick={() => setBackdrop(b)}
+                  title={b === 'clear' ? 'As uploaded (transparent)' : `On a ${b} slide`}
+                />
+              ))}
+            </div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={deck.client.logo} alt={`${deck.client.name} logo`} className="logo-preview" />
           </div>

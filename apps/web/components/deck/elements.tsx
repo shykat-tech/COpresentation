@@ -552,7 +552,13 @@ export function Art({ p, className }: { p: string; className?: string }) {
   if (!el || el.kind !== 'lineart') return null;
   return (
     <Selectable p={p} el={el} className={cls('el-lineart', className)}>
-      <LineArt name={el.name} art={el.art} line={el.colors?.line} accent={el.colors?.accent} weight={el.weight} />
+      <LineArt
+        name={el.name}
+        art={el.art}
+        line={el.colors?.line ?? ctx.deck.theme.artColors?.line}
+        accent={el.colors?.accent ?? ctx.deck.theme.artColors?.accent}
+        weight={el.weight ?? ctx.deck.theme.artColors?.weight}
+      />
     </Selectable>
   );
 }

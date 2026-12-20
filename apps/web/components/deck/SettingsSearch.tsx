@@ -13,12 +13,14 @@ export const SETTINGS: { label: string; place: SettingPlace; keywords?: string }
   // Deck · Client & brand
   { label: 'Client logo', place: { deck: 'brand', setting: 'client-logo' }, keywords: 'brand image upload' },
   { label: 'Brand kit', place: { deck: 'brand', setting: 'brand-kit' }, keywords: 'colors fonts logo' },
-  { label: 'Brand color', place: { deck: 'brand', setting: 'brand-color' }, keywords: 'primary hex' },
+  { label: 'Brand colors', place: { deck: 'brand', setting: 'brand-colors' }, keywords: 'primary secondary neutral palette hex' },
   // Deck · Look
   { label: 'Default page theme', place: { deck: 'look', setting: 'default-page-theme' }, keywords: 'dark light base deck' },
   { label: 'Style layers', place: { deck: 'look', setting: 'style-layers' }, keywords: 'regular premium immersive' },
+  { label: 'Line art colors', place: { deck: 'look', setting: 'line-art-colors' }, keywords: 'drawing illustration stroke weight default' },
   { label: 'Content slides style', place: { deck: 'look', setting: 'content-slides-use' }, keywords: 'layer default' },
   // Deck · Fonts
+  { label: 'Font pairings', place: { deck: 'fonts', setting: 'font-pairings' }, keywords: 'typography pair combination preset' },
   { label: 'Heading font', place: { deck: 'fonts', setting: 'heading-font' }, keywords: 'typography display title typeface' },
   { label: 'Text font', place: { deck: 'fonts', setting: 'text-font' }, keywords: 'typography body typeface' },
   // Deck · Transitions

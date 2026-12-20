@@ -669,6 +669,8 @@ export interface DeckTheme {
   brand: {
     primary: string;
     secondary?: string;
+    /** A neutral (text / dark tone) for the palette. */
+    neutral?: string;
   };
   /** Slide transitions when presenting (missing on old decks: DEFAULT_TRANSITION). */
   transition?: DeckTransition;
@@ -678,6 +680,8 @@ export interface DeckTheme {
   scenes?: CustomScene[];
   /** The deck's own line drawings (Line art → Make your own); elements keep a copy in `LineArtElement.art`. */
   arts?: import('./lineart').CustomArt[];
+  /** Deck-wide line art look (Look tab); a drawing's own `colors` / `weight` win. */
+  artColors?: { line?: string; accent?: string; weight?: number };
   /** The brand kit last applied (brand kits library); its colors show as swatches in the color pickers. */
   brandKit?: { id: string; name: string; colors: string[] };
 }

@@ -73,7 +73,8 @@ e-commerce), with **design services** as optional add-ons.
   - `app/page.tsx` — Decks dashboard: cards show each deck's real cover slide (`DeckCard` → `Thumb`, rendered when
     near the screen; `GET /decks` returns `DeckSummary` with theme, settings and the first visible slide), All / Mine
     (by `createdById`), search, sort (remembered in the browser).
-  - `app/globals.css` — all styling. Slide sizes use container units (cqw/cqh).
+  - `app/globals.css` — all styling. Slide sizes use container units (cqw/cqh). A CONTENTS comment at the top lists
+    the sections in order; the editor-look sections override one another oldest → newest, so restyle in the newest one.
   - `player/main.tsx` + `app/player/bundle/route.ts` + `lib/exportDeck.ts` — "Download for client": esbuild bundles a
     present-only player; the export inlines it, the fonts, images and a scrubbed deck (shown slides only, no research,
     brief or addedBy) into one offline HTML file. The sample deck is stubbed out of that bundle: keep it that way.
@@ -168,10 +169,13 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
 - **Layouts**: `layouts.ts` lists each block's variants (first = the block's own CSS); the slide carries
   `layout-<variant>` and the variants live in globals.css "SLIDE LAYOUTS" (≥ 720px only, before the card-look rules so
   a PM's card style still wins). Awards in Minimal mode (deck setting) ignore the slide layout; the panel says so.
+- **Brand colors**: `deck.theme.brand` {primary, secondary?, neutral?} (Brand tab); `deckPalette(deck)` (shared utils) = those +
+  the brand kit's colors, the swatches of every color picker. The Brand tab's logo stage previews the logo as uploaded / on a
+  dark / on a light slide (preview only).
 - **Fonts**: `packages/shared/src/fonts.ts` = the font library (`FONTS`, 18 bundled @fontsource fonts, imported in
   `app/layout.tsx`; nothing loads from a font CDN). `TextStyle.font` = 'display' | 'body' (the deck's heading / text
   font) or a library id; `deck.theme.fonts` {display, body} sets `--font-display` / `--font-ui` on each slide
-  (`fontVars` in theme.ts). `FontSelect` (controls.tsx) draws each option in its own font. The client export inlines
+  (`fontVars` in theme.ts). `FontSelect` (controls.tsx) draws each option in its own font. Fonts tab → Pairings (`FONT_PAIRS` in ControlPanel) sets both at once. The client export inlines
   only the library fonts the deck uses (latin subset, read from the app's loaded stylesheets); Poppins / Inter Tight
   are in `player/fonts.css`.
 - **Shapes**: `SHAPE_KINDS` (rect, circle, pill, line, arch, leaf, blob = rounded CSS boxes; triangle, diamond, star,
@@ -240,8 +244,8 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   /ai/lineart` (`AiService.lineArt`, system `LINEART_RULES`), paste / upload SVG, Copy prompt = `lineArtPrompt()`). Own
   drawings are stored as path data only (shared `lineart.ts`: `parseArtSvg` turns any SVG's path / line / polyline / polygon /
   rect / circle / ellipse into `{d, tone}` (class="soft|dash|glass|tint|dot|accent"; filled shapes → glass / tint), `cleanPathData` allows commands + numbers only; `artSvg` back to SVG); the element
-  keeps a copy (`art`) so it travels with copy / paste and the export; own colors per drawing: `LineArtElement.colors` {line, accent} (hex; unset =
-  the slide's) and `weight` (0.5–3, `--la-w`), set in the panel's `ArtColors` (ControlPanel.tsx); line weight follows the viewBox (`--la-k`).
+  keeps a copy (`art`) so it travels with copy / paste and the export; own colors per drawing: `LineArtElement.colors` {line, accent} (hex) and `weight` (0.5–3, `--la-w`), set in the
+  panel's `ArtColors`; unset = the deck default `deck.theme.artColors` (Look tab, same `ArtLookControls`), else the slide's; line weight follows the viewBox (`--la-k`).
 - **Transitions**: `deck.theme.transition` {kind, duration, continuous}; `slide.transition` overrides the kind.
 - **Audience settings**: relationship new|existing|retainer → presets for intro
   (long = brandHero + about, short = brandHero, custom, off), clientele, awards.

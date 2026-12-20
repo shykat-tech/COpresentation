@@ -164,6 +164,20 @@ function toHex([r, g, b]: [number, number, number]): string {
   );
 }
 
+/** The deck's colors for color pickers: brand primary / secondary / neutral, then the brand kit's. */
+export function deckPalette(deck: Pick<Deck, 'theme'>): string[] {
+  const { primary, secondary, neutral } = deck.theme.brand;
+  const all = [primary, secondary, neutral, ...(deck.theme.brandKit?.colors ?? [])];
+  const seen = new Set<string>();
+  return all.filter((c): c is string => {
+    if (!c || !/^#[0-9a-f]{6}$/i.test(c)) return false;
+    const k = c.toLowerCase();
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
 export function luminance(hex: string): number {
   const [r, g, b] = hexToRgb(hex).map((v) => {
     const c = v / 255;

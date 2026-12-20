@@ -36,7 +36,11 @@ export function WorksPicker({ deck, onDeck, onGoTo }: { deck: Deck; onDeck: (nex
     api
       .listWorks()
       .then(setWorks)
-      .catch((err) => setError((err as Error).message));
+      .catch((err) => {
+        // The library needs the database: say so plainly, keep the technical reason for the console.
+        console.warn('Works library:', (err as Error).message);
+        setError("The works library isn't available right now. Case studies from the template still work below.");
+      });
   }, []);
 
   const inDeck = useMemo(() => {

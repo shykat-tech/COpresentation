@@ -42,6 +42,7 @@ import {
   type Slide,
   type TextElement,
   type TextStyle,
+  deckPalette,
 } from '@pm-deck/shared';
 import { api } from '@/lib/api';
 import { BLOCKS } from './blocks';
@@ -2265,7 +2266,7 @@ export function SlideView({
               locked={elementLocked}
               typing={typingSel}
               brand={deck.theme.brand.primary}
-              palette={deck.theme.brandKit?.colors}
+              palette={deckPalette(deck)}
               canUndo={past.current.length > 0}
               canRedo={future.current.length > 0}
               onUndo={undo}

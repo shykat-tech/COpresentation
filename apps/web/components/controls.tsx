@@ -18,23 +18,26 @@ export function Switch({
   label,
   hint,
   disabled,
+  why,
 }: {
   checked: boolean;
   onChange: (on: boolean) => void;
   label: ReactNode;
   hint?: ReactNode;
   disabled?: boolean;
+  /** Why it can't be changed right now (tooltip). */
+  why?: string;
 }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
-      className={cx('switch-row', checked && 'on')}
+      className={cx('switch-row', checked && 'on', disabled && 'is-fixed')}
       data-setting={settingId(label)}
-      onClick={() => onChange(!checked)}
-      disabled={disabled}
-      title={disabled && checked ? 'At least one stays on' : undefined}
+      onClick={() => !disabled && onChange(!checked)}
+      aria-disabled={disabled || undefined}
+      title={disabled ? why ?? (checked ? 'At least one stays on' : undefined) : undefined}
     >
       <span className="switch-text">
         {label}
