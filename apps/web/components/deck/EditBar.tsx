@@ -70,6 +70,7 @@ import {
   QrCode as QrCodeIcon,
   Layers,
   ChevronUp,
+  GripVertical,
   Square,
   Camera,
   Eraser,
@@ -630,10 +631,29 @@ export function EffectColor({
 }
 
 /** Shadow / glow, outline (or hollow letters) and a highlight box behind the text. */
-function TextEffects({ el, onChange }: { el: TextElement; onChange: (el: DeckElement) => void }) {
+function TextEffects({ el, path, onChange }: { el: TextElement; path?: string | null; onChange: (el: DeckElement) => void }) {
   const st = el.style ?? {};
   const set = (patch: Partial<TextStyle>) => onChange({ ...el, style: clean({ ...st, ...patch }) });
   const on = !!(st.shadow || st.outline || st.highlight);
+  // A template may outline the text itself (the section divider's "Outline" number): read it off the page, so the
+  // controls start from what shows and a change takes it over as the text's own outline.
+  const [tmpl, setTmpl] = useState<{ em: number; hollow: boolean } | null>(null);
+  useEffect(() => {
+    if (st.outline || !path) return setTmpl(null);
+    const node = document.querySelector<HTMLElement>(`.stage-frame .slide [data-path="${CSS.escape(path)}"]`);
+    if (!node) return setTmpl(null);
+    const cs = getComputedStyle(node);
+    const w = parseFloat(cs.getPropertyValue('-webkit-text-stroke-width')) || 0;
+    const size = parseFloat(cs.fontSize) || 0;
+    if (w <= 0 || !size) return setTmpl(null);
+    const clear = (c: string) => c === 'transparent' || /rgba\(.*,\s*0\)$/.test(c);
+    setTmpl({ em: Math.min(0.08, Math.round((w / size) * 1000) / 1000), hollow: clear(cs.color) || clear(cs.getPropertyValue('-webkit-text-fill-color')) });
+  }, [path, st.outline, el]);
+  const outlineW = st.outline ?? tmpl?.em ?? 0;
+  const hollow = st.outline ? !!st.hollow : !!tmpl?.hollow;
+  /** Take the template's outline over as the text's own, then apply the change. */
+  const setOutline = (patch: Partial<TextStyle>) =>
+    set({ outline: st.outline ?? tmpl?.em, hollow: st.outline ? st.hollow : tmpl?.hollow || undefined, ...patch });
   return (
     <Pop icon={<Sparkle size={14} />} label="Effects" title="Shadow, glow, outline and highlight" on={on} className="fx-pop">
       <div className="pop-title">Shadow</div>
@@ -667,20 +687,37 @@ function TextEffects({ el, onChange }: { el: TextElement; onChange: (el: DeckEle
       )}
       <div className="pop-sep" />
       <div className="pop-title">Outline &amp; highlight</div>
+      {tmpl && !st.outline && (
+        <p className="pop-note">Outlined by the slide's layout. Change it here to style it yourself, or pick Solid / Accent under Layout in the slide panel.</p>
+      )}
       <Range
         label="Outline"
-        value={st.outline ?? 0}
+        value={outlineW}
         min={0}
         max={0.08}
-        step={0.005}
+        step={0.001}
         fmt={(v) => (v ? `${Math.round(v * 1000) / 10}` : 'off')}
-        onChange={(v) => set({ outline: v || undefined, ...(v ? {} : { hollow: undefined, outlineColor: undefined }) })}
+        onChange={(v) =>
+          v
+            ? setOutline({ outline: v })
+            : set({ outline: undefined, hollow: undefined, outlineColor: undefined })
+        }
       />
-      {!!st.outline && (
+      {!!outlineW && (
         <>
-          <EffectColor label="Color" value={st.outlineColor} onChange={(outlineColor) => set({ outlineColor })} />
+          <EffectColor label="Color" value={st.outlineColor} onChange={(outlineColor) => setOutline({ outlineColor })} />
           <label className="pop-check">
-            <input type="checkbox" checked={!!st.hollow} onChange={(e) => set({ hollow: e.target.checked || undefined })} />
+            <input
+              type="checkbox"
+              checked={hollow}
+              onChange={(e) =>
+                setOutline({
+                  hollow: e.target.checked || undefined,
+                  // The template's hollow number has no fill of its own: give it the text color when filled.
+                  ...(!e.target.checked && tmpl?.hollow && !st.color ? { color: 'var(--fg)' } : {}),
+                })
+              }
+            />
             Hollow letters (outline only)
           </label>
         </>
@@ -1536,17 +1573,64 @@ const LAYER_ICON: Record<string, React.ReactNode> = {
 /** Every element on the slide, front first: select, reorder, switch off, lock. */
 function LayersPop({ actions, selected }: { actions: EditActions; selected: string | null }) {
   const sel = new Set([selected, ...actions.multi].filter(Boolean) as string[]);
+  // Drag a row to restack: `over` = the row it would land on, `after` = below it (further back).
+  const [drag, setDrag] = useState<string | null>(null);
+  const [over, setOver] = useState<{ path: string; after: boolean } | null>(null);
+  const drop = () => {
+    if (drag && over && over.path !== drag) {
+      const order = actions.layers.map((l) => l.path).filter((p) => p !== drag);
+      const at = order.indexOf(over.path) + (over.after ? 1 : 0);
+      order.splice(at, 0, drag);
+      actions.layerOrder(order);
+    }
+    setDrag(null);
+    setOver(null);
+  };
   return (
     <Pop icon={<Layers size={14} />} label="Layers" title="Every element on the slide: select, reorder, hide, lock" className="layers-pop">
       <div className="layers-head">
         <strong>Layers</strong>
         <span className="layers-count">{actions.layers.length}</span>
-        <small>Shift-click to select several</small>
+        <small>Drag to restack · Shift-click for several</small>
       </div>
       <div className="layers-edge">Front</div>
       <ul className="layers-list">
         {actions.layers.map((l) => (
-          <li key={l.path} className={cls(sel.has(l.path) && 'on', l.hidden && 'is-off', l.group && 'in-group')}>
+          <li
+            key={l.path}
+            className={cls(
+              sel.has(l.path) && 'on',
+              l.hidden && 'is-off',
+              l.group && 'in-group',
+              drag === l.path && 'is-dragging',
+              over?.path === l.path && drag !== l.path && (over.after ? 'drop-after' : 'drop-before'),
+            )}
+            draggable
+            onDragStart={(e) => {
+              setDrag(l.path);
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', l.label);
+            }}
+            onDragOver={(e) => {
+              if (!drag) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              const r = e.currentTarget.getBoundingClientRect();
+              const after = e.clientY > r.top + r.height / 2;
+              if (over?.path !== l.path || over.after !== after) setOver({ path: l.path, after });
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              drop();
+            }}
+            onDragEnd={() => {
+              setDrag(null);
+              setOver(null);
+            }}
+          >
+            <span className="layer-grip" aria-hidden>
+              <GripVertical size={12} />
+            </span>
             <button
               type="button"
               className="layer-name"
@@ -2322,7 +2406,7 @@ export function EditBar({
           <>
             <TextControls el={element} onChange={onChange} palette={palette} />
             <SpacingControls el={element} onChange={onChange} />
-            <TextEffects el={element} onChange={onChange} />
+            <TextEffects el={element} path={path} onChange={onChange} />
           </>
         ))}
 

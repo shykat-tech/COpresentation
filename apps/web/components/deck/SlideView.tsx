@@ -358,6 +358,8 @@ export interface EditActions {
   selectLayer: (path: string, additive?: boolean) => void;
   /** Layer order: to the front / back, or one step. */
   layerZ: (path: string, to: 'front' | 'back' | 'up' | 'down') => void;
+  /** Restack to this order (front first, every layer's path): the Layers list's drag and drop. */
+  layerOrder: (paths: string[]) => void;
   /** Switch an element off / on, or lock / unlock it, from the Layers list. */
   layerToggle: (path: string, what: 'hidden' | 'lock') => void;
   /** The selection is one whole group. */
@@ -1399,6 +1401,25 @@ export function SlideView({
         });
       next = setAt(next, p, withBox(el, { ...(el.box ?? {}), z }));
       replace(next);
+    },
+    layerOrder: (order) => {
+      // From the back forward, give each layer the lowest z that still draws it over the one behind it: the same z
+      // when it already comes later on the slide (ties draw in slide order), one more otherwise.
+      const seq: string[] = [];
+      walkElements(draftRef.current, (_e, q) => seq.push(q));
+      const pos = new Map(seq.map((q, i) => [q, i]));
+      let next = draftRef.current;
+      let z = 0;
+      let prev = -1;
+      [...order].reverse().forEach((q, k) => {
+        const el = getAt(next, q);
+        if (!isElement(el)) return;
+        const i = pos.get(q) ?? 0;
+        if (k > 0 && i < prev) z = Math.min(20, z + 1);
+        prev = i;
+        if ((el.box?.z ?? 0) !== z) next = setAt(next, q, withBox(el, { ...(el.box ?? {}), z }));
+      });
+      if (next !== draftRef.current) replace(next);
     },
     layerToggle: (p, what) => {
       const el = getAt(draftRef.current, p);

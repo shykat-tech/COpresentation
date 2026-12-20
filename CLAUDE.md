@@ -13,7 +13,8 @@ e-commerce), with **design services** as optional add-ons.
     workflow, techStack, budget, terms, contact). Registry in `blocks/index.ts`.
   - `components/deck/elements.tsx` — editable leaves: `T` (text), `Img`, `OptImg`, `Btn`, `Ico`, `Art`.
   - `components/deck/SlideView.tsx` — one slide: theme, working copy + autosave, edit bar, undo/redo, Ask AI.
-  - `components/deck/DeckEditor.tsx` — the editor: canvas + `SlideStrip.tsx` (filmstrip: drag reorder, menu) and the
+  - `components/deck/DeckEditor.tsx` — the editor: canvas + `SlideStrip.tsx` (filmstrip: drag reorder, menu; arrows at either end show when the pointer nears that edge, hold a dragged
+    slide over one to scroll) and the
     right inspector (`SlidePanel` in `ControlPanel.tsx`: one scroll, no tabs: slide header, Appearance (label-left
     `InlineRow`s with dropdowns), Layout + Cards, Background (scene tiles, color, every slider); section titles stay
     pinned, sliders are one line in side panels). Deck-wide settings = `DeckRail.tsx`: a rail of labelled icons on the
@@ -23,7 +24,7 @@ e-commerce), with **design services** as optional add-ons.
     from `settingId(label)` in controls.tsx; plus editor actions). `reveal(place)` in DeckEditor opens the drawer tab or
     the inspector, scrolls the `[data-setting]` into view and flashes it (`.is-found`); clicking the slide background
     reveals the scene (`SlideView onBackgroundSelect`). A new setting worth finding: give its row a label (or
-    `data-setting`) and add it to `SETTINGS`. The top bar keeps back, title, save state, review, search, download
+    `data-setting`) and add it to `SETTINGS`. The top bar keeps back, title (click to rename in place, `DeckTitle`), save state, review, search, download
     (HTML / PDF menu), version history, comments, the editor's light/dark button (sun / moon: the chrome only, slides keep
     their own theme), a "⋯" menu (presenter view, find, shortcuts, light/dark), the
     inspector toggle, Share and Present. `AddSlideDialog.tsx` (`slideTemplates.ts`),
@@ -35,11 +36,19 @@ e-commerce), with **design services** as optional add-ons.
     titled group inside one; a `Row` hint is a tooltip on its label (title), not a line of text. Selected = a quiet gray
     fill (`--sel-fill`), edit-bar tools are ghost buttons; blue (`--ui-primary`) only for primary actions (Present, Insert,
     `.primary-btn`), switches and focus; the canvas selection frame is `--ui-select`. Rail, drawer, search and sliders
-    are styled in "EDITOR · FRONTLINE" (the very last section). The top bar sits over the canvas column only (inside `.stage-col`; labels drop by
+    are styled in "EDITOR · FRONTLINE"; every dropdown (`select.field`) and slider (`.ui-range`) in
+    "CONTROLS · PRO" at the very end (over the older "SELECTS"): plain and neutral, no gradients / glow / blur: flat
+    bordered field + one chevron, a solid list with a plain check (`appearance: base-select` browsers); thin track,
+    fill in the text color, small white handle; blue only for keyboard focus. The top bar sits over the canvas column only (inside `.stage-col`; labels drop by
     container query). The edit bar stays on one line (up to the canvas column's width): `fit` in EditBar steps through
     `is-tidy` (secondary labels go) → `is-compact` (icons only) → `is-folded` (the last tools get `data-over` and sit
     behind the ≫ "More tools" button, which shows them on a second row; they stay in place so their pop-ups work).
-    No backdrop-filter on islands (it would trap the dialogs opened inside them). Below 1440px the deck drawer floats over
+    Backdrop: `StageAmbient.tsx` draws the current slide's background (scene still via `stillBackground`, else its page
+    color) blurred behind the whole editor (fixed, z-index -1 in the isolated `.editor`), cross-faded on change; a
+    theme veil (`--ambient-veil`) washes it pale in light / shades it deep in dark so the slide keeps its contrast
+    (stronger when the slide's tone is the opposite of the editor's: `data-tone`). The canvas is a soft outline and the slide an artboard (hairline + 6px halo ring + shadow, readable on any slide color); rail, top bar, panels, filmstrip, edit bar are glass (`--glass` + `--glass-sheen`, `--glass-line`;
+    CSS "AMBIENT + GLASS"): translucent only, since the backdrop is already blurred. Panels floating over the slide
+    (narrow windows) go solid (`--glass-strong`). Sticky headings may use backdrop-filter (they hold no pop-ups). No backdrop-filter on islands (it would trap the dialogs opened inside them). Below 1440px the deck drawer floats over
     the canvas, below 1100px the right one too (canvas stays ≥ 720px). Panels are 352px (320px below 1700px).
   - **Interface font**: Inter (`--font-app`, @fontsource-variable/inter; 400 text, 500 labels, 600 titles). The chrome
     sets `--font-ui` to it; `.slide` puts the slides' default text font back (Inter Tight), and `fontVars` overrides
@@ -138,7 +147,10 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   brand lock, enforced on save/restore by `enforceAdminLocks`), image `fx`, text `tracking`/`leading`/`measure`.
   Cards: `slide.cards` (`CardStyle`, Cards panel) + per item `_card` (`CARD_KEY`), drawn by `cards.ts` (`data-cs` tokens:
   only what is set overrides the template). AI edits go through `keepMeta` (box, anim, link, lock… stay).
-  Ask AI = `AskAI.tsx`, a glowing button at the slide's bottom center (portal into `.stage-frame`) that pops up on
+  Ask AI = `AskAI.tsx`, a glass pill (blurs the slide) with one AI color (`--ai-c`,
+  lavender): a 2px ring of light travelling round its edge, and a blurred copy of that ring (`.ask-ai-glow`) as its glow, so the light
+  leaks out where the ring is (conic gradients declared on the animating elements themselves, `--ai-angle` animated; faster while working); input = sparkle, text, × then the send arrow on the right; the
+  sparkle in the same color (CSS "ASK AI") at the slide's bottom center (portal into `.stage-frame`) that pops up on
   each new selection and opens into an input: the selected element (`ask` → `/ai/edit-element`), or with nothing selected
   the whole slide (`askSlide` → `POST /ai/edit-slide`): the slide's visible,
   unlocked elements by path go along (not automatic `{token}` texts); Claude answers `{edits: [{path, element}], note?}` (texts: words and a safe `style` subset, `cleanStyle`; `note` = what it
@@ -244,7 +256,8 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   client (export and share links): no notes, sections, review, brand kit, research, hidden elements.
 - **Editor tools**: Find & replace (`FindReplace.tsx`, shared `find.ts`: texts, buttons, shape texts, keeps `rich`),
   shortcuts sheet (`?`, `ShortcutsSheet.tsx`), canvas zoom (Ctrl+wheel / Ctrl ± 0, `.stage-scroll`), layers popover
-  (edit bar: order, hide, lock), grouping (`BaseElement.group` id; Ctrl+G / Ctrl+Shift+G, `groupMembers`/`setGroup`;
+  (edit bar: order, hide, lock; drag a row to restack = `EditActions.layerOrder`: the fewest `box.z` changes, ties draw in
+  slide order), grouping (`BaseElement.group` id; Ctrl+G / Ctrl+Shift+G, `groupMembers`/`setGroup`;
   clicking a member selects the group), filmstrip grid view + sections (`Slide.section` starts a named section).
   Right-click on the canvas (`CanvasMenu.tsx`, entries built in `SlideView` `menuEntries`): the element / card / selection
   under the pointer (edit text, crop, cut/copy/paste, duplicate, style, order, group, lock, hide, delete) or the empty slide
@@ -254,7 +267,8 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   (`embedInfo()` in shared `embed.ts`: YouTube nocookie, Vimeo, Loom, Figma, video files, any page; poster in the
   editor, live iframe only when presenting), QR codes (`ImageElement.qr`, drawn by `lib/qr.ts` as SVG),
   photos from Unsplash (`StockPhotos.tsx`; API `/stock/*` holds the key, reports downloads, credit goes in `alt`).
-  `sizedByBox(el)` = resized by w + h. Text effects: `TextStyle` shadow / outline / hollow / highlight.
+  `sizedByBox(el)` = resized by w + h. Text effects: `TextStyle` shadow / outline / hollow / highlight (an outline a template draws in CSS, e.g. the
+  divider's Outline number, is read off the page by `TextEffects` and taken over as the text's own on change).
   Background removal: `lib/bgRemove.ts` runs @imgly/background-removal in the browser (AGPL; model fetched from
   IMG.LY's CDN on first use), loaded by dynamic import and stubbed out of the player bundle. While it runs,
   `CutProgress.tsx` overlays the picture (model download %, then processing; then a checkerboard reveal wipe).
@@ -267,7 +281,10 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   channel `deck:<id>` (presence avatars, "also on this slide", a `saved` broadcast; no deck content goes over it).
   A teammate's save is pulled when idle, otherwise merged before our next save (`mergeDecks`: 3-way, per slide).
 - **Schema changes**: update `packages/shared`, add a migration step in `normalizeDeck`, keep old decks loading.
-- **Dialogs & errors**: `lib/dialog.tsx` = `notify()` / `await confirmDialog()` (modal, `DialogHost` in
+- **Dialogs & errors**: every modal / sheet (`.modal` + `.modal-head` / `.modal-body` / `.scene-code-foot`, `.app-dialog`, shortcuts,
+  find, version history `.drawer`, library `.picker`, palette) takes its look from globals.css "DIALOGS · CLEAN PRO" (the last
+  section): one flat `--ui-panel` surface, hairline border, radius 12, 15px title + muted line, small ghost close, 32px
+  buttons. A new dialog: use those classes. `lib/dialog.tsx` = `notify()` / `await confirmDialog()` (modal, `DialogHost` in
   `app/layout.tsx`); never `window.confirm` / `alert` or inline AI errors. Claude API failures (out of credits, bad key,
   overloaded…) become readable messages via `claudeError` / the global `ClaudeErrorFilter` (`api/src/ai/claude-errors.ts`).
 - **Autosave**: slide edits commit after 500ms, DeckEditor queues one PUT at a time (600ms debounce); flush before

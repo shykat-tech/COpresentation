@@ -114,6 +114,10 @@ export function AskAI({
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
     >
+      {/* The glow: a blurred copy of the ring, travelling with it (mounted with the pill so both turn in step). */}
+      <span key={`glow-${targetKey}`} className={cls('ask-ai-glow', busy && 'is-busy')} aria-hidden>
+        <i />
+      </span>
       <form
         key={targetKey}
         className={cls('ask-ai', expanded && 'is-open', busy && 'is-busy', element ? 'for-element' : 'for-slide')}
@@ -122,12 +126,12 @@ export function AskAI({
       >
         {!expanded ? (
           <button type="button" className="ask-ai-btn" onClick={() => setOpen(true)} title={label}>
-            <Sparkles size={15} className="ask-ai-icon" />
-            <span>{label}</span>
+            <AiSpark />
+            <span className="ask-ai-label">{label}</span>
           </button>
         ) : (
           <>
-            <Sparkles size={15} className="ask-ai-icon" />
+            <AiSpark />
             <input
               ref={input}
               value={prompt}
@@ -149,11 +153,11 @@ export function AskAI({
               </span>
             ) : (
               <>
-                <button type="submit" className="ask-ai-go" disabled={!prompt.trim()} aria-label="Ask">
-                  <ArrowUp size={15} />
-                </button>
                 <button type="button" className="ask-ai-x" onClick={() => setOpen(false)} aria-label="Close">
                   <X size={14} />
+                </button>
+                <button type="submit" className="ask-ai-go" disabled={!prompt.trim()} aria-label="Ask">
+                  <ArrowUp size={15} />
                 </button>
               </>
             )}
@@ -162,5 +166,14 @@ export function AskAI({
       </form>
     </div>,
     host,
+  );
+}
+
+/** The sparkle, in the AI color (CSS --ai-c). */
+function AiSpark() {
+  return (
+    <span className="ask-ai-spark" aria-hidden>
+      <Sparkles size={16} className="ask-ai-icon" strokeWidth={1.9} />
+    </span>
   );
 }

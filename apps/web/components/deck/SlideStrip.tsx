@@ -17,6 +17,8 @@ import {
   LayoutGrid,
   Bookmark,
   X,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { settingHiding, type Deck, type Slide } from '@pm-deck/shared';
 import { cls } from './elements';
@@ -80,6 +82,33 @@ export function SlideStrip({
   const [drag, setDrag] = useState<number | null>(null);
   const [drop, setDrop] = useState<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  /** Which way the filmstrip can still scroll, and which edge the pointer is near (its arrow shows). */
+  const [room, setRoom] = useState({ left: false, right: false });
+  const [edge, setEdge] = useState<'left' | 'right' | null>(null);
+  const measure = () => {
+    const el = listRef.current;
+    if (!el) return;
+    const left = el.scrollLeft > 4;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    setRoom((r) => (r.left === left && r.right === right ? r : { left, right }));
+  };
+  useEffect(() => {
+    measure();
+    const el = listRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [deck.slides.length, grid]);
+  const scrollStrip = (dir: -1 | 1, by?: number) =>
+    listRef.current?.scrollBy({ left: dir * (by ?? listRef.current.clientWidth * 0.8), behavior: by ? 'auto' : 'smooth' });
+  /** The pointer near an edge (outer 160px, a quarter at most) shows that side's arrow. */
+  const onEdgeMove = (e: MouseEvent) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const zone = Math.min(160, r.width / 4);
+    const side = e.clientX < r.left + zone ? 'left' : e.clientX > r.right - zone ? 'right' : null;
+    if (side !== edge) setEdge(side);
+  };
 
   // Keep the open slide in view.
   useEffect(() => {
@@ -137,7 +166,28 @@ export function SlideStrip({
 
   return (
     <nav className={cls('strip', grid && 'is-grid')} aria-label="Slides">
-      <div className="strip-list" ref={listRef}>
+      <div className="strip-viewport" onMouseMove={grid ? undefined : onEdgeMove} onMouseLeave={() => setEdge(null)}>
+      {!grid &&
+        (['left', 'right'] as const).map((side) =>
+          room[side] ? (
+            <button
+              key={side}
+              type="button"
+              className={cls('strip-arrow', `is-${side}`, edge === side && 'is-shown')}
+              onClick={() => scrollStrip(side === 'left' ? -1 : 1)}
+              // Dragging a slide to reorder it: holding it over an arrow scrolls the strip.
+              onDragOver={(e) => {
+                e.preventDefault();
+                scrollStrip(side === 'left' ? -1 : 1, 14);
+              }}
+              aria-label={side === 'left' ? 'Scroll to earlier slides' : 'Scroll to later slides'}
+              title={side === 'left' ? 'Earlier slides' : 'Later slides'}
+            >
+              {side === 'left' ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}
+            </button>
+          ) : null,
+        )}
+      <div className="strip-list" ref={listRef} onScroll={measure}>
         {grid && !deck.slides[0]?.section && <div className="strip-section is-auto">Slides</div>}
         {deck.slides.map((s, i) => {
           const shownAt = visible.indexOf(s);
@@ -302,6 +352,7 @@ export function SlideStrip({
             <span>Add slide</span>
           </button>
         )}
+      </div>
       </div>
       {onToggleGrid && (
         <button
