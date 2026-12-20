@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, type CSSProperties, type ReactNode } from 'react';
-import { Check, RotateCcw } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { FONTS, FONT_GROUPS } from '@pm-deck/shared';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
@@ -79,9 +79,13 @@ export function CheckCard({
         <b>{title}</b>
         {desc && <small>{desc}</small>}
       </span>
-      <span className="ccard-badge" aria-hidden>
-        <Check size={11} strokeWidth={3} />
-      </span>
+      {locked ? (
+        <span className="ccard-lock">Always on</span>
+      ) : (
+        <span className="ccard-switch" aria-hidden>
+          <i />
+        </span>
+      )}
     </button>
   );
 }

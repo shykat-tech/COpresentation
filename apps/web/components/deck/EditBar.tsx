@@ -67,6 +67,7 @@ import {
   Group,
   Ungroup,
   Sparkle,
+  PenLine,
   QrCode as QrCodeIcon,
   Layers,
   ChevronUp,
@@ -74,6 +75,9 @@ import {
   Square,
   Camera,
   Eraser,
+  ZoomIn,
+  ZoomOut,
+  Crosshair,
 } from 'lucide-react';
 import {
   ANIM_KINDS,
@@ -89,6 +93,7 @@ import {
   MOCKUP_LOOKS,
   type MockupLook,
   withBox,
+  type ImageCrop,
   type ImageElement,
   type DeviceScene,
   type MockupItem,
@@ -111,6 +116,7 @@ import {
 } from '@pm-deck/shared';
 import { FontSelect } from '@/components/controls';
 import { cls } from './elements';
+import { LINEART_LABELS } from './LineArt';
 import { qrDataUrl } from '@/lib/qr';
 import { ChartControls, EmbedControls, TableControls } from './DataControls';
 import { DEFAULT_CROP, MAX_ZOOM, cleanCrop } from './CropOverlay';
@@ -267,6 +273,121 @@ export function Pop({
       </summary>
       <div className="box-controls pop-panel">{children}</div>
     </details>
+  );
+}
+
+/** The 3×3 focus points of the Position pop-up: which part of the picture shows. */
+const FOCUS_POINTS: [string, number, number][] = [
+  ['Top left', 0, 0],
+  ['Top', 0.5, 0],
+  ['Top right', 1, 0],
+  ['Left', 0, 0.5],
+  ['Center', 0.5, 0.5],
+  ['Right', 1, 0.5],
+  ['Bottom left', 0, 1],
+  ['Bottom', 0.5, 1],
+  ['Bottom right', 1, 1],
+];
+const ZOOM_STEPS = [1, 1.25, 1.5, 2, 3, 4];
+
+/** Crop mode in the edit bar: zoom (slider, ± buttons, exact %), the picture's position (X / Y %, 9 points), reset. */
+function CropControls({ el, onChange, onDone }: { el: ImageElement; onChange: (el: ImageElement) => void; onDone: () => void }) {
+  const c = el.crop ?? DEFAULT_CROP;
+  const set = (next: Partial<ImageCrop>) => onChange({ ...el, crop: cleanCrop({ ...c, ...next }) });
+  const pct = (v: number) => Math.round(v * 1000) / 10;
+  const num = (v: string, fallback: number) => (v.trim() === '' || !Number.isFinite(Number(v)) ? fallback : Number(v));
+  return (
+    <div className="editbar-controls crop-controls">
+      <span className="crop-hint">Drag · corners or scroll zoom · arrows nudge</span>
+      <span className="crop-zoom" title="Zoom (+ / −, Shift for bigger steps)">
+        <button type="button" className="tog" onClick={() => set({ zoom: c.zoom - 0.05 })} disabled={c.zoom <= 1} aria-label="Zoom out">
+          <ZoomOut size={14} />
+        </button>
+        <input
+          type="range"
+          className="ui-range"
+          min={1}
+          max={MAX_ZOOM}
+          step={0.001}
+          style={{ '--f': (c.zoom - 1) / (MAX_ZOOM - 1) } as CSSProperties}
+          value={c.zoom}
+          onChange={(e) => set({ zoom: Number(e.target.value) })}
+          aria-label="Zoom"
+        />
+        <button type="button" className="tog" onClick={() => set({ zoom: c.zoom + 0.05 })} disabled={c.zoom >= MAX_ZOOM} aria-label="Zoom in">
+          <ZoomIn size={14} />
+        </button>
+        <label className="num-field crop-num">
+          <input
+            type="number"
+            min={100}
+            max={MAX_ZOOM * 100}
+            step={1}
+            value={pct(c.zoom)}
+            onChange={(e) => set({ zoom: num(e.target.value, c.zoom * 100) / 100 })}
+            aria-label="Zoom, percent"
+          />
+          <span>%</span>
+        </label>
+      </span>
+      <label className="num-field crop-num" title="Which part shows across: 0 = the left edge, 100 = the right edge (← → nudge)">
+        <b>X</b>
+        <input
+          type="number"
+          min={0}
+          max={100}
+          step={0.5}
+          value={pct(c.x)}
+          onChange={(e) => set({ x: num(e.target.value, c.x * 100) / 100 })}
+          aria-label="Position across, percent"
+        />
+      </label>
+      <label className="num-field crop-num" title="Which part shows down: 0 = the top, 100 = the bottom (↑ ↓ nudge)">
+        <b>Y</b>
+        <input
+          type="number"
+          min={0}
+          max={100}
+          step={0.5}
+          value={pct(c.y)}
+          onChange={(e) => set({ y: num(e.target.value, c.y * 100) / 100 })}
+          aria-label="Position down, percent"
+        />
+      </label>
+      <Pop icon={<Crosshair size={14} />} label="Position" title="Snap to a part of the picture, or a zoom step" className="crop-pop">
+        <div className="pop-label">Show</div>
+        <div className="crop-points">
+          {FOCUS_POINTS.map(([label, x, y]) => (
+            <button
+              key={label}
+              type="button"
+              className={cls(Math.abs(c.x - x) < 0.005 && Math.abs(c.y - y) < 0.005 && 'on')}
+              onClick={() => set({ x, y })}
+              title={label}
+              aria-label={label}
+            >
+              <i />
+            </button>
+          ))}
+        </div>
+        <div className="pop-label">Zoom</div>
+        <div className="crop-steps">
+          {ZOOM_STEPS.map((z) => (
+            <button key={z} type="button" className={cls('tog', Math.abs(c.zoom - z) < 0.005 && 'on')} onClick={() => set({ zoom: z })}>
+              {z * 100}%
+            </button>
+          ))}
+        </div>
+      </Pop>
+      {el.crop && (
+        <button type="button" className="tool-btn" onClick={() => onChange({ ...el, crop: undefined })} title="Show the picture as the layout places it (0)">
+          <RotateCcw size={14} /> Reset
+        </button>
+      )}
+      <button type="button" className="tool-btn on" onClick={onDone} title="Finish cropping (Enter)">
+        <Check size={14} /> Done
+      </button>
+    </div>
   );
 }
 
@@ -1682,6 +1803,7 @@ const INSERTS: { kind: InsertKind; label: string }[] = [
   { kind: 'text', label: 'Text' },
   { kind: 'image', label: 'Image' },
   { kind: 'icon', label: 'Icon' },
+  { kind: 'lineart', label: 'Line art' },
   { kind: 'qr', label: 'QR code' },
   { kind: 'table', label: 'Table' },
   { kind: 'chart', label: 'Chart' },
@@ -2181,6 +2303,8 @@ const KIND_LABEL: Record<DeckElement['kind'], string> = {
 
 
 export interface EditBarProps {
+  /** Show the line-art options (right panel). */
+  onShowArt?: () => void;
   path: string | null;
   element: DeckElement | null;
   error: string | null;
@@ -2232,6 +2356,7 @@ export function EditBar({
   item,
   rulers,
   onRulers,
+  onShowArt,
 }: EditBarProps) {
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -2411,38 +2536,7 @@ export function EditBar({
         ))}
 
       {!locked && element?.kind === 'image' && cropping && (
-        <div className="editbar-controls">
-          <span className="crop-hint">Drag the picture · scroll to zoom</span>
-          <label className="num-field range" title="Zoom">
-            <span>{Math.round((element.crop?.zoom ?? 1) * 100)}%</span>
-            <input
-              type="range"
-              className="ui-range"
-              min={1}
-              max={MAX_ZOOM}
-              step={0.01}
-              style={{ '--f': ((element.crop?.zoom ?? 1) - 1) / (MAX_ZOOM - 1) } as CSSProperties}
-              value={element.crop?.zoom ?? 1}
-              onChange={(e) =>
-                onChange({ ...element, crop: cleanCrop({ ...(element.crop ?? DEFAULT_CROP), zoom: Number(e.target.value) }) })
-              }
-              aria-label="Zoom"
-            />
-          </label>
-          {element.crop && (
-            <button
-              type="button"
-              className="tool-btn"
-              onClick={() => onChange({ ...element, crop: undefined })}
-              title="Show the picture as the layout places it"
-            >
-              <RotateCcw size={14} /> Reset
-            </button>
-          )}
-          <button type="button" className="tool-btn on" onClick={() => onCrop?.(false)} title="Finish cropping (Enter)">
-            <Check size={14} /> Done
-          </button>
-        </div>
+        <CropControls el={element} onChange={onChange} onDone={() => onCrop?.(false)} />
       )}
 
       {!locked && element?.kind === 'image' && element.qr && !cropping && <QrControls el={element} onChange={onChange} />}
@@ -2605,16 +2699,9 @@ export function EditBar({
 
       {!locked && element?.kind === 'lineart' && (
         <div className="editbar-controls">
-          <select
-            className="field"
-            value={element.name}
-            onChange={(e) => onChange({ ...element, name: e.target.value as LineArtName })}
-            aria-label="Line art"
-          >
-            {LINEART_NAMES.map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
+          <button type="button" className="tool-btn" onClick={() => onShowArt?.()} title="Pick or make a drawing (right panel)">
+            <PenLine size={14} /> {element.art ? element.art.name : LINEART_LABELS[element.name] ?? element.name}
+          </button>
         </div>
       )}
 

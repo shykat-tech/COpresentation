@@ -37,6 +37,28 @@ export async function uploadFile(file: File): Promise<string> {
   return (await api.uploadImage(await prepareImage(file))).url;
 }
 
+/** Open the system file picker for one picture (undefined when cancelled). */
+export function pickImage(): Promise<File | undefined> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.addEventListener('change', () => resolve(input.files?.[0]), { once: true });
+    input.addEventListener('cancel', () => resolve(undefined), { once: true });
+    input.click();
+  });
+}
+
+/** A picked / dropped picture's src: uploaded to Storage, or kept inline when there is none (API offline). */
+export async function imageSrc(file: File): Promise<string> {
+  const data = await prepareImage(file);
+  try {
+    return (await api.uploadImage(data)).url;
+  } catch {
+    return data;
+  }
+}
+
 /** Largest video clip the upload takes (the API's JSON limit is 25 MB, base64 adds a third). */
 export const MAX_VIDEO_BYTES = 18 * 1024 * 1024;
 

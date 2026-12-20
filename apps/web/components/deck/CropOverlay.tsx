@@ -21,6 +21,9 @@ export function cleanCrop(c: ImageCrop): ImageCrop {
   return { x: round(clamp01(c.x)), y: round(clamp01(c.y)), zoom: round(Math.min(MAX_ZOOM, Math.max(1, c.zoom))) };
 }
 
+type Corner = 'nw' | 'ne' | 'sw' | 'se';
+const CORNERS: Corner[] = ['nw', 'ne', 'sw', 'se'];
+
 interface Geo {
   /** The frame (what stays visible), in slide pixels. */
   fx: number;
@@ -54,7 +57,8 @@ function geometry(frame: DOMRect, slide: DOMRect, natW: number, natH: number, c:
 }
 
 /**
- * Crop mode for one image: drag the picture inside its frame, scroll to zoom. The part
+ * Crop mode for one image: drag the picture inside its frame, scroll or drag a corner to zoom (arrows / + − in
+ * SlideView nudge it). The part
  * outside the frame shows faded so you can see what is cut off. Click outside, Enter or
  * Esc to finish.
  */
@@ -176,6 +180,50 @@ export function CropOverlay({
     window.addEventListener('pointerup', up);
   };
 
+  /** Drag a corner of the whole picture: zoom, the opposite corner stays where it is (as far as the frame allows). */
+  const resize = (corner: Corner) => (e: ReactPointerEvent<HTMLSpanElement>) => {
+    if (!geo || e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const g = geo;
+    const c0 = cropRef.current;
+    const base = g.iw / c0.zoom;
+    const ratio = g.ih / g.iw;
+    const right = corner === 'ne' || corner === 'se';
+    const bottom = corner === 'sw' || corner === 'se';
+    const ax = right ? g.ix : g.ix + g.iw;
+    const ay = bottom ? g.iy : g.iy + g.ih;
+    const start = { x: e.clientX, y: e.clientY };
+    let started = false;
+    const move = (ev: PointerEvent) => {
+      const dx = (ev.clientX - start.x) * (mirror.x ? -1 : 1);
+      const dy = (ev.clientY - start.y) * (mirror.y ? -1 : 1);
+      if (!started) {
+        if (Math.abs(dx) + Math.abs(dy) < 2) return;
+        started = true;
+        onStart();
+      }
+      // How much wider the picture gets: the drag along the corner's diagonal, from both axes.
+      const grow = ((right ? dx : -dx) + (bottom ? dy : -dy) / ratio) / 2;
+      const zoom = Math.min(MAX_ZOOM, Math.max(1, (g.iw + grow) / base));
+      const w = base * zoom;
+      const h = w * ratio;
+      const nx = right ? ax : ax - w;
+      const ny = bottom ? ay : ay - h;
+      set({
+        zoom,
+        x: Math.abs(g.fw - w) > 0.5 ? nx / (g.fw - w) : c0.x,
+        y: Math.abs(g.fh - h) > 0.5 ? ny / (g.fh - h) : c0.y,
+      });
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+
   if (!geo) return null;
   const { fx, fy, fw, fh, ix, iy, iw, ih } = geo;
   // Fade only the part outside the frame: a polygon with the frame cut out (even-odd).
@@ -214,6 +262,15 @@ export function CropOverlay({
           onPointerDown={drag}
           title="Drag to move the picture · scroll to zoom"
         />
+        {CORNERS.map((c) => (
+          <span
+            key={c}
+            className={`crop-handle is-${c}`}
+            style={{ left: c === 'nw' || c === 'sw' ? ix : ix + iw, top: c === 'nw' || c === 'ne' ? iy : iy + ih }}
+            onPointerDown={resize(c)}
+            title="Drag to zoom"
+          />
+        ))}
         <span className="crop-edge" aria-hidden>
           <i />
           <i />

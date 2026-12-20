@@ -395,7 +395,14 @@ export interface IconElement extends BaseElement {
 
 export interface LineArtElement extends BaseElement {
   kind: 'lineart';
+  /** A built-in drawing (components/deck/LineArt.tsx). Ignored while `art` is set. */
   name: LineArtName;
+  /** The PM's own drawing (made with AI, pasted or uploaded as SVG): a copy, so it travels with the element. */
+  art?: import('./lineart').CustomArt;
+  /** Own colors (hex); unset = the slide's text / accent color. */
+  colors?: { line?: string; accent?: string };
+  /** Line weight multiplier (0.5–3, unset = 1). */
+  weight?: number;
 }
 
 /** A table (Insert → Table): rows of plain-text cells; the first row can be a header. */
@@ -490,7 +497,41 @@ export const ICON_NAMES = [
 ] as const;
 export type IconName = (typeof ICON_NAMES)[number];
 
-export const LINEART_NAMES = ['speed', 'mobile', 'security', 'cms', 'growth', 'commerce', 'globe', 'layers'] as const;
+export const LINEART_NAMES = [
+  'speed',
+  'mobile',
+  'security',
+  'cms',
+  'growth',
+  'commerce',
+  'globe',
+  'layers',
+  'auth',
+  'key',
+  'car',
+  'rocket',
+  'chat',
+  'analytics',
+  'cloud',
+  'code',
+  'payment',
+  'calendar',
+  'search',
+  'idea',
+  'team',
+  'mail',
+  'location',
+  'media',
+  'database',
+  'settings',
+  'marketing',
+  'health',
+  'education',
+  'delivery',
+  'travel',
+  'home',
+  'ai',
+] as const;
 export type LineArtName = (typeof LINEART_NAMES)[number];
 
 // ---------- Blocks ----------
@@ -635,6 +676,8 @@ export interface DeckTheme {
   fonts?: { display?: string; body?: string };
   /** Background scenes uploaded as HTML for this deck (slides pick one with scene.preset 'custom'). */
   scenes?: CustomScene[];
+  /** The deck's own line drawings (Line art → Make your own); elements keep a copy in `LineArtElement.art`. */
+  arts?: import('./lineart').CustomArt[];
   /** The brand kit last applied (brand kits library); its colors show as swatches in the color pickers. */
   brandKit?: { id: string; name: string; colors: string[] };
 }

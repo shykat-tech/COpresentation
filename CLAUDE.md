@@ -37,7 +37,8 @@ e-commerce), with **design services** as optional add-ons.
     fill (`--sel-fill`), edit-bar tools are ghost buttons; blue (`--ui-primary`) only for primary actions (Present, Insert,
     `.primary-btn`), switches and focus; the canvas selection frame is `--ui-select`. Rail, drawer, search and sliders
     are styled in "EDITOR · FRONTLINE"; every dropdown (`select.field`) and slider (`.ui-range`) in
-    "CONTROLS · PRO" at the very end (over the older "SELECTS"): plain and neutral, no gradients / glow / blur: flat
+    "CONTROLS · PRO" at the very end (the deck drawer's panes are restyled in "DECK PANE · CLEAN": translucent wells, ghost buttons, grouped
+    lists split by hairlines, transition tiles = slide A → B) (over the older "SELECTS"): plain and neutral, no gradients / glow / blur: flat
     bordered field + one chevron, a solid list with a plain check (`appearance: base-select` browsers); thin track,
     fill in the text color, small white handle; blue only for keyboard focus. The top bar sits over the canvas column only (inside `.stage-col`; labels drop by
     container query). The edit bar stays on one line (up to the canvas column's width): `fit` in EditBar steps through
@@ -206,7 +207,11 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   edges over its 24px padding (scale follows the slide's place and size every frame), so toggling them never moves the slide.
 - **Image crop**: `ImageElement.crop` {x, y (focus 0–1), zoom ≥ 1}: the picture fills its layout frame (cover) and
   zooms around the focus point (`cropStyle` in `Mockup.tsx`, plain CSS so exports match). `CropOverlay.tsx` = crop
-  mode (drag to move, wheel / edit-bar slider to zoom, faded overflow). A new picture clears the crop.
+  mode (drag to move, wheel or a corner handle to zoom (opposite corner stays), faded overflow, thirds); keys in
+  SlideView: arrows move 1% (Shift 10%), + / − zoom, 0 resets; edit bar `CropControls`: zoom slider ± buttons and exact %,
+  X / Y %, Position pop-up (9 points, zoom steps). A new picture clears the crop.
+- **Add image** buttons (`OptImg` "+ Logo" / "+ Award image", empty gallery slots) open the file picker straight away
+  (`pickImage` + `imageSrc` in lib/images.ts: Storage upload, inline data URL without it).
 - **Rich text**: `TextElement.rich` = limited HTML for part-of-text formatting (b/i/u/s/mark/br + span color /
   background), always passed through `sanitizeRich` (`packages/shared/src/rich.ts`, no DOM). `value` stays the
   plain text everyone else reads/writes; `richFor()` ignores `rich` once its text no longer equals `value`.
@@ -226,9 +231,23 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   `window.scene` (colors, sliders, pointer, `rgb()`), a `scene` event and `--scene-a/b/bg`, updated by postMessage.
   Thumbnails use a CSS still; a missing scene draws as aurora; `deckSummary` blanks the html; the export keeps used ones. `mouse` = pointer response. Retired presets (orbs, arc,
   contours, halftone, beams, chrome, particles, glass, terrain, fluid) load as the closest current one (`normalizeDeck`).
+- **Line art**: `LineArtElement` {name: one of `LINEART_NAMES` (33 built-ins drawn in `LineArt.tsx`, 200×200, layered
+  compositions from helpers R / C / E / SPARK / GEAR; each part has a tone: line, soft, accent, dash, glass (a near-solid
+  panel in the slide's color: `panel()` = glass + outline), tint (accent wash), dot (glowing accent dot); CSS "line art
+  tones"; lines draw in on premium slides, the rest fade in; labels `LINEART_LABELS`; no orbit circle), art?: `CustomArt`}. Insert → Line art adds one. Selecting one opens its options in the
+  right panel (SlideView `onArtSelect` → DeckEditor `artSel` → SlidePanel section "Line art" = `LineArtPanel.tsx`; the edit bar
+  only has a button naming the drawing that reveals it): picture grid (built-ins + `deck.theme.arts`) + "Make your own…" (`LineArtDialog.tsx`: describe → `POST
+  /ai/lineart` (`AiService.lineArt`, system `LINEART_RULES`), paste / upload SVG, Copy prompt = `lineArtPrompt()`). Own
+  drawings are stored as path data only (shared `lineart.ts`: `parseArtSvg` turns any SVG's path / line / polyline / polygon /
+  rect / circle / ellipse into `{d, tone}` (class="soft|dash|glass|tint|dot|accent"; filled shapes → glass / tint), `cleanPathData` allows commands + numbers only; `artSvg` back to SVG); the element
+  keeps a copy (`art`) so it travels with copy / paste and the export; own colors per drawing: `LineArtElement.colors` {line, accent} (hex; unset =
+  the slide's) and `weight` (0.5–3, `--la-w`), set in the panel's `ArtColors` (ControlPanel.tsx); line weight follows the viewBox (`--la-k`).
 - **Transitions**: `deck.theme.transition` {kind, duration, continuous}; `slide.transition` overrides the kind.
 - **Audience settings**: relationship new|existing|retainer → presets for intro
-  (long = brandHero + about, short = brandHero, custom, off), clientele, awards. Services tech|design
+  (long = brandHero + about, short = brandHero, custom, off), clientele, awards.
+  Clientele slide (editor-only pills on the slide, stored in content like `logoStyle`): `logoSize` (0.5–2, CSS
+  `--logo-k` scales logos, names and tiles) and `logoGroups` = 'together' (deck shows both: one wall, no group labels;
+  paths stay `international.i` / `local.i`, + Add client adds to international). Services tech|design
   toggle service-specific slides.
 - **References**: items carry url, siteName, siteType, section, service, addedBy, tier
   (primary on slide; secondary/tertiary in the "More references" drawer). Slide refs are built by `refContent()`
@@ -284,7 +303,10 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
 - **Dialogs & errors**: every modal / sheet (`.modal` + `.modal-head` / `.modal-body` / `.scene-code-foot`, `.app-dialog`, shortcuts,
   find, version history `.drawer`, library `.picker`, palette) takes its look from globals.css "DIALOGS · CLEAN PRO" (the last
   section): one flat `--ui-panel` surface, hairline border, radius 12, 15px title + muted line, small ghost close, 32px
-  buttons. A new dialog: use those classes. `lib/dialog.tsx` = `notify()` / `await confirmDialog()` (modal, `DialogHost` in
+  buttons. A new dialog: use those classes. Dialogs, dropdown lists (`::picker(select)`), menus and edit-bar pop-ups
+  (`.box-controls`) are frosted glass ("GLASS POP-UPS", `--pop-glass` / `--pop-blur`): the blur is on a `::before` layer
+  so fixed pop-ups inside still position against the window; backdrops dim by color and boxes enter by transform only
+  (opacity < 1 or a filter on an ancestor turns the blur off). `lib/dialog.tsx` = `notify()` / `await confirmDialog()` (modal, `DialogHost` in
   `app/layout.tsx`); never `window.confirm` / `alert` or inline AI errors. Claude API failures (out of credits, bad key,
   overloaded…) become readable messages via `claudeError` / the global `ClaudeErrorFilter` (`api/src/ai/claude-errors.ts`).
 - **Autosave**: slide edits commit after 500ms, DeckEditor queues one PUT at a time (600ms debounce); flush before

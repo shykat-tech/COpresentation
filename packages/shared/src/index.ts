@@ -14,3 +14,4 @@ export * from './find';
 export * from './embed';
 export * from './collab';
 export * from './client';
+export * from './lineart';

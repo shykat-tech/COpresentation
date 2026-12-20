@@ -1,5 +1,5 @@
 import { Body, Controller, Post } from '@nestjs/common';
-import { AiService, EditElementRequest, EditSlideRequest, FindScreenRequest, SceneRequest } from './ai.service';
+import { AiService, EditElementRequest, EditSlideRequest, FindScreenRequest, LineArtRequest, SceneRequest } from './ai.service';
 
 @Controller('ai')
 export class AiController {
@@ -26,5 +26,11 @@ export class AiController {
   @Post('scene')
   async scene(@Body() body: SceneRequest) {
     return this.ai.scene(body);
+  }
+
+  /** Draw or change a line-art illustration from a description (SVG, reduced to safe path data). */
+  @Post('lineart')
+  async lineArt(@Body() body: LineArtRequest) {
+    return this.ai.lineArt(body);
   }
 }

@@ -51,6 +51,7 @@ import { exportDeckHtml } from '@/lib/exportDeck';
 import { AddSlideDialog } from './AddSlideDialog';
 import { SlidePanel } from './ControlPanel';
 import { DeckRail } from './DeckRail';
+import type { ArtSelection } from './LineArtPanel';
 import { StageAmbient } from './StageAmbient';
 import { SETTINGS, SettingsSearch, type SearchItem, type SettingPlace } from './SettingsSearch';
 import type { DeckTab } from './ControlPanel';
@@ -160,6 +161,8 @@ export function DeckEditor({ deckId }: { deckId: string }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [dlMenu, setDlMenu] = useState(false);
   const [rightOpen, setRightOpen] = useState(true);
+  /** The line drawing selected on the canvas (its options show in the right panel). */
+  const [artSel, setArtSel] = useState<ArtSelection | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   /**
    * Bring a setting to the front: open its deck drawer tab (or the slide inspector), scroll it into view and
@@ -198,6 +201,12 @@ export function DeckEditor({ deckId }: { deckId: string }) {
     },
     [setDeckTab],
   );
+  // Selecting a line drawing opens its options in the right panel.
+  const artPath = artSel?.path ?? null;
+  useEffect(() => {
+    if (artPath) reveal({ slide: true, setting: 'line-art' }, false);
+  }, [artPath, reveal]);
+
   const [adding, setAdding] = useState(false);
   /** The template picker was opened from the + between two slides: the new slide goes at this index. */
   const [addAt, setAddAt] = useState<number | null>(null);
@@ -616,6 +625,8 @@ export function DeckEditor({ deckId }: { deckId: string }) {
             }))
           }
           onScene={(scene) => patchSlideById(current.id, { scene })}
+          onArtSelect={setArtSel}
+          onShowArt={() => reveal({ slide: true, setting: 'line-art' }, false)}
           onBackgroundSelect={() => reveal({ slide: true, setting: 'scene' }, false)}
         />
       )}
@@ -1014,6 +1025,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
             onDeck={persist}
             onDuplicate={() => duplicateSlide(current.id)}
             onDelete={() => deleteSlide(current.id)}
+            art={artSel}
           />
         )}
       </main>

@@ -5,6 +5,7 @@ import { GALLERY_SLOTS, type GalleryLayout, type ImageElement, type TextElement 
 import { useSlide } from '../context';
 import { cls, Img, Mark, T } from '../elements';
 import { layoutOf } from '../layouts';
+import { imageSrc, pickImage } from '@/lib/images';
 import { Wordmark } from './intro';
 
 /** Case study cover: project name, client, what we did, and a hero image, in one of four layouts. */
@@ -70,11 +71,16 @@ export function CaseGallery() {
     select(null);
   };
 
+  /** An empty slot: straight to the file picker, the picture lands in that slot. */
   const addAt = (i: number) => {
     const next = [...images];
     while (next.length <= i) next.push(empty(`Image ${next.length + 1}`));
     update('images', next);
     select(`images.${i}`);
+    void pickImage().then(async (file) => {
+      if (!file) return;
+      update(`images.${i}`, { ...next[i], src: await imageSrc(file) });
+    });
   };
 
   return (

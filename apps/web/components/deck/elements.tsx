@@ -51,6 +51,7 @@ import type {
 import { useSlide } from './context';
 import { LineArt } from './LineArt';
 import { Mockup, cropStyle } from './Mockup';
+import { imageSrc, pickImage } from '@/lib/images';
 
 export const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ');
 
@@ -463,19 +464,32 @@ export function Img({
 export function OptImg({ p, className, addLabel = 'Add image' }: { p: string; className?: string; addLabel?: string }) {
   const ctx = useSlide();
   const el = ctx.get<ImageElement>(p);
+  const [busy, setBusy] = useState(false);
   if (el?.kind === 'image' && el.src) return <Img p={p} className={className} />;
   if (!ctx.editable) return null;
   return (
     <button
       type="button"
-      className={cls('add-img', ctx.selectedPath === p && 'is-selected')}
+      className={cls('add-img', ctx.selectedPath === p && 'is-selected', busy && 'is-busy')}
+      disabled={busy}
       onClick={(e) => {
         e.stopPropagation();
-        if (!el) ctx.update(p, { kind: 'image', src: '', alt: '', frame: 'none' });
+        const blank: ImageElement = el?.kind === 'image' ? el : { kind: 'image', src: '', alt: '', frame: 'none' };
+        if (!el) ctx.update(p, blank);
         ctx.select(p);
+        // Straight to the file picker: the picture lands in this slot.
+        void pickImage().then(async (file) => {
+          if (!file) return;
+          setBusy(true);
+          try {
+            ctx.update(p, { ...blank, src: await imageSrc(file), crop: undefined });
+          } finally {
+            setBusy(false);
+          }
+        });
       }}
     >
-      + {addLabel}
+      {busy ? 'Uploading…' : `+ ${addLabel}`}
     </button>
   );
 }
@@ -538,7 +552,7 @@ export function Art({ p, className }: { p: string; className?: string }) {
   if (!el || el.kind !== 'lineart') return null;
   return (
     <Selectable p={p} el={el} className={cls('el-lineart', className)}>
-      <LineArt name={el.name} />
+      <LineArt name={el.name} art={el.art} line={el.colors?.line} accent={el.colors?.accent} weight={el.weight} />
     </Selectable>
   );
 }

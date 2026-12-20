@@ -9,7 +9,10 @@ import {
   ICON_NAMES,
   IconName,
   LINEART_NAMES,
+  LINEART_RULES,
   TextStyle,
+  artSvg,
+  parseArtSvg,
   isElement,
   sceneOf,
 } from '@pm-deck/shared';
@@ -109,6 +112,13 @@ Rules:
 - icon: "name" must be one of: ${ICON_NAMES.join(', ')}.
 - lineart: "name" must be one of: ${LINEART_NAMES.join(', ')}.
 - image: you may change "alt", "frame" (none, or a photo scene: ${DEVICE_SCENES.map((d) => `scene:${d.id} = ${d.label}`).join(', ')}) and "href". Keep "src" unless the user gives a new image URL.`;
+
+export interface LineArtRequest {
+  /** What the drawing should show, e.g. "a secure sign-in". */
+  prompt: string;
+  /** The current drawing as SVG: set = change it rather than start over. */
+  svg?: string;
+}
 
 export interface SceneRequest {
   /** What the PM wants, e.g. "slow liquid gold waves". */
@@ -505,6 +515,31 @@ Return ONLY JSON: {"index": <number>, "label": "<2-5 word section name, e.g. Imm
     return { html, name };
   }
 
+  /** Draw (or change) a line-art illustration: Claude writes SVG, kept only as safe path data. */
+  async lineArt(req: LineArtRequest): Promise<{ svg: string; name: string }> {
+    const prompt = req?.prompt?.trim();
+    if (!prompt) throw new BadRequestException('Describe the drawing you want');
+    const current = typeof req.svg === 'string' && req.svg.trim() ? req.svg.slice(0, 60_000) : '';
+    const msg = await this.anthropic.messages.create({
+      model: this.model,
+      max_tokens: 8000,
+      system: LINEART_RULES,
+      messages: [
+        {
+          role: 'user',
+          content: current
+            ? `Here is the current drawing:\n\n${current}\n\nChange it: ${prompt.slice(0, 1000)}\nKeep what wasn't asked to change. Return the whole SVG.`
+            : `The drawing: ${prompt.slice(0, 1000)}`,
+        },
+      ],
+    });
+    if (msg.stop_reason === 'max_tokens') throw new BadRequestException('The drawing came out too long; try a simpler idea');
+    const text = msg.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
+    const art = parseArtSvg(text, 'AI drawing');
+    if (!art) throw new BadRequestException('Claude did not return a drawing. Try describing it differently.');
+    return { svg: artSvg(art), name: art.name };
+  }
+
   private parse(text: string): unknown {
     const start = text.indexOf('{');
     const end = text.lastIndexOf('}');
@@ -548,10 +583,12 @@ Return ONLY JSON: {"index": <number>, "label": "<2-5 word section name, e.g. Imm
         return (ICON_NAMES as readonly string[]).includes(r.name as string)
           ? { ...original, name: r.name as IconName }
           : original;
-      case 'lineart':
-        return (LINEART_NAMES as readonly string[]).includes(r.name as string)
-          ? { ...original, name: r.name as (typeof LINEART_NAMES)[number] }
-          : original;
+      case 'lineart': {
+        if (!(LINEART_NAMES as readonly string[]).includes(r.name as string) || r.name === original.name) return original;
+        // A built-in drawing picked: the PM's own one (if any) makes way for it.
+        const { art: _own, ...rest } = original;
+        return { ...rest, name: r.name as (typeof LINEART_NAMES)[number] };
+      }
       case 'image': {
         const frame =
           r.frame === 'none' || sceneOf(r.frame as string, original.mockup)

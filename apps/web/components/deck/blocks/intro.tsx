@@ -163,52 +163,100 @@ export function BrandHero() {
 
 type Client = { name: TextElement; logo: ImageElement };
 
+/** Logo size on the clientele slide (content `logoSize`, 1 = the template's): steps of the − / + buttons. */
+const LOGO_SIZES = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2];
+
 export function Clientele() {
   const { deck, get, update, editable } = useSlide();
   const mode = deck.settings.clientele;
   const logoStyle = (get<string>('logoStyle') as string | undefined) ?? 'mono';
+  const rawSize = Number(get<number>('logoSize') ?? 1);
+  const logoSize = Number.isFinite(rawSize) ? Math.min(2, Math.max(0.5, rawSize)) : 1;
+  // Both groups in one wall (content `logoGroups` = 'together'), only when the deck shows both.
+  const together = mode === 'both' && get<string>('logoGroups') === 'together';
   const groups: { key: 'local' | 'international'; label: string }[] = [];
   if (mode === 'both' || mode === 'international') groups.push({ key: 'international', label: 'deco.intlLabel' });
   if (mode === 'both' || mode === 'local') groups.push({ key: 'local', label: 'deco.localLabel' });
+  const walls: { id: string; label?: string; addTo: 'local' | 'international'; keys: ('local' | 'international')[] }[] = together
+    ? [{ id: 'all', addTo: 'international', keys: groups.map((g) => g.key) }]
+    : groups.map((g) => ({ id: g.key, label: g.label, addTo: g.key, keys: [g.key] }));
+  const listOf = (key: 'local' | 'international') => ((get<ContentNode[]>(key) ?? []) as unknown) as Client[];
+  const step = (dir: 1 | -1) => {
+    const i = LOGO_SIZES.findIndex((v) => v >= logoSize - 0.001);
+    const at = i < 0 ? LOGO_SIZES.length - 1 : LOGO_SIZES[i] > logoSize + 0.001 && dir > 0 ? i - 1 : i;
+    update('logoSize', LOGO_SIZES[Math.min(LOGO_SIZES.length - 1, Math.max(0, at + dir))]);
+  };
   return (
-    <div className={cls('b-clientele', `logos-${logoStyle}`)}>
+    <div
+      className={cls('b-clientele', `logos-${logoStyle}`, together && 'is-together')}
+      style={logoSize !== 1 ? ({ '--logo-k': logoSize } as React.CSSProperties) : undefined}
+    >
       <div className="clientele-head">
         <div className="stagger">
           <T p="title" as="h2" className="display" />
           <T p="subtitle" className="lead" />
         </div>
         {editable && (
-          <div className="inline-seg" onClick={(e) => e.stopPropagation()}>
-            <span>Logos</span>
-            {(['mono', 'original'] as const).map((v) => (
-              <button key={v} type="button" className={cls(logoStyle === v && 'on')} onClick={() => update('logoStyle', v)}>
-                {v === 'mono' ? 'Monochrome' : 'Original colors'}
+          <div className="clientele-tools" onClick={(e) => e.stopPropagation()}>
+            <div className="inline-seg">
+              <span>Logos</span>
+              {(['mono', 'original'] as const).map((v) => (
+                <button key={v} type="button" className={cls(logoStyle === v && 'on')} onClick={() => update('logoStyle', v)}>
+                  {v === 'mono' ? 'Monochrome' : 'Original colors'}
+                </button>
+              ))}
+            </div>
+            <div className="inline-seg" title="Size of every logo on this slide">
+              <span>Size</span>
+              <button type="button" onClick={() => step(-1)} disabled={logoSize <= 0.5} aria-label="Smaller logos">
+                −
               </button>
-            ))}
+              <button type="button" className="seg-num" onClick={() => update('logoSize', 1)} title="Back to 100%">
+                {Math.round(logoSize * 100)}%
+              </button>
+              <button type="button" onClick={() => step(1)} disabled={logoSize >= 2} aria-label="Bigger logos">
+                +
+              </button>
+            </div>
+            {mode === 'both' && (
+              <div className="inline-seg" title="International and local clients: two groups, or one wall">
+                <span>Groups</span>
+                {(['split', 'together'] as const).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    className={cls((v === 'together') === together && 'on')}
+                    onClick={() => update('logoGroups', v)}
+                  >
+                    {v === 'split' ? 'Separate' : 'Together'}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>
-      {groups.map((g) => {
-        const list = ((get<ContentNode[]>(g.key) ?? []) as unknown) as Client[];
+      {walls.map((w) => {
+        const tiles = w.keys.flatMap((key) => listOf(key).map((c, i) => ({ key, i, c })));
         return (
-          <section key={g.key} className="client-group">
-            <T p={g.label} as="h3" className="eyebrow" />
+          <section key={w.id} className="client-group">
+            {w.label && <T p={w.label} as="h3" className="eyebrow" />}
             <div className="logo-wall stagger">
-              {list.map((c, i) => (
-                <div key={i} className={cls('logo-tile', c.logo?.src && 'has-logo')}>
+              {tiles.map(({ key, i, c }) => (
+                <div key={`${key}.${i}`} className={cls('logo-tile', c.logo?.src && 'has-logo')}>
                   {c.logo?.src ? (
-                    <Img p={`${g.key}.${i}.logo`} className="logo-img" />
+                    <Img p={`${key}.${i}.logo`} className="logo-img" />
                   ) : (
-                    <T p={`${g.key}.${i}.name`} className="logo-name" />
+                    <T p={`${key}.${i}.name`} className="logo-name" />
                   )}
                   {editable && (
                     <div className="tile-tools" onClick={(e) => e.stopPropagation()}>
-                      {!c.logo?.src && <OptImg p={`${g.key}.${i}.logo`} addLabel="Logo" />}
+                      {!c.logo?.src && <OptImg p={`${key}.${i}.logo`} addLabel="Logo" />}
                       <button
                         type="button"
                         className="tile-x"
                         aria-label="Remove client"
-                        onClick={() => update(g.key, list.filter((_, j) => j !== i) as unknown as ContentNode)}
+                        onClick={() => update(key, listOf(key).filter((_, j) => j !== i) as unknown as ContentNode)}
                       >
                         <X size={12} />
                       </button>
@@ -222,8 +270,8 @@ export function Clientele() {
                   className="logo-tile add-tile"
                   onClick={(e) => {
                     e.stopPropagation();
-                    update(g.key, [
-                      ...list,
+                    update(w.addTo, [
+                      ...listOf(w.addTo),
                       { name: { kind: 'text', role: 'label', value: 'New client' }, logo: emptyImage('Client logo') },
                     ] as unknown as ContentNode);
                   }}

@@ -16604,3 +16604,1232 @@ select.field.select:focus-visible,
 .picker > :last-child {
   margin-bottom: 20px;
 }
+
+/* =========================================================================
+   GLASS POP-UPS: dialogs, dropdowns, menus and edit-bar pop-ups are frosted glass over what's behind them.
+   The blur sits on a ::before layer, not on the box itself: backdrop-filter on the box would make it the
+   containing block of the fixed pop-ups opened inside it (color pickers…). Boxes that scroll themselves
+   (shortcuts, library picker, mockup pop-up) blur directly, a layer would scroll away. Nothing between them
+   and the page may be a "backdrop root" (opacity < 1, filter, backdrop-filter), so the backdrops dim with
+   their color and the boxes enter with a transform only.
+   ========================================================================= */
+:root {
+  --pop-glass: rgb(30 30 34 / 0.66);
+  --pop-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0) 120px);
+  --pop-line: rgb(255 255 255 / 0.12);
+  --pop-hi: inset 0 1px 0 rgb(255 255 255 / 0.07);
+  --pop-blur: blur(28px) saturate(1.7);
+}
+[data-theme='light'] {
+  --pop-glass: rgb(252 252 251 / 0.7);
+  --pop-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.6), rgb(255 255 255 / 0) 120px);
+  --pop-line: rgb(0 0 0 / 0.1);
+  --pop-hi: inset 0 1px 0 rgb(255 255 255 / 0.85);
+}
+.modal-backdrop,
+.drawer-backdrop,
+.palette-backdrop {
+  background: rgb(0 0 0 / calc(0.42 * var(--shade)));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  animation: dim-in 0.16s ease both;
+}
+[data-theme='light'] .modal-backdrop,
+[data-theme='light'] .drawer-backdrop,
+[data-theme='light'] .palette-backdrop {
+  background: rgb(24 24 28 / 0.14);
+}
+@keyframes dim-in {
+  from {
+    background-color: transparent;
+  }
+}
+.modal,
+.palette,
+.find-panel,
+.drawer,
+.box-controls,
+.menu,
+.shortcuts,
+.picker {
+  border-color: var(--pop-line);
+  background: var(--pop-sheen), var(--pop-glass);
+  box-shadow: var(--pop-hi), var(--dlg-shadow, 0 16px 40px -12px rgb(0 0 0 / calc(0.6 * var(--shade))));
+}
+.modal,
+.palette,
+.find-panel,
+.drawer,
+.box-controls,
+.menu {
+  isolation: isolate;
+  background: var(--pop-sheen);
+}
+.modal,
+.palette {
+  position: relative;
+}
+.modal::before,
+.palette::before,
+.find-panel::before,
+.drawer::before,
+.box-controls::before,
+.menu::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--pop-glass);
+  -webkit-backdrop-filter: var(--pop-blur);
+  backdrop-filter: var(--pop-blur);
+  pointer-events: none;
+}
+.shortcuts,
+.picker,
+.pop-panel.mockup-pop-panel {
+  -webkit-backdrop-filter: var(--pop-blur);
+  backdrop-filter: var(--pop-blur);
+}
+.pop-panel.mockup-pop-panel {
+  background: var(--pop-sheen), var(--pop-glass);
+}
+.pop-panel.mockup-pop-panel::before {
+  content: none;
+}
+.shortcuts > header,
+.picker > .lib-detail-head {
+  background: transparent;
+}
+/* enter with a transform only (opacity < 1 would switch the blur off while it plays) */
+.modal,
+.shortcuts,
+.picker,
+.find-panel {
+  animation: glass-in 0.18s var(--ease) both;
+}
+.menu.ctx-menu {
+  animation: glass-pop 0.12s ease-out both;
+}
+.drawer {
+  animation: glass-slide 0.22s var(--ease) both;
+}
+@keyframes glass-in {
+  from {
+    transform: translateY(6px) scale(0.985);
+  }
+}
+@keyframes glass-pop {
+  from {
+    transform: scale(0.97);
+  }
+}
+@keyframes glass-slide {
+  from {
+    transform: translateX(24px);
+  }
+}
+/* fields inside glass read as inset wells */
+:is(.modal, .drawer, .find-panel, .palette) :is(.field, textarea, input[type='text'], input[type='search'], input:not([type])) {
+  background-color: rgb(var(--tint) / 0.05);
+}
+[data-theme='light'] :is(.modal, .drawer, .find-panel, .palette) :is(.field, textarea, input[type='text'], input[type='search'], input:not([type])) {
+  background-color: rgb(255 255 255 / 0.7);
+}
+/* dropdown lists: the same glass */
+@supports (appearance: base-select) {
+  select.field::picker(select),
+  .setting-grid select::picker(select) {
+    border-color: var(--pop-line);
+    background: var(--pop-sheen), var(--pop-glass);
+    -webkit-backdrop-filter: var(--pop-blur);
+    backdrop-filter: var(--pop-blur);
+    box-shadow: var(--pop-hi), 0 12px 32px -8px rgb(0 0 0 / calc(0.5 * var(--shade) + 0.06));
+  }
+}
+
+/* ---- crop mode: corner handles on the whole picture, granular controls in the edit bar ---- */
+.crop-handle {
+  position: absolute;
+  z-index: 2;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 2px;
+  border: 1.5px solid var(--ui-select, #3b82f6);
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  touch-action: none;
+}
+.crop-handle.is-nw,
+.crop-handle.is-se {
+  cursor: nwse-resize;
+}
+.crop-handle.is-ne,
+.crop-handle.is-sw {
+  cursor: nesw-resize;
+}
+.crop-ghost {
+  outline: 1px dashed rgb(255 255 255 / 0.6);
+}
+.crop-controls {
+  gap: 6px;
+}
+.crop-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.crop-zoom .ui-range {
+  width: 96px;
+  margin: 0 4px;
+}
+.crop-num {
+  gap: 3px;
+  height: 28px;
+  padding: 0 6px 0 8px;
+  border-color: var(--ui-line-strong);
+  background: var(--ui-field);
+  color: var(--ui-muted);
+}
+.crop-num:focus-within {
+  border-color: var(--ui-primary);
+}
+.crop-num input[type='number'] {
+  width: 38px;
+  color: var(--ui-fg);
+  text-align: right;
+  -moz-appearance: textfield;
+}
+.crop-num input::-webkit-inner-spin-button,
+.crop-num input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.crop-num b {
+  font-weight: 500;
+  font-size: 11px;
+}
+.crop-pop .pop-panel {
+  min-width: 0;
+  width: 212px;
+  gap: 6px;
+}
+.crop-pop .pop-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ui-muted);
+}
+.crop-points {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 3px;
+  height: 108px;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid var(--ui-line);
+  background: rgb(var(--tint) / 0.04);
+}
+.crop-points button {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  cursor: pointer;
+}
+.crop-points button i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(var(--tint) / 0.3);
+}
+.crop-points button:hover {
+  background: rgb(var(--tint) / 0.08);
+}
+.crop-points button.on {
+  background: var(--sel-fill, rgb(var(--tint) / 0.1));
+}
+.crop-points button.on i {
+  width: 8px;
+  height: 8px;
+  background: var(--ui-fg);
+}
+.crop-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+.crop-steps .tog {
+  height: 26px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- clientele: logo size (content logoSize → --logo-k) and both groups in one wall ---- */
+.clientele-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.inline-seg button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.inline-seg .seg-num {
+  min-width: 46px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+.b-clientele .logo-img {
+  max-width: calc(11cqw * var(--logo-k, 1));
+}
+.b-clientele .logo-img .mock-screen {
+  height: calc(6cqh * var(--logo-k, 1));
+  min-height: calc(34px * var(--logo-k, 1));
+}
+.b-clientele .logo-img .mock-none .mock-img {
+  max-height: calc(7cqh * var(--logo-k, 1));
+}
+.b-clientele.layout-open .logo-img .mock-none .mock-img,
+.layout-open .b-clientele .logo-img .mock-none .mock-img {
+  max-height: calc(6cqh * var(--logo-k, 1));
+}
+.b-clientele .logo-name {
+  font-size: calc(var(--fs) * var(--ts, 1) * var(--logo-k, 1));
+}
+.b-clientele .logo-tile {
+  min-height: calc(9cqh * var(--logo-k, 1));
+}
+.b-clientele.is-together .client-group {
+  margin-top: 4cqh;
+}
+.b-clientele.is-together .logo-wall {
+  margin-top: 0;
+}
+@container (max-width: 720px) {
+  .b-clientele .logo-img {
+    max-width: calc(120px * var(--logo-k, 1));
+  }
+}
+
+/* ---- awards · list: one table. The rows share the columns (subgrid), so a resized award image widens the picture
+   column for every row and the names, years and categories stay aligned; every row has the same height. ---- */
+@container (min-width: 720px) {
+  .layout-list .b-awards .award-grid {
+    grid-template-columns: [media] minmax(5cqw, auto) [org] minmax(0, 1.25fr) [year] minmax(0, 0.45fr) [title] minmax(0, 1.5fr);
+    column-gap: 0;
+    row-gap: 0;
+    margin-top: 3cqh;
+  }
+  .layout-list .b-awards .award-row {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: center;
+    column-gap: 2.6cqw;
+    min-height: 8.6cqh;
+    padding: 1cqh 0;
+  }
+  .layout-list .b-awards .award-row .award-text {
+    display: contents;
+  }
+  .layout-list .b-awards .award-row .award-media {
+    grid-column: media;
+    width: auto;
+    min-width: 5cqw;
+    height: 6.6cqh;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .layout-list .b-awards .award-row:not(.has-img) .award-media {
+    height: 6.6cqh;
+  }
+  .layout-list .b-awards .award-row .award-media:has(> .el-image.has-bw) {
+    height: auto;
+  }
+  .layout-list .b-awards .award-row .award-media .el-image {
+    margin: 0;
+  }
+  .layout-list .b-awards .award-row .award-media .mock-img {
+    object-position: center;
+  }
+  .layout-list .b-awards .award-row .award-media .add-img {
+    margin: 0;
+    white-space: nowrap;
+  }
+  .layout-list .b-awards .award-row .award-org {
+    grid-column: org;
+    --fs: clamp(15px, 1.5cqw, 28px);
+  }
+  .layout-list .b-awards .award-row .award-year {
+    grid-column: year;
+    font-variant-numeric: tabular-nums;
+  }
+  .layout-list .b-awards .award-row .award-title {
+    grid-column: title;
+    margin: 0 !important;
+    color: color-mix(in srgb, var(--fg) 82%, transparent);
+  }
+  /* "+ Add award": a slim row under the list, not a big empty box */
+  .layout-list .b-awards .award-grid > .add-tile {
+    grid-column: 1 / -1;
+    min-height: 0;
+    margin-top: 1cqh;
+    padding: 0.9cqh 1cqw;
+    border-radius: 8px;
+    font-size: 12px;
+  }
+}
+
+/* ---- line art: picker (edit bar) and "Make your own" dialog ---- */
+.art-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.art-tile {
+  --fg: var(--ui-fg);
+  --accent: var(--ui-primary);
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: rgb(var(--tint) / 0.04);
+  color: var(--ui-soft);
+  font-size: 11px;
+  cursor: pointer;
+}
+.art-tile:hover {
+  background: rgb(var(--tint) / 0.08);
+  color: var(--ui-fg);
+}
+.art-tile.on {
+  border-color: var(--ui-line-strong);
+  background: var(--sel-fill, rgb(var(--tint) / 0.1));
+  color: var(--ui-fg);
+}
+.art-tile .lineart {
+  width: 52px;
+  height: 52px;
+}
+.art-tile .lineart path {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.25;
+}
+.art-tile span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.art-make {
+  justify-content: center;
+}
+.modal.art-dialog {
+  width: min(980px, 100%);
+}
+.art-dialog-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 20px;
+  padding-top: 16px;
+}
+.art-dialog-edit,
+.art-dialog-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+textarea.field.scene-code-src.art-src {
+  min-height: 300px;
+}
+.art-preview {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 10px;
+  background: radial-gradient(120% 90% at 30% 20%, #23232b, #111115);
+  box-shadow: 0 0 0 1px var(--ui-line);
+  color: rgb(255 255 255 / 0.4);
+  font-size: 12px;
+}
+.art-preview-art {
+  width: 62%;
+}
+@media (max-width: 860px) {
+  .art-dialog-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ins-lineart::before {
+  content: '';
+  width: 20px;
+  height: 15px;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  background:
+    linear-gradient(currentColor, currentColor) 3px 3px / 7px 1.5px no-repeat,
+    linear-gradient(currentColor, currentColor) 3px 8px / 11px 1.5px no-repeat;
+  opacity: 0.9;
+}
+/* an open edit-bar pop-up sits above Ask AI and the canvas tools */
+.editbar-slot:has(details[open]) {
+  z-index: 40;
+}
+/* own drawings in another viewBox keep the built-ins' line weight (--la-k = viewBox width / 200) */
+.lineart path {
+  stroke-width: calc(1.1 * var(--la-k, 1) * var(--la-w, 1));
+}
+.lineart .la-accent {
+  stroke-width: calc(1.4 * var(--la-k, 1) * var(--la-w, 1));
+}
+
+/* ---- line art tones (LineArt.tsx): soft lines, dashed connectors, glass panels, accent washes, glowing dots ---- */
+.lineart .la-soft {
+  opacity: 0.42;
+}
+.lineart .la-dash {
+  stroke-dasharray: 3 4;
+  opacity: 0.5;
+}
+.lineart .la-glass {
+  fill: color-mix(in srgb, var(--fg) 6%, transparent);
+  stroke: none;
+  opacity: 1;
+}
+.lineart .la-tint {
+  fill: color-mix(in srgb, var(--accent) 16%, transparent);
+  stroke: none;
+  opacity: 1;
+}
+.lineart .la-dot {
+  fill: var(--accent);
+  stroke: none;
+  opacity: 1;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--accent) 70%, transparent));
+}
+.lineart.is-own .la-dot,
+.lineart.is-own .la-glass,
+.lineart.is-own .la-tint {
+  stroke-width: 0;
+}
+/* premium: lines draw in quicker one after another; fills, dots and dashes fade in */
+.lvl-premium .lineart path,
+.lvl-immersive .lineart path {
+  animation-delay: calc(var(--i, 0) * 0.07s + 0.2s);
+}
+.lvl-premium .lineart :is(.la-glass, .la-tint, .la-dot, .la-dash),
+.lvl-immersive .lineart :is(.la-glass, .la-tint, .la-dot, .la-dash) {
+  stroke-dashoffset: 0;
+  animation: la-fade 0.9s var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 0.05s + 0.15s);
+}
+.lvl-premium .lineart .la-dash,
+.lvl-immersive .lineart .la-dash {
+  stroke-dasharray: 3 4;
+}
+.lvl-premium .lineart :is(.la-glass, .la-tint, .la-dot),
+.lvl-immersive .lineart :is(.la-glass, .la-tint, .la-dot) {
+  stroke-dasharray: none;
+}
+@keyframes la-fade {
+  from {
+    opacity: 0;
+  }
+}
+/* glass panels are near-solid cards in the slide's own color, so floating cards sit in front of what's behind them:
+   a lifted panel on dark slides, a white card on light ones */
+.lineart .la-glass {
+  fill: color-mix(in srgb, var(--fg) 7%, var(--bg, #121216));
+  fill-opacity: 0.94;
+}
+.tone-light .lineart .la-glass,
+.lineart-light .lineart .la-glass,
+[data-theme='light'] .art-tile .lineart .la-glass {
+  fill: color-mix(in srgb, var(--bg, #f6f5f1) 30%, #fff);
+}
+.tone-light .lineart .la-tint,
+.lineart-light .lineart .la-tint {
+  fill: color-mix(in srgb, var(--accent) 13%, transparent);
+}
+.art-tile {
+  --bg: var(--ui-panel);
+}
+.art-preview {
+  --bg: #16161b;
+}
+
+/* line art options in the right panel */
+.art-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.art-panel .pgroup-title {
+  margin: 6px 0 0;
+}
+.art-panel-acts {
+  display: flex;
+  gap: 6px;
+}
+.art-panel-acts .art-make {
+  flex: 1;
+}
+.inspector .art-grid {
+  gap: 4px;
+}
+.inspector .art-tile {
+  padding: 6px 2px 5px;
+  font-size: 10.5px;
+}
+.inspector .art-tile .lineart {
+  width: 44px;
+  height: 44px;
+}
+
+/* line art colors (right panel → Line art) */
+.art-colors {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--ui-line);
+}
+.art-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.art-swatches button {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgb(var(--tint) / 0.2);
+  cursor: pointer;
+}
+.art-swatches button.on {
+  box-shadow: 0 0 0 2px var(--ui-panel), 0 0 0 3.5px var(--ui-fg);
+}
+.art-colors-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+/* Brand → Client logo: the picture as uploaded (own proportions, no plate); checkerboard only shows through
+   transparent parts */
+.logo-preview:not(.is-empty) {
+  width: auto;
+  height: auto;
+  max-width: 160px;
+  max-height: 64px;
+  min-height: 24px;
+  padding: 0;
+  border-radius: 6px;
+  outline: 1px solid var(--ui-line);
+  outline-offset: 3px;
+  background: repeating-conic-gradient(rgb(var(--tint) / 0.1) 0 25%, transparent 0 50%) 0 0 / 10px 10px;
+  object-fit: contain;
+}
+
+/* Brand → Client logo: a full-width stage, the picture as uploaded */
+.logo-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+}
+.logo-stage {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 120px;
+  padding: 18px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1px solid var(--ui-line);
+  background: repeating-conic-gradient(rgb(var(--tint) / 0.06) 0 25%, transparent 0 50%) 0 0 / 14px 14px,
+    rgb(var(--tint) / 0.03);
+}
+.logo-stage .logo-preview:not(.is-empty) {
+  max-width: 100%;
+  max-height: 100%;
+  min-height: 0;
+  outline: 0;
+  border-radius: 0;
+  background: none;
+}
+.logo-stage.is-empty {
+  gap: 4px;
+  align-content: center;
+  border-style: dashed;
+  background: rgb(var(--tint) / 0.03);
+  color: var(--ui-muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background-color 0.15s;
+}
+.logo-stage.is-empty span {
+  color: var(--ui-fg);
+  font-weight: 500;
+}
+.logo-stage.is-empty small {
+  font-size: 11.5px;
+}
+.logo-stage.is-empty:hover {
+  border-color: rgb(var(--tint) / 0.3);
+  background: rgb(var(--tint) / 0.06);
+}
+.logo-acts {
+  display: flex;
+  gap: 8px;
+}
+.logo-acts .tool-btn {
+  flex: 1;
+  justify-content: center;
+}
+
+/* ---- Look → Style layers: one grouped list (preview · title + line · switch) ---- */
+.editor .ccards {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  background: rgb(var(--tint) / 0.025);
+  overflow: hidden;
+}
+.editor .ccards .ccard,
+.editor .deck-pane .ccards .ccard {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 10px 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ui-fg);
+  transition: background-color 0.15s;
+}
+.editor .ccards .ccard + .ccard {
+  border-top: 1px solid var(--ui-line);
+}
+.editor .ccards .ccard:hover:not(.locked) {
+  background: rgb(var(--tint) / 0.04);
+}
+.editor .ccards .ccard:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: -2px;
+}
+.editor .ccards .ccard-art {
+  width: 64px;
+  height: 40px;
+  aspect-ratio: auto;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px rgb(var(--tint) / 0.12);
+}
+.editor .ccards .ccard-text {
+  gap: 2px;
+  padding: 0;
+  min-width: 0;
+}
+.editor .ccards .ccard-text b {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ui-fg);
+}
+.editor .ccards .ccard-text small {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--ui-muted);
+}
+.editor .ccards .ccard:not(.on) .ccard-text b {
+  color: var(--ui-soft);
+}
+.editor .ccards .ccard:not(.on) .ccard-art {
+  opacity: 0.55;
+  filter: saturate(0.4);
+  transition: opacity 0.15s, filter 0.15s;
+}
+.ccard-lock {
+  font-size: 11px;
+  color: var(--ui-muted);
+  white-space: nowrap;
+}
+.ccard-switch {
+  position: relative;
+  width: 28px;
+  height: 16px;
+  border-radius: 99px;
+  background: rgb(var(--tint) / 0.18);
+  transition: background-color 0.15s;
+}
+.ccard-switch i {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  transition: transform 0.18s ease;
+}
+.ccard.on .ccard-switch {
+  background: var(--ui-primary);
+}
+.ccard.on .ccard-switch i {
+  transform: translateX(12px);
+}
+
+/* ---- Notes (open): glass like the other islands, not a solid panel ---- */
+.editor .notes-bar.is-open {
+  border-color: var(--glass-line);
+  background: var(--glass-sheen), var(--glass);
+  box-shadow: var(--glass-hi), 0 16px 40px -20px rgb(0 0 0 / calc(0.55 * var(--shade)));
+}
+.editor .notes-bar .notes-input {
+  background: transparent;
+}
+
+/* ---- Style layer thumbnails: a tiny slide each (heading, line, two cards) on that layer's surface ----
+   ::before = the content (same on all three), background = the surface: flat / glow + grain / live scene */
+.layer-art {
+  overflow: hidden;
+  isolation: isolate;
+  --la-ink: #f4f3f0;
+  --la-card: rgb(255 255 255 / 0.07);
+  --la-cardline: rgb(255 255 255 / 0.1);
+}
+.layer-art::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background:
+    /* heading */ linear-gradient(var(--la-ink), var(--la-ink)) 12% 22% / 42% 9% no-repeat,
+    /* sub line */ linear-gradient(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.45)) 12% 40% / 30% 5% no-repeat,
+    /* two cards */ linear-gradient(var(--la-card), var(--la-card)) 12% 84% / 40% 30% no-repeat,
+    linear-gradient(var(--la-card), var(--la-card)) 88% 84% / 40% 30% no-repeat;
+  border-radius: inherit;
+}
+.layer-art-regular {
+  background: #17171b;
+}
+.layer-art-regular::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: linear-gradient(var(--la-cardline), var(--la-cardline)) 12% 70% / 86% 1px no-repeat;
+}
+.layer-art-premium {
+  --la-card: rgb(255 255 255 / 0.09);
+  background:
+    radial-gradient(75% 105% at 100% 0%, rgb(196 181 253 / 0.85), rgb(139 92 246 / 0.35) 40%, transparent 70%),
+    radial-gradient(70% 90% at 0% 110%, rgb(244 114 182 / 0.45), transparent 65%),
+    linear-gradient(160deg, #1c1830, #0e0d16);
+}
+.layer-art-premium::before {
+  background:
+    linear-gradient(90deg, #fff, #c4b5fd) 12% 22% / 42% 9% no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.45)) 12% 40% / 30% 5% no-repeat,
+    linear-gradient(var(--la-card), var(--la-card)) 12% 84% / 40% 30% no-repeat,
+    linear-gradient(var(--la-card), var(--la-card)) 88% 84% / 40% 30% no-repeat;
+}
+.layer-art-premium::after {
+  z-index: 1;
+  opacity: 0.22;
+  background: radial-gradient(circle, #fff 0 0.45px, transparent 0.7px) 0 0 / 2.5px 2.5px;
+  mix-blend-mode: overlay;
+}
+.layer-art-immersive {
+  --la-card: rgb(255 255 255 / 0.12);
+  background:
+    radial-gradient(55% 75% at 25% 30%, rgb(56 189 248 / 0.75), transparent 70%),
+    radial-gradient(60% 80% at 80% 65%, rgb(168 85 247 / 0.8), transparent 70%),
+    radial-gradient(50% 70% at 60% 0%, rgb(52 211 153 / 0.55), transparent 70%),
+    radial-gradient(60% 70% at 10% 100%, rgb(244 114 182 / 0.55), transparent 70%),
+    #0b0b18;
+  background-size: 180% 180%;
+  animation: layer-flow 10s ease-in-out infinite alternate;
+}
+@keyframes layer-flow {
+  from {
+    background-position: 0% 0%, 100% 100%, 50% 0%, 0% 100%, 0 0;
+  }
+  to {
+    background-position: 70% 40%, 20% 60%, 0% 80%, 60% 20%, 0 0;
+  }
+}
+.layer-art-immersive::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, rgb(0 0 0 / 0.05), rgb(0 0 0 / 0.35));
+}
+@media (prefers-reduced-motion: reduce) {
+  .layer-art-immersive {
+    animation: none;
+  }
+}
+.editor .ccards .ccard-art {
+  width: 72px;
+  height: 44px;
+}
+.editor .ccards .ccard {
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+}
+/* an off layer: its picture stays readable, only a touch quieter */
+.editor .ccards .ccard:not(.on) .ccard-art {
+  opacity: 0.8;
+  filter: none;
+}
+.layer-art-regular::after {
+  content: none;
+}
+
+/* ---- Style layer thumbnails · clean: one neutral mini slide (follows the editor's theme), the layer shown by a
+   single quiet change: flat / one soft light / a calm gradient. No grain, no multi-color, no motion. ---- */
+.layer-art {
+  --la-surface: #1a1a1e;
+  --la-ink: rgb(255 255 255 / 0.9);
+  --la-sub: rgb(255 255 255 / 0.35);
+  --la-card: rgb(255 255 255 / 0.07);
+}
+[data-theme='light'] .layer-art {
+  --la-surface: #f3f3f1;
+  --la-ink: rgb(17 17 20 / 0.85);
+  --la-sub: rgb(17 17 20 / 0.3);
+  --la-card: rgb(17 17 20 / 0.06);
+}
+.layer-art::before,
+.layer-art-premium::before {
+  background:
+    linear-gradient(var(--la-ink), var(--la-ink)) 14% 24% / 40% 8% no-repeat,
+    linear-gradient(var(--la-sub), var(--la-sub)) 14% 40% / 26% 5% no-repeat,
+    linear-gradient(var(--la-card), var(--la-card)) 12% 82% / 40% 30% no-repeat,
+    linear-gradient(var(--la-card), var(--la-card)) 88% 82% / 40% 30% no-repeat;
+}
+.layer-art::before {
+  border-radius: 0;
+}
+.layer-art-regular {
+  background: var(--la-surface);
+}
+.layer-art-premium {
+  background:
+    radial-gradient(90% 120% at 100% 0%, rgb(255 255 255 / 0.16), transparent 60%),
+    var(--la-surface);
+}
+[data-theme='light'] .layer-art-premium {
+  background:
+    radial-gradient(90% 120% at 100% 0%, rgb(255 255 255 / 1), transparent 60%),
+    linear-gradient(160deg, #f3f3f1, #e4e4e8);
+}
+.layer-art-premium::after {
+  content: none;
+}
+.layer-art-immersive {
+  background: linear-gradient(135deg, #2b2f4a 0%, #3c3357 45%, #23394a 100%);
+  background-size: auto;
+  animation: none;
+}
+[data-theme='light'] .layer-art-immersive {
+  background: linear-gradient(135deg, #dfe3f4 0%, #e8def3 45%, #d9ebf0 100%);
+}
+.layer-art-immersive::after {
+  content: none;
+}
+.editor .ccards .ccard-art {
+  box-shadow: inset 0 0 0 1px rgb(var(--tint) / 0.1), 0 0 0 1px rgb(var(--tint) / 0.06);
+}
+.editor .ccards .ccard:not(.on) .ccard-art {
+  opacity: 0.7;
+}
+
+/* =========================================================================
+   DECK PANE · CLEAN (left drawer: Brand · Look · Fonts · Motion · Audience · Work)
+   One language on the glass: translucent wells for fields, quiet ghost buttons, grouped lists split by hairlines
+   (switch rows, case studies, style layers), a soft raised chip for the chosen segment, no solid blacks.
+   ========================================================================= */
+.editor .deck-pane {
+  --pane-well: rgb(var(--tint) / 0.045);
+  --pane-well-hover: rgb(var(--tint) / 0.07);
+  --pane-line: var(--glass-line, var(--ui-line));
+}
+[data-theme='light'] .editor .deck-pane {
+  --pane-line: rgb(var(--tint) / 0.12);
+  --pane-well: rgb(255 255 255 / 0.55);
+  --pane-well-hover: rgb(255 255 255 / 0.8);
+}
+.editor .deck-pane .prow + .prow,
+.editor .deck-pane .prow + .pgroup {
+  margin-top: 20px;
+}
+.editor .deck-pane .prow-label {
+  margin-bottom: 8px;
+}
+.editor .deck-pane .prow-label b,
+.editor .deck-pane .prow-label > span:first-child {
+  font-weight: 500;
+}
+
+/* fields: selects, inputs, the color swatch */
+.editor .deck-pane select.field,
+.editor .deck-pane input.field,
+.editor .deck-pane .color-row input[type='color'] {
+  border-color: var(--pane-line);
+  background-color: var(--pane-well);
+  box-shadow: none;
+}
+.editor .deck-pane select.field:hover,
+.editor .deck-pane input.field:hover {
+  background-color: var(--pane-well-hover);
+}
+.editor .deck-pane .color-row input[type='color'] {
+  padding: 4px;
+  border-radius: 8px;
+}
+.editor .deck-pane .color-row input[type='color']::-webkit-color-swatch {
+  border: 0;
+  border-radius: 5px;
+}
+.editor .deck-pane .color-row input[type='color']::-moz-color-swatch {
+  border: 0;
+  border-radius: 5px;
+}
+
+/* buttons and links: ghost */
+.editor .deck-pane .tool-btn,
+.editor .deck-pane a.tool-btn {
+  border-color: var(--pane-line);
+  background: var(--pane-well);
+  color: var(--ui-fg);
+  text-decoration: none;
+  box-shadow: none;
+}
+.editor .deck-pane .tool-btn:hover {
+  background: var(--pane-well-hover);
+}
+.editor .deck-pane .tool-btn.wide {
+  width: 100%;
+  height: 34px;
+  justify-content: center;
+  margin-top: 12px;
+}
+.editor .deck-pane .works-pick-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 10px;
+  color: var(--ui-muted);
+  font-size: 12px;
+  text-decoration: none;
+}
+.editor .deck-pane .works-pick-link:hover {
+  color: var(--ui-fg);
+}
+
+/* segmented controls: a soft raised chip */
+.editor .deck-pane .seg {
+  border: 1px solid var(--pane-line);
+  background: var(--pane-well);
+  padding: 2px;
+}
+.editor .deck-pane .seg button {
+  border: 0;
+  box-shadow: none;
+}
+.editor .deck-pane .seg button.on {
+  background: rgb(var(--tint) / 0.12);
+  color: var(--ui-fg);
+  box-shadow: 0 1px 2px rgb(0 0 0 / calc(0.25 * var(--shade)));
+}
+[data-theme='light'] .editor .deck-pane .seg button.on {
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(var(--tint) / 0.08), 0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+/* switch rows (Motion, Services pitched): one grouped list like Style layers */
+.editor .deck-pane .switches {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border: 1px solid var(--pane-line);
+  border-radius: 10px;
+  background: rgb(var(--tint) / 0.025);
+  overflow: hidden;
+}
+.editor .deck-pane .switches .switch-row {
+  margin: 0;
+  padding: 11px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.editor .deck-pane .switches .switch-row + .switch-row {
+  border-top: 1px solid var(--pane-line);
+}
+.editor .deck-pane .switches .switch-row:hover:not(:disabled) {
+  background: rgb(var(--tint) / 0.04);
+}
+.editor .deck-pane .switch-row:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.editor .deck-pane .switch-row.on:disabled .switch {
+  background: var(--ui-primary);
+  opacity: 0.55;
+}
+.editor .deck-pane .switch-text b,
+.editor .deck-pane .switch-text strong {
+  font-weight: 500;
+}
+
+/* Work: case studies as the same grouped list */
+.editor .deck-pane .works-pick ul {
+  gap: 0;
+  border: 1px solid var(--pane-line);
+  border-radius: 10px;
+  background: rgb(var(--tint) / 0.025);
+  overflow: hidden;
+}
+.editor .deck-pane .works-pick li {
+  margin: 0;
+  padding: 8px 12px 8px 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.editor .deck-pane .works-pick li + li {
+  border-top: 1px solid var(--pane-line);
+}
+.editor .deck-pane .works-pick li:hover {
+  background: rgb(var(--tint) / 0.04);
+}
+.editor .deck-pane .works-pick-main strong {
+  font-weight: 500;
+}
+.editor .deck-pane .works-pick .editbar-error {
+  display: block;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border: 1px solid rgb(239 68 68 / 0.3);
+  border-radius: 8px;
+  background: rgb(239 68 68 / 0.08);
+  color: #f87171;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-theme='light'] .editor .deck-pane .works-pick .editbar-error {
+  color: #b91c1c;
+}
+.editor .deck-pane .works-pick-note {
+  display: block;
+  color: var(--ui-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* Motion: transition tiles = slide A → slide B (the same mini slide as the layer thumbnails), the chosen one
+   ringed in the text color */
+.editor .deck-pane .trans-grid {
+  gap: 8px;
+  padding: 0;
+}
+.editor .deck-pane .trans-grid .scene-tile {
+  padding: 5px 5px 7px;
+  border: 1px solid var(--pane-line);
+  border-radius: 10px;
+  background: rgb(var(--tint) / 0.025);
+  box-shadow: none;
+}
+.editor .deck-pane .trans-grid .scene-tile:hover {
+  background: rgb(var(--tint) / 0.05);
+}
+.editor .deck-pane .trans-grid .scene-tile.on {
+  border-color: var(--ui-fg);
+  box-shadow: 0 0 0 1px var(--ui-fg);
+}
+.editor .deck-pane .trans-grid .scene-tile-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  text-align: center;
+}
+.editor .deck-pane .trans-grid .scene-tile-check {
+  display: none;
+}
+.editor .deck-pane .trans-art {
+  --tr-a: #1a1a1e;
+  --tr-b: #ecebe8;
+  --tr-ink-a: rgb(255 255 255 / 0.85);
+  --tr-ink-b: rgb(17 17 20 / 0.8);
+  border-radius: 6px;
+  background:
+    linear-gradient(var(--tr-ink-a), var(--tr-ink-a)) 16% 30% / 46% 10% no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.3)) 16% 52% / 30% 7% no-repeat,
+    var(--tr-a);
+  box-shadow: inset 0 0 0 1px rgb(var(--tint) / 0.1);
+}
+.editor .deck-pane .trans-art i {
+  background:
+    linear-gradient(var(--tr-ink-b), var(--tr-ink-b)) 16% 30% / 46% 10% no-repeat,
+    linear-gradient(rgb(17 17 20 / 0.28), rgb(17 17 20 / 0.28)) 16% 52% / 30% 7% no-repeat,
+    linear-gradient(rgb(17 17 20 / 0.07), rgb(17 17 20 / 0.07)) 16% 84% / 68% 18% no-repeat,
+    var(--tr-b);
+}
+[data-theme='light'] .editor .deck-pane .trans-art {
+  --tr-a: #f3f3f1;
+  --tr-ink-a: rgb(17 17 20 / 0.8);
+  --tr-b: #1d1d22;
+  --tr-ink-b: rgb(255 255 255 / 0.85);
+  background:
+    linear-gradient(var(--tr-ink-a), var(--tr-ink-a)) 16% 30% / 46% 10% no-repeat,
+    linear-gradient(rgb(17 17 20 / 0.28), rgb(17 17 20 / 0.28)) 16% 52% / 30% 7% no-repeat,
+    var(--tr-a);
+}
+[data-theme='light'] .editor .deck-pane .trans-art i {
+  background:
+    linear-gradient(var(--tr-ink-b), var(--tr-ink-b)) 16% 30% / 46% 10% no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.3)) 16% 52% / 30% 7% no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.08)) 16% 84% / 68% 18% no-repeat,
+    var(--tr-b);
+}
+/* the Duration slider sits right under the tiles */
+.editor .deck-pane .trans-grid + .ui-sliders {
+  margin-top: 12px;
+}
+.editor .deck-pane .switches.gap-top {
+  margin-top: 14px;
+}
+
+/* Group titles inside a pane (e.g. Services pitched): same small label as the panels */
+.editor .deck-pane .pgroup {
+  border-top-color: var(--pane-line);
+}

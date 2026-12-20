@@ -135,6 +135,8 @@ export const api = {
     }),
   aiScene: (body: { prompt: string; html?: string; colors?: { colorA?: string; colorB?: string; background?: string } }) =>
     request<{ html: string; name: string }>('/ai/scene', { method: 'POST', body: JSON.stringify(body) }),
+  aiLineArt: (body: { prompt: string; svg?: string }) =>
+    request<{ svg: string; name: string }>('/ai/lineart', { method: 'POST', body: JSON.stringify(body) }),
   aiSettings: () => request<AiSettings>('/settings/ai'),
   storageSettings: () => request<{ supabase: boolean; store: 'supabase' | 'files' }>('/settings/storage'),
 

@@ -1,6 +1,8 @@
 'use client';
 
 import { applyKit, useBrandKits } from '@/lib/brandKits';
+import { LineArtPanel, type ArtSelection } from './LineArtPanel';
+import { LINEART_LABELS } from './LineArt';
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Check, ChevronDown, Code2, Copy, Eye, EyeOff, ImageUp, Loader2, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 import { CheckCard, FontSelect, Slider, Switch, settingId } from '@/components/controls';
@@ -407,7 +409,10 @@ export function SlidePanel({
   onDelete,
   onPreview,
   onSettings,
+  art,
 }: {
+  /** The line drawing selected on the canvas: its options show at the top. */
+  art?: ArtSelection | null;
   /** Change a deck setting from the slide panel (e.g. awards shown in full). */
   onSettings?: (patch: Partial<DeckSettings>) => void;
   deck: Deck;
@@ -516,6 +521,18 @@ export function SlidePanel({
 
         </div>
       </section>
+
+      {art && (
+        <Section key="line-art" title="Line art" sub={art.el.art ? art.el.art.name : LINEART_LABELS[art.el.name]}>
+          <ArtColors deck={deck} slide={slide} sel={art} />
+          <LineArtPanel
+            sel={art}
+            arts={deck.theme.arts}
+            accent={deck.theme.brand.primary}
+            onArts={(arts) => onDeck?.((d) => ({ ...d, theme: { ...d.theme, arts } }))}
+          />
+        </Section>
+      )}
 
       <>
           <section className="psec is-static insp-sec" data-section="appearance">
@@ -762,6 +779,78 @@ function InlineRow({ label, hint, children }: { label: string; hint?: string; ch
         {label}
       </span>
       <div className="irow-ctl">{children}</div>
+    </div>
+  );
+}
+
+/** Line art → colors: lines and accent (Auto = the slide's), quick swatches, line weight. */
+function ArtColors({ deck, slide, sel }: { deck: Deck; slide: Slide; sel: ArtSelection }) {
+  const { el, set } = sel;
+  const vars = slideTheme(deck, slide).vars as Record<string, string>;
+  const colors = el.colors ?? {};
+  const setColor = (key: 'line' | 'accent', v: string | undefined) => {
+    const next = { ...colors, [key]: v };
+    if (!v) delete next[key];
+    const { colors: _c, ...rest } = el;
+    set(Object.keys(next).length ? { ...rest, colors: next } : rest);
+  };
+  const swatches = [...new Set([deck.theme.brand.primary, ...(deck.theme.brandKit?.colors ?? []), '#ffffff', '#111114', '#8b7cff', '#3b82f6', '#22c55e', '#f59e0b', '#ef4444'])]
+    .filter((c) => /^#[0-9a-f]{6}$/i.test(c))
+    .slice(0, 10);
+  const row = (key: 'line' | 'accent', label: string, auto: string) => {
+    const v = colors[key];
+    return (
+      <>
+        <InlineRow label={label} hint={`Auto = the slide's ${key === 'line' ? 'text' : 'accent'} color`}>
+          <Seg<'auto' | 'own'>
+            value={v ? 'own' : 'auto'}
+            options={[
+              { value: 'auto', label: 'Auto' },
+              { value: 'own', label: 'Custom' },
+            ]}
+            onChange={(m) => setColor(key, m === 'auto' ? undefined : v ?? (/^#[0-9a-f]{6}$/i.test(auto) ? auto : '#8b7cff'))}
+          />
+        </InlineRow>
+        {v && (
+          <InlineRow label="">
+            <div className="art-colors-pick">
+              <ColorField value={v} label={`${label} color`} onChange={(hex) => setColor(key, hex)} />
+              <div className="art-swatches">
+                {swatches.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    className={cls(v.toLowerCase() === c.toLowerCase() && 'on')}
+                    style={{ background: c }}
+                    onClick={() => setColor(key, c)}
+                    title={c}
+                    aria-label={`${label} ${c}`}
+                  />
+                ))}
+              </div>
+            </div>
+          </InlineRow>
+        )}
+      </>
+    );
+  };
+  return (
+    <div className="art-colors">
+      {row('line', 'Lines', vars['--fg'])}
+      {row('accent', 'Accent', vars['--accent'])}
+      <Slider
+        label="Line weight"
+        value={el.weight ?? 1}
+        min={0.5}
+        max={3}
+        step={0.1}
+        def={1}
+        unit="times"
+        onChange={(w) => {
+          const { weight: _w, ...rest } = el;
+          set(Math.abs(w - 1) < 0.001 ? rest : { ...rest, weight: Math.round(w * 100) / 100 });
+        }}
+      />
     </div>
   );
 }
@@ -1152,19 +1241,26 @@ function ClientLogo({ deck, onDeck }: { deck: Deck; onDeck: (next: Deck) => void
     <>
       <div className="logo-pick">
         {deck.client.logo ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={deck.client.logo} alt={`${deck.client.name} logo`} className="logo-preview" />
+          <div className="logo-stage">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={deck.client.logo} alt={`${deck.client.name} logo`} className="logo-preview" />
+          </div>
         ) : (
-          <span className="logo-preview is-empty">No logo</span>
-        )}
-        <button type="button" className="tool-btn" onClick={() => ref.current?.click()} disabled={busy}>
-          {busy ? <Loader2 size={14} className="spin" /> : <ImageUp size={14} />}{' '}
-          {deck.client.logo ? 'Replace' : 'Upload'}
-        </button>
-        {deck.client.logo && (
-          <button type="button" className="tool-btn" onClick={() => setLogo(undefined)} aria-label="Remove client logo">
-            <Trash2 size={14} />
+          <button type="button" className="logo-stage is-empty" onClick={() => ref.current?.click()} disabled={busy}>
+            {busy ? <Loader2 size={18} className="spin" /> : <ImageUp size={18} />}
+            <span>{busy ? 'Uploading…' : 'Upload logo'}</span>
+            <small>PNG, SVG or WebP, transparent works best</small>
           </button>
+        )}
+        {deck.client.logo && (
+          <div className="logo-acts">
+            <button type="button" className="tool-btn" onClick={() => ref.current?.click()} disabled={busy}>
+              {busy ? <Loader2 size={14} className="spin" /> : <ImageUp size={14} />} Replace
+            </button>
+            <button type="button" className="tool-btn" onClick={() => setLogo(undefined)} aria-label="Remove client logo">
+              <Trash2 size={14} /> Remove
+            </button>
+          </div>
         )}
         <input ref={ref} type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} />
       </div>

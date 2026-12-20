@@ -55,7 +55,8 @@ import { ImmersiveBackdrop } from './ImmersiveBackdrop';
 import { backdropProps, slideTheme } from './theme';
 import { CutProgress, type CutWork } from './CutProgress';
 import { notify } from '@/lib/dialog';
-import { CropOverlay } from './CropOverlay';
+import { CropOverlay, DEFAULT_CROP, cleanCrop } from './CropOverlay';
+import type { ArtSelection } from './LineArtPanel';
 import { layoutOf } from './layouts';
 import { BOX_MIN_WIDTH, findNode, Transformer, type TransformerApi } from './Transformer';
 import { Rulers, useRulers } from './Rulers';
@@ -242,6 +243,10 @@ export interface SlideViewProps {
   onApplyDeck?: (fn: (content: Content) => Content) => void;
   /** Background selected and moved, resized or recolored on the slide: saves the slide's scene. */
   onScene?: (scene: SceneSettings) => void;
+  /** The selected line art (null when none): the right panel shows its options. */
+  onArtSelect?: (sel: ArtSelection | null) => void;
+  /** Show the line-art options in the right panel. */
+  onShowArt?: () => void;
   /** The slide's background got selected on the canvas (the editor brings its settings forward). */
   onBackgroundSelect?: () => void;
 }
@@ -430,6 +435,8 @@ export function SlideView({
   isAdmin = false,
   onApplyDeck,
   onScene,
+  onArtSelect,
+  onShowArt,
   onBackgroundSelect,
 }: SlideViewProps) {
   // The editable slide keeps a local working copy (fast while dragging) that autosaves into the deck.
@@ -752,6 +759,21 @@ export function SlideView({
   const levels = useMemo(() => (selected && editable ? itemLevels(draft, selected) : []), [draft, selected, editable]);
   const isFree = !!selected && selected.startsWith(`${FREE_KEY}.`) && selected.split('.').length === 2;
   const elementLocked = !!element?.lock && !(element.lock === 'admin' && isAdmin);
+  // A selected line drawing: the right panel shows its options (each change = one undo step).
+  const updateRef = useRef(update);
+  updateRef.current = update;
+  const onArtSelectRef = useRef(onArtSelect);
+  onArtSelectRef.current = onArtSelect;
+  const artEl = editable && element?.kind === 'lineart' && !elementLocked && selected ? element : null;
+  useEffect(() => {
+    const at = selected;
+    onArtSelectRef.current?.(
+      artEl && at
+        ? { path: at, el: artEl, set: (el) => updateRef.current(at, el as unknown as ContentNode) }
+        : null,
+    );
+  }, [artEl, selected]);
+  useEffect(() => () => onArtSelectRef.current?.(null), []);
 
   const itemOp = useCallback(
     (level: number, op: 'duplicate' | 'remove' | 'up' | 'down') => {
@@ -1507,6 +1529,8 @@ export function SlideView({
     if (!editable) return;
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e.target)) return;
+      // Keys in an open dialog (e.g. Line art → Make your own) are the dialog's.
+      if (e.target instanceof Element && e.target.closest('.modal-backdrop')) return;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'z') {
         e.preventDefault();
@@ -1625,6 +1649,35 @@ export function SlideView({
         setSelected(null);
         setMulti([]);
         return;
+      }
+      // Crop mode: arrows move the picture inside its frame (1%, Shift 10%), + / − zoom, 0 = as the layout places it.
+      if (croppingRef.current && !mod) {
+        const at = croppingRef.current;
+        const img = getAt(draftRef.current, at);
+        if (isElement(img) && img.kind === 'image') {
+          const c = img.crop ?? DEFAULT_CROP;
+          const k = e.shiftKey ? 0.1 : 0.01;
+          // A flipped picture shows mirrored (a photo mockup flips its device, not the picture on it).
+          const own = !img.frame.startsWith('scene:');
+          const fx = own && img.flipX ? -1 : 1;
+          const fy = own && img.flipY ? -1 : 1;
+          const moves: Record<string, [number, number]> = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+          const mv = moves[e.key];
+          let next: ImageElement | null = null;
+          if (mv) next = { ...img, crop: cleanCrop({ ...c, x: c.x + mv[0] * fx * k, y: c.y + mv[1] * fy * k }) };
+          else if (e.key === '+' || e.key === '=') next = { ...img, crop: cleanCrop({ ...c, zoom: c.zoom + k }) };
+          else if (e.key === '-' || e.key === '_') next = { ...img, crop: cleanCrop({ ...c, zoom: c.zoom - k }) };
+          else if (e.key === '0') {
+            const { crop: _gone, ...rest } = img;
+            next = rest;
+          }
+          if (next) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            update(at, next);
+            return;
+          }
+        }
       }
       const dir: Record<string, [number, number]> = {
         ArrowLeft: [-1, 0],
@@ -2226,6 +2279,7 @@ export function SlideView({
               brandColor={deck.theme.brand.primary}
               rulers={rulers.on}
               onRulers={rulers.toggle}
+              onShowArt={onShowArt}
             />
           </div>
         )}
