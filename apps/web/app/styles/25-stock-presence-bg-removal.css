@@ -1,0 +1,686 @@
+/* ---------- share link page ---------- */
+.share-gone {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #0b0b0d;
+  color: #f7f7fa;
+  font: 15px/1.5 var(--font-ui);
+  text-align: center;
+  padding: 24px;
+}
+.share-gone span {
+  color: #9a9aa6;
+  font-size: 13px;
+}
+
+/* ---------- stock photos (Unsplash) ---------- */
+.ins-photo::before {
+  content: '';
+  width: 22px;
+  height: 16px;
+  border-radius: 3px;
+  background:
+    radial-gradient(circle at 72% 30%, currentColor 0 2px, transparent 2.5px),
+    linear-gradient(160deg, transparent 50%, currentColor 50%),
+    rgba(255, 255, 255, 0.12);
+}
+.stock-dialog {
+  width: min(960px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+}
+.stock-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow: auto;
+}
+.stock-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 6px 0 14px;
+  border-radius: 12px;
+  border: 1px solid rgb(var(--tint) / 0.16);
+  background: var(--ui-well);
+  color: var(--ui-muted);
+}
+.stock-search:focus-within {
+  border-color: var(--ui-focus);
+}
+.stock-search input {
+  flex: 1;
+  height: 100%;
+  border: 0;
+  background: none;
+  color: var(--ui-fg);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+.stock-search select {
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid rgb(var(--tint) / 0.12);
+  background: var(--ui-panel);
+  color: var(--ui-fg);
+  font: inherit;
+  font-size: 12.5px;
+}
+.stock-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.stock-suggest .chip {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgb(var(--tint) / 0.12);
+  background: rgb(var(--tint) / 0.04);
+  color: var(--ui-soft);
+  font-size: 12.5px;
+}
+.stock-suggest .chip:hover {
+  border-color: var(--ui-focus);
+  color: var(--ui-fg);
+}
+.stock-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+}
+.stock-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  min-width: 0;
+}
+.stock-item {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: pointer;
+}
+.stock-item img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s var(--ease);
+}
+.stock-item:hover img {
+  transform: scale(1.04);
+}
+.stock-item:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+.stock-credit {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--ui-muted);
+}
+.stock-credit a,
+.stock-dialog .modal-head a {
+  color: var(--ui-soft);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.stock-credit a:hover,
+.stock-dialog .modal-head a:hover {
+  color: var(--ui-fg);
+}
+.stock-more {
+  align-self: center;
+  display: flex;
+  justify-content: center;
+  padding: 6px 0;
+}
+
+/* ---------- live presence ---------- */
+.presence {
+  display: flex;
+  align-items: center;
+  padding-left: 4px;
+}
+.presence-av {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: -6px;
+  padding: 0;
+  border: 2px solid var(--ui-panel);
+  border-radius: 50%;
+  background: var(--pc, var(--ui-accent));
+  color: #111;
+  font: 700 10.5px/1 var(--font-ui);
+  cursor: pointer;
+  transition: transform 0.15s var(--ease);
+}
+.presence-av:hover {
+  transform: translateY(-2px);
+  z-index: 1;
+}
+.presence-av.sm {
+  width: 22px;
+  height: 22px;
+  font-size: 9px;
+  cursor: default;
+}
+.presence-more {
+  margin-left: 4px;
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.same-place {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  z-index: 25;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgb(var(--tint) / 0.12);
+  background: var(--ui-panel);
+  color: var(--ui-soft);
+  font-size: 12px;
+  white-space: nowrap;
+  box-shadow: 0 12px 30px -14px #000;
+  pointer-events: none;
+}
+.same-place .presence-av {
+  margin-left: -8px;
+}
+.same-place .presence-av:first-child {
+  margin-left: 0;
+}
+
+.share-acts input[type='checkbox'],
+.cmt-tools input[type='checkbox'] {
+  accent-color: var(--ui-focus);
+}
+
+/* ---------- background removal on a picture: real progress, then the cut-out wiped in ---------- */
+.cut-work {
+  position: absolute;
+  z-index: 40;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.cut-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 8, 10, 0.42);
+  animation: cut-fade 0.25s ease-out both;
+}
+.cut-status {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: min(260px, calc(100% - 24px));
+  padding: 9px 12px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(20, 20, 24, 0.88);
+  color: #f7f7fa;
+  font: 500 12px/1.2 var(--font-ui, system-ui);
+  box-shadow: 0 14px 34px -14px #000;
+  animation: cut-fade 0.25s ease-out both;
+}
+.cut-bar {
+  position: relative;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.cut-bar > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #f0b44a, #ffdc92);
+  transition: width 0.3s ease;
+}
+/* processing has 4 steps; a moving sheen tells it is busy between them */
+.cut-work.is-process .cut-bar > span::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent);
+  background-size: 50% 100%;
+  background-repeat: no-repeat;
+  animation: cut-busy 1.1s linear infinite;
+}
+/* the reveal: the cut-out over a checkerboard, uncovered left to right; what was removed shows as see-through */
+.cut-reveal {
+  position: absolute;
+  inset: 0;
+}
+.cut-reveal-clip {
+  position: absolute;
+  inset: 0;
+  background: repeating-conic-gradient(#d9d9de 0 25%, #ffffff 0 50%) 0 0 / 16px 16px;
+  clip-path: inset(0 100% 0 0);
+  animation: cut-wipe var(--reveal, 1.3s) cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+.cut-reveal-clip img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cut-reveal-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: #ffdc92;
+  box-shadow: 0 0 12px 2px rgba(255, 220, 146, 0.8);
+  animation: cut-line var(--reveal, 1.3s) cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+@keyframes cut-wipe {
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes cut-line {
+  0% {
+    left: 0;
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    left: 100%;
+    opacity: 0;
+  }
+}
+@keyframes cut-busy {
+  from {
+    background-position: -50% 0;
+  }
+  to {
+    background-position: 150% 0;
+  }
+}
+@keyframes cut-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cut-reveal-clip {
+    animation: none;
+    clip-path: none;
+  }
+  .cut-reveal-line,
+  .cut-work.is-process .cut-bar > span::after {
+    display: none;
+  }
+}
+
+/* ---------- app dialogs (notify / confirmDialog in lib/dialog.tsx): above every other modal ---------- */
+.modal-backdrop.app-dialog-backdrop {
+  z-index: 300;
+}
+.app-dialog {
+  text-align: left;
+  animation: app-dialog-in 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+.app-dialog-icon {
+  display: grid;
+  place-items: center;
+  color: var(--ui-fg);
+}
+.app-dialog.is-error .app-dialog-icon,
+.app-dialog.is-danger .app-dialog-icon {
+  color: var(--ui-danger);
+}
+.app-dialog h2 {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ui-fg);
+}
+.app-dialog p {
+  margin: 8px 0 0;
+  color: var(--ui-soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.app-dialog-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.danger-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  cursor: pointer;
+}
+.app-dialog-acts button:focus-visible {
+  outline-offset: 2px;
+}
+@keyframes app-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+/* ---------- mockup library: AI finding the screen of an ordinary photo ---------- */
+.mockup-drop span svg {
+  vertical-align: -1px;
+  color: var(--ui-focus);
+}
+.mockup-status.is-ai {
+  color: var(--ui-fg);
+}
+.mockup-ai-busy {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: rgba(8, 8, 10, 0.35);
+}
+.mockup-ai-scan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 22%;
+  background: linear-gradient(180deg, transparent, rgba(245, 198, 107, 0.22) 85%, rgba(255, 220, 146, 0.9) 100%);
+  animation: mockup-scan 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+@keyframes mockup-scan {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(455%);
+  }
+}
+.mockup-ai-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 198, 107, 0.45);
+  background: rgba(20, 20, 24, 0.9);
+  color: #ffe3a6;
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: 0 14px 34px -14px #000;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mockup-ai-scan {
+    animation: none;
+    display: none;
+  }
+}
+
+/* ---------- mockup editor: several screens in one photo ---------- */
+.mockup-quad.is-other {
+  fill: rgba(255, 255, 255, 0.1);
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-dasharray: 5 4;
+}
+.mockup-screen-tag {
+  position: absolute;
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(20, 20, 24, 0.85);
+  color: #f7f7fa;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mockup-screen-tag:hover {
+  border-color: var(--ui-focus);
+  color: #ffe3a6;
+}
+.mockup-screens {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+.mockup-screen-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid rgb(var(--tint) / 0.14);
+  background: rgb(var(--tint) / 0.04);
+  color: var(--ui-soft);
+  font-size: 12.5px;
+}
+.mockup-screen-chip > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.mockup-screen-chip b {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgb(var(--tint) / 0.12);
+  font-size: 10.5px;
+}
+.mockup-screen-chip em {
+  font-style: normal;
+  font-size: 10.5px;
+  color: var(--ui-muted);
+}
+.mockup-screen-chip.on {
+  border-color: var(--ui-focus);
+  background: rgb(var(--hl) / 0.12);
+  color: var(--ui-fg);
+}
+.mockup-screen-chip.on b {
+  background: var(--ui-focus);
+  color: var(--ui-focus-ink);
+}
+.mockup-screen-chip > .mockup-screen-x {
+  padding: 0 9px 0 2px;
+  color: var(--ui-muted);
+}
+.mockup-screen-chip > .mockup-screen-x:hover {
+  color: var(--ui-danger);
+}
+.mockup-screen-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px dashed rgb(var(--tint) / 0.25);
+  background: none;
+  color: var(--ui-soft);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.mockup-screen-add:hover:not(:disabled) {
+  border-color: var(--ui-focus);
+  color: var(--ui-fg);
+}
+.mockup-screen-add:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ── Photo mockup with several screens: a picture per screen (edit bar "Screens") ── */
+.screens-pop {
+  position: relative;
+}
+.screens-pop .pop-panel {
+  left: auto;
+  right: 0;
+  min-width: 300px;
+}
+.screens-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.screens-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
+  border-radius: 10px;
+  background: rgb(var(--tint) / 0.04);
+}
+.screens-thumb {
+  flex: none;
+  width: 44px;
+  height: 30px;
+  border-radius: 6px;
+  background: rgb(var(--tint) / 0.08) center / cover no-repeat;
+  box-shadow: inset 0 0 0 1px rgb(var(--tint) / 0.12);
+}
+.screens-thumb.is-same {
+  opacity: 0.45;
+}
+.screens-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12.5px;
+  color: var(--ui-text, var(--ui-fg));
+}
+.screens-name b {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--ui-accent, var(--ui-accent));
+  color: var(--ui-accent-ink);
+  font-size: 10px;
+}
+.screens-name small {
+  font-size: 11px;
+  color: var(--ui-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.screens-acts {
+  display: flex;
+  gap: 2px;
+}
+.screens-acts .tool-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  justify-content: center;
+}
+.screens-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--ui-soft);
+}
+
+/* ── Edit bar on one line: EditBar adds .is-compact (labels go, icons + tooltips stay) when the tools don't fit,
+   .is-wrap only if even that is too wide ── */
+.editor .editbar {
+  flex-wrap: nowrap;
+}
+.editor .editbar.is-wrap {
+  flex-wrap: wrap;
+}
+.editor .editbar > *,
+.editor .editbar .editbar-controls {
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+.editor .editbar.is-wrap .editbar-controls {
+  flex-wrap: wrap;
+}
+.editor .editbar.is-compact .editbar-controls > .tool-btn,
+.editor .editbar.is-compact .editbar-controls > .box-pop > summary.tool-btn,
+.editor .editbar.is-compact .editbar-controls > * > .box-pop > summary.tool-btn,
+.editor .editbar.is-compact > .box-pop > summary.tool-btn {
+  font-size: 0;
+  gap: 0;
+  padding: 0 9px;
+}
+/* First step: Insert / Layers / Position / Animate / More… lose their labels, the picture tools keep theirs. */
+.editor .editbar.is-tidy > .box-pop > summary.tool-btn,
+.editor .editbar.is-tidy .box-pop:not(.replace-pop):not(.mockup-pop):not(.insert-pop) > summary.tool-btn,
+.editor .editbar.is-tidy .editbar-controls > .tool-btn:not(.keep-label) {
+  font-size: 0;
+  gap: 0;
+  padding: 0 9px;
+}
+.editor .editbar.is-tidy .mockup-pop-current,
+.editor .editbar.is-compact .mockup-pop-current,
+.editor .editbar.is-compact summary.tool-btn > small,
+.editor .editbar.is-compact summary.tool-btn > em {
+  display: none;
+}
+.replace-pop .pop-panel {
+  min-width: 280px;
+}
+.replace-pop .pop-panel > .tool-btn {
+  justify-content: flex-start;
+}
+.replace-pop .pop-panel > .field {
+  width: 100%;
+  height: 32px;
+}

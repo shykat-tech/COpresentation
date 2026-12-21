@@ -1,0 +1,193 @@
+/* =========================================================================
+   CONTROLS · PRO: sliders and dropdowns, plain and neutral (as in Figma / Linear). Last word; tokens only.
+   No gradients, glows or blur; blue only for keyboard focus.
+   ========================================================================= */
+
+/* ---- sliders: a thin flat track, a solid fill in the text color, a small white handle ---- */
+.ui-range {
+  --thumb: 14px;
+  --track: 4px;
+  height: 20px;
+}
+.ui-range::-webkit-slider-runnable-track {
+  height: var(--track);
+  border-radius: 99px;
+  background: linear-gradient(
+    to right,
+    var(--ui-fg) calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--f, 0)),
+    rgb(var(--tint) / 0.12) 0
+  );
+  box-shadow: none;
+}
+.ui-range::-moz-range-track {
+  height: var(--track);
+  border-radius: 99px;
+  background: rgb(var(--tint) / 0.12);
+  box-shadow: none;
+}
+.ui-range::-moz-range-progress {
+  height: var(--track);
+  border-radius: 99px;
+  background: var(--ui-fg);
+}
+.ui-range::-webkit-slider-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: calc(var(--track) / 2 - var(--thumb) / 2);
+  border-radius: 50%;
+  border: 0;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.18), 0 1px 3px rgb(0 0 0 / 0.25);
+  transition: box-shadow 0.12s;
+}
+.ui-range::-moz-range-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  border-radius: 50%;
+  border: 0;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.18), 0 1px 3px rgb(0 0 0 / 0.25);
+}
+.ui-range:hover::-webkit-slider-thumb,
+.ui-range:active::-webkit-slider-thumb {
+  transform: none;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.26), 0 1px 4px rgb(0 0 0 / 0.32);
+}
+.ui-range:hover::-moz-range-thumb,
+.ui-range:active::-moz-range-thumb {
+  transform: none;
+}
+.ui-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.18), 0 0 0 3px color-mix(in srgb, var(--ui-primary) 55%, transparent);
+}
+.num-field.range .ui-range {
+  --thumb: 12px;
+  --track: 3px;
+}
+.ui-slider-tick {
+  width: 1px;
+  height: 8px;
+  margin: -4px 0 0 0;
+  background: rgb(var(--tint) / 0.3);
+}
+.editor .panel-blocks .ui-slider-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- dropdowns, closed: a flat bordered field, one small chevron ---- */
+select.field,
+select.field.select,
+.editor select.field,
+.editor .editbar select.field,
+.setting-grid select {
+  height: 32px;
+  padding: 0 28px 0 10px;
+  border: 1px solid var(--ui-line-strong);
+  border-radius: 6px;
+  background-color: var(--ui-field);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e99' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 12px;
+  box-shadow: none;
+  color: var(--ui-fg);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+select.field:hover:not(:disabled),
+select.field.select:hover:not(:disabled),
+.setting-grid select:hover:not(:disabled) {
+  border-color: rgb(var(--tint) / 0.24);
+  background-color: var(--ui-field);
+}
+select.field:open,
+.setting-grid select:open {
+  border-color: rgb(var(--tint) / 0.3);
+  background-color: var(--ui-field);
+  box-shadow: none;
+}
+select.field:focus-visible,
+select.field.select:focus-visible,
+.setting-grid select:focus-visible {
+  border-color: var(--ui-primary);
+  background-color: var(--ui-field);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-primary) 30%, transparent);
+}
+
+/* ---- dropdowns, open: a solid card, compact rows, a plain check on the chosen one ---- */
+@supports (appearance: base-select) {
+  select.field::picker(select),
+  .setting-grid select::picker(select) {
+    margin-block: 4px;
+    padding: 4px;
+    border-radius: 8px;
+    border: 1px solid var(--ui-line-strong);
+    font-size: 12.5px;
+  }
+  select.field:not(:open)::picker(select),
+  .setting-grid select:not(:open)::picker(select) {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+  @starting-style {
+    select.field:open::picker(select),
+    .setting-grid select:open::picker(select) {
+      opacity: 0;
+      transform: translateY(-2px);
+    }
+  }
+  select.field option,
+  select.field.select option,
+  .setting-grid select option {
+    min-height: 28px;
+    padding: 0 8px;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--ui-fg);
+    font-weight: 400;
+    transition: none;
+  }
+  select.field option + option,
+  .setting-grid select option + option {
+    margin-top: 0;
+  }
+  select.field option:hover,
+  select.field option:focus-visible,
+  select.field.select option:hover,
+  select.field.select option:focus-visible,
+  .setting-grid select option:hover,
+  .setting-grid select option:focus-visible {
+    background: rgb(var(--tint) / 0.07);
+  }
+  select.field option:checked,
+  select.field.select option:checked,
+  .setting-grid select option:checked,
+  select.field option:checked:hover,
+  select.field.select option:checked:hover {
+    background: transparent;
+    font-weight: 500;
+  }
+  select.field option:checked:hover,
+  select.field.select option:checked:hover,
+  select.field option:checked:focus-visible {
+    background: rgb(var(--tint) / 0.07);
+  }
+  select.field option::checkmark,
+  .setting-grid select option::checkmark {
+    content: '';
+    order: 1;
+    width: 12px;
+    height: 12px;
+    margin-left: auto;
+    padding-left: 12px;
+    background: var(--ui-fg);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5 10 17.5 19 7'/%3E%3C/svg%3E") right center / 12px no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5 10 17.5 19 7'/%3E%3C/svg%3E") right center / 12px no-repeat;
+  }
+  select.field optgroup + optgroup,
+  .setting-grid select optgroup + optgroup {
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px solid var(--ui-line);
+  }
+}

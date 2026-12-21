@@ -1,0 +1,135 @@
+/* =========================================================================
+   DECK ON A PHONE (PhoneDeck.tsx, below 760px): the slides as previews, tap one to present from it.
+   Same backdrop and glass as the app pages.
+   ========================================================================= */
+.phone-deck {
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  background: var(--ui-bg);
+  font-family: var(--font-app);
+  color: var(--ui-fg);
+}
+[data-theme='light'] .phone-deck {
+  background: #eeeef0;
+}
+.phone-deck::before {
+  content: '';
+  position: fixed;
+  inset: -8%;
+  z-index: -1;
+  background: var(--app-ambient);
+  filter: blur(40px) saturate(1.2);
+  pointer-events: none;
+}
+.phone-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--app-glass-line);
+  background: color-mix(in srgb, var(--ui-panel) 82%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+}
+.phone-title {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+.phone-title strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+.phone-title span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.phone-title .save-state {
+  font-size: 12px;
+}
+.phone-bar .primary-btn {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 9px;
+}
+.phone-note {
+  display: flex;
+  gap: 10px;
+  margin: 14px 14px 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--app-glass-line);
+  border-radius: 12px;
+  background: var(--glass-sheen), var(--app-glass);
+  color: var(--ui-soft);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.phone-note svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--ui-muted);
+}
+.phone-slides {
+  display: grid;
+  gap: 18px;
+  margin: 0;
+  padding: 14px 14px 40px;
+  list-style: none;
+}
+.phone-slide {
+  position: relative;
+  display: grid;
+  gap: 8px;
+}
+.phone-slide-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.phone-thumb {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 10px;
+  background: rgb(var(--tint) / 0.05);
+  box-shadow: 0 0 0 1px var(--app-glass-line), 0 10px 24px -14px rgb(0 0 0 / calc(0.6 * var(--shade)));
+}
+.phone-slide:has(.phone-slide-hit:active) .phone-thumb {
+  transform: scale(0.985);
+}
+.phone-slide-hit:focus-visible {
+  outline: 0;
+}
+.phone-slide:has(.phone-slide-hit:focus-visible) .phone-thumb {
+  box-shadow: 0 0 0 2px var(--ui-primary);
+}
+.phone-slide-name {
+  display: flex;
+  gap: 8px;
+  overflow: hidden;
+  padding: 0 2px;
+  color: var(--ui-soft);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.phone-slide-name em {
+  min-width: 18px;
+  color: var(--ui-muted);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,644 @@
+/* =========================================================================
+   Deck builder (New deck wizard) + deck card actions
+   ========================================================================= */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+a.present-btn {
+  text-decoration: none;
+}
+
+.deck-card-wrap {
+  position: relative;
+}
+.deck-card-wrap .deck-card {
+  height: 100%;
+}
+.deck-actions {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(9, 9, 11, 0.72);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.deck-card-wrap:hover .deck-actions,
+.deck-card-wrap:focus-within .deck-actions {
+  opacity: 1;
+}
+@media (hover: none) {
+  .deck-actions {
+    opacity: 1;
+  }
+}
+.wizard-steps {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin: 0 0 22px;
+  padding: 0;
+  list-style: none;
+  counter-reset: none;
+}
+.wizard-steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ui-muted);
+  white-space: nowrap;
+}
+.wizard-steps li:not(:last-child)::after {
+  content: '';
+  flex: 1;
+  height: 2px;
+  min-width: 16px;
+  margin: 0 12px 0 3px;
+  border-radius: 2px;
+  background: var(--ui-line-strong);
+}
+.wizard-steps li.done:not(:last-child)::after {
+  background: var(--ui-accent);
+}
+.wizard-steps li:last-child {
+  flex: none;
+}
+.wizard-steps li span {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 99px;
+  border: 1.5px solid var(--ui-line-strong);
+  background: var(--ui-panel);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.wizard-steps li.on {
+  color: var(--ui-fg);
+}
+.wizard-steps li.on span {
+  border-color: var(--ui-accent);
+  background: var(--ui-accent);
+  color: var(--ui-accent-ink);
+  box-shadow: 0 0 0 4px rgb(var(--tint) / 0.1);
+}
+.wizard-steps li.done {
+  color: var(--ui-soft);
+}
+.wizard-steps li.done span {
+  border-color: transparent;
+  background: rgb(var(--tint) / 0.12);
+  color: var(--ui-fg);
+}
+@media (max-width: 640px) {
+  .wizard-steps li:not(.on) {
+    font-size: 0;
+    gap: 0;
+  }
+  .wizard-steps li:not(.on) span {
+    font-size: 12px;
+  }
+}
+.wizard-card {
+  border-radius: 14px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-panel);
+}
+.wizard-card h2 {
+  margin: 0 0 16px;
+  font-size: 20px;
+  font-weight: 600;
+  outline: none;
+}
+.wizard-sub {
+  margin: 22px 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ui-muted);
+}
+.wizard-grid,
+.research {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.wizard-grid label,
+.research label,
+.wizard-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ui-muted);
+}
+.wizard-grid .wide,
+.research .wide {
+  grid-column: 1 / -1;
+}
+.wizard-grid em,
+.research em {
+  font-style: normal;
+  opacity: 0.7;
+}
+.wizard-grid .field:not(textarea) {
+  height: 38px;
+}
+.field-label {
+  font-size: 13px;
+  color: var(--ui-muted);
+}
+.choice-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.choice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-bg);
+  text-align: left;
+  color: var(--ui-muted);
+  font-size: 12.5px;
+}
+.choice strong {
+  color: var(--ui-fg);
+  font-size: 14px;
+  font-weight: 600;
+}
+.choice strong em {
+  margin-left: 4px;
+  font-style: normal;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.choice.on {
+  border-color: var(--ui-focus);
+  background: rgb(var(--hl) / 0.08);
+}
+.choice:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.choice:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 1px;
+}
+.color-pick {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.color-pick input[type='color'] {
+  width: 38px;
+  height: 38px;
+  padding: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-bg);
+}
+.color-pick .field {
+  width: 110px;
+  height: 38px;
+}
+.wizard-actions {
+  margin-top: 14px;
+}
+.wizard-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ui-line);
+}
+.wizard-foot a.tool-btn {
+  text-decoration: none;
+}
+.start-over {
+  margin-top: 14px;
+  font-size: 13px;
+}
+.wizard-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 0 0 14px;
+}
+.wizard-summary div {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-line);
+}
+.wizard-summary dt {
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.wizard-summary dd {
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+.job-steps {
+  display: grid;
+  gap: 6px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.job-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13.5px;
+  color: var(--ui-muted);
+}
+.job-steps li small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--ui-warn);
+}
+.job-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.job-steps li.is-running,
+.job-steps li.is-done {
+  color: var(--ui-fg);
+}
+.job-steps li.is-done .job-icon {
+  color: var(--ui-ok);
+}
+.job-steps li.is-failed .job-icon {
+  color: var(--ui-danger);
+}
+.job-steps li.is-waiting .job-icon::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--ui-line);
+}
+.sources summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--ui-muted);
+}
+.sources ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.sources a {
+  color: var(--ui-fg);
+}
+
+@media (max-width: 760px) {
+  .wizard-grid,
+  .research,
+  .wizard-summary,
+  .choice-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- activity page + latest change on the Decks page ---------- */
+
+.activity.latest .see-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  margin-left: 14px;
+  font-size: 12.5px;
+  color: var(--ui-fg);
+  text-decoration: none;
+}
+.activity.latest .see-all:hover {
+  text-decoration: underline;
+}
+.activity.latest time {
+  margin-left: auto;
+}
+.activity.latest .latest-line {
+  flex: 1;
+  min-width: 0;
+}
+.activity.latest .latest-line svg {
+  vertical-align: -3px;
+  margin-right: 6px;
+}
+
+/* ---------- Decks page: cover thumbnails, owner / search / sort ---------- */
+
+.present-btn {
+  white-space: nowrap;
+}
+.deck-thumb {
+  position: relative;
+  overflow: hidden;
+}
+/* The deck's real cover slide, filling the card's picture area. */
+.deck-thumb > .thumb {
+  position: absolute;
+  inset: 0;
+  border-radius: 0;
+  transition: transform 0.5s var(--ease);
+}
+.deck-card:hover .deck-thumb > .thumb {
+  transform: scale(1.025);
+}
+.deck-thumb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 -1px 0 var(--ui-line);
+  pointer-events: none;
+}
+.deck-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.deck-owner {
+  flex: none;
+  width: 230px;
+}
+.deck-owner button {
+  height: 28px;
+  font-size: 13px;
+}
+.deck-owner em {
+  margin-left: 4px;
+  font-style: normal;
+  font-weight: 400;
+  color: var(--ui-muted);
+}
+.deck-search {
+  flex: 1 1 240px;
+}
+.deck-search .icon-btn {
+  width: 24px;
+  height: 24px;
+}
+.deck-sort {
+  flex: none;
+  width: 150px;
+  height: 34px;
+}
+.deck-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 48px 20px;
+  border: 1px dashed var(--ui-line-strong);
+  border-radius: 14px;
+  color: var(--ui-muted);
+  text-align: center;
+}
+.deck-empty p {
+  margin: 0;
+}
+.deck-count {
+  margin: 16px 0 0;
+  font-size: 12.5px;
+  color: var(--ui-muted);
+}
+
+/* ---------- phones: compact top bar, tidy header and toolbar ---------- */
+@media (max-width: 760px) {
+  .sidenav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px 8px;
+  }
+  .sidenav .brand {
+    flex-direction: row;
+    align-items: center;
+    gap: 9px;
+    padding: 0;
+  }
+  .sidenav .brand .brand-mark {
+    margin: 0;
+  }
+  .sidenav .brand .wordmark {
+    font-size: 17px;
+  }
+  .sidenav .brand small {
+    display: none;
+  }
+  .sidenav .whoami {
+    margin: 0 0 0 auto;
+    padding: 0;
+    gap: 6px;
+    border: 0;
+    background: transparent;
+  }
+  .sidenav .whoami-text {
+    display: none;
+  }
+  .sidenav .whoami-avatar {
+    width: 28px;
+    height: 28px;
+  }
+  .sidenav nav {
+    order: 3;
+    flex-basis: 100%;
+    display: flex;
+    gap: 2px;
+    margin: 0 -14px;
+    padding: 2px 14px 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .sidenav nav::-webkit-scrollbar {
+    display: none;
+  }
+  .sidenav nav a {
+    flex: none;
+    height: 32px;
+    font-size: 13px;
+    gap: 7px;
+  }
+  .page-head {
+    align-items: flex-start;
+  }
+  .page-head p {
+    font-size: 14px;
+  }
+  .activity.latest p {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .activity.latest .latest-line {
+    flex-basis: 100%;
+  }
+  .activity.latest time {
+    margin-left: 0;
+  }
+  .activity.latest .see-all {
+    margin-left: auto;
+  }
+  .deck-owner {
+    flex: 1 1 auto;
+    width: auto;
+  }
+  .deck-search {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .deck-sort {
+    width: 140px;
+  }
+}
+.activity-day h2 {
+  margin: 24px 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ui-muted);
+}
+.activity-day:first-of-type h2 {
+  margin-top: 0;
+}
+.activity-day .activity {
+  margin-bottom: 0;
+}
+.activity-skeleton {
+  height: 160px;
+  border-radius: 10px;
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-line);
+}
+.load-more {
+  margin-top: 18px;
+}
+
+/* ---------- rich text (Markdown) fields ---------- */
+
+.rich-text.field,
+.wizard-grid .rich-text.field {
+  height: auto;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  color: var(--ui-fg);
+}
+.rich-text:focus-within {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 1px;
+}
+.rich-text-bar {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-bottom: 1px solid var(--ui-line);
+}
+.rich-text-bar button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ui-muted);
+  cursor: pointer;
+}
+.rich-text-bar button:hover {
+  background: var(--ui-line);
+  color: var(--ui-fg);
+}
+.rich-text-bar button.is-on {
+  background: var(--ui-line);
+  color: var(--ui-fg);
+}
+.rich-text-bar button:focus-visible {
+  outline: 2px solid var(--ui-focus);
+}
+.rich-text-body {
+  padding: 10px 12px;
+  line-height: 1.6;
+  outline: none;
+  min-height: calc(var(--rt-rows, 4) * 1.6em + 20px);
+  max-height: 480px;
+  overflow-y: auto;
+  font-size: 14px;
+}
+.rich-text-body > :first-child {
+  margin-top: 0;
+}
+.rich-text-body > :last-child {
+  margin-bottom: 0;
+}
+.rich-text-body p,
+.rich-text-body ul,
+.rich-text-body ol,
+.rich-text-body blockquote {
+  margin: 0 0 0.6em;
+}
+.rich-text-body h2,
+.rich-text-body h3 {
+  margin: 0.8em 0 0.3em;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ui-fg);
+}
+.rich-text-body h2 {
+  font-size: 16px;
+}
+.rich-text-body ul,
+.rich-text-body ol {
+  padding-left: 1.4em;
+}
+.rich-text-body blockquote {
+  padding-left: 10px;
+  border-left: 2px solid var(--ui-line);
+  color: var(--ui-muted);
+}
+.rich-text-body a {
+  color: var(--ui-focus);
+}
+.rich-text-body p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--ui-muted);
+  opacity: 0.6;
+  pointer-events: none;
+}
+.wizard-grid .rich-text-body em,
+.rich-text-body em {
+  font-style: italic;
+  opacity: 1;
+}

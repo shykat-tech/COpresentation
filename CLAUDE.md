@@ -82,8 +82,11 @@ e-commerce), with **design services** as optional add-ons.
     glass list there. Widths ("APP PAGES · RESPONSIVE"): ≥ 1024px full side nav · 761–1023px icon rail (68px,
     labels as `title` tooltips) · ≤ 760px the nav is a top bar (links scroll in one row). Grids use
     `minmax(0, 1fr)` so content never pushes a page sideways.
-  - `app/globals.css` — all styling. Slide sizes use container units (cqw/cqh). A CONTENTS comment at the top lists
-    the sections in order; the editor-look sections override one another oldest → newest, so restyle in the newest one.
+  - Styling: `app/globals.css` is only an index of `@import`s; the rules live in `app/styles/NN-name.css`, one file per
+    section (45 files, e.g. `27-editor-clean-pro.css`, `43-slides-phones.css`), imported in order. "globals.css
+    'SECTION'" below = the file of that section. Order matters: later files override earlier ones (the editor-look files
+    oldest → newest), so restyle in the newest file that styles a thing. A new section = a new numbered file, added to
+    the index in its place; never put rules back in globals.css. Slide sizes use container units (cqw/cqh).
   - `player/main.tsx` + `app/player/bundle/route.ts` + `lib/exportDeck.ts` — "Download for client": esbuild bundles a
     present-only player; the export inlines it, the fonts, images and a scrubbed deck (shown slides only, no research,
     brief or addedBy) into one offline HTML file. The sample deck is stubbed out of that bundle: keep it that way.
@@ -338,7 +341,7 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
 
 - TypeScript strict everywhere; shared types come from `@pm-deck/shared`, never redefined.
 - NestJS: one module per domain; guards for roles; validate request bodies.
-- No new UI libraries without reason; styling lives in `globals.css`.
+- No new UI libraries without reason; styling lives in `app/styles/*.css` (imported by `globals.css`).
 - Immersive scenes: cap pixel ratio, pause on hidden tab, reduced-motion still frame, CSS fallback.
 - Don't paste or commit secrets. `.env*` and `apps/api/data/decks/*.json` are gitignored.
 - Push `main` to GitHub and GitLab together: `git push origin main` (origin has two push URLs:

@@ -1,0 +1,644 @@
+/* =========================================================================
+   SLIDE
+   ========================================================================= */
+
+.slide {
+  --muted: color-mix(in srgb, var(--fg) 58%, transparent);
+  --line: color-mix(in srgb, var(--fg) 12%, transparent);
+  --soft: color-mix(in srgb, var(--fg) 4%, transparent);
+  position: relative;
+  container-type: size;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-ui);
+  isolation: isolate;
+  animation: slide-in 0.6s var(--ease) both;
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+  }
+}
+.slide-inner {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  padding: 7cqh 7cqw 10cqh;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  scrollbar-width: none;
+}
+.slide-inner > * {
+  width: 100%;
+}
+.slide-foot {
+  position: absolute;
+  z-index: 3;
+  left: 7cqw;
+  right: 7cqw;
+  bottom: 3.6cqh;
+  display: flex;
+  justify-content: space-between;
+  --fs: clamp(9px, 0.75cqw, 14px);
+  font-size: calc(var(--fs) * var(--ts, 1));
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--muted);
+  pointer-events: none;
+}
+.hidden-flag {
+  position: absolute;
+  z-index: 4;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: #f5c66b;
+  color: #111;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ---------- background layers ---------- */
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+.backdrop canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+.glow {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(70cqw 60cqh at 8% 0%, color-mix(in srgb, var(--fg) 7%, transparent), transparent 70%);
+}
+.accent-brand .glow {
+  background: radial-gradient(70cqw 70cqh at 0% 0%, color-mix(in srgb, var(--brand) 26%, transparent), transparent 70%),
+    radial-gradient(60cqw 60cqh at 100% 100%, color-mix(in srgb, var(--brand) 14%, transparent), transparent 70%);
+}
+.lvl-immersive .glow {
+  opacity: 0.5;
+}
+.grain {
+  position: absolute;
+  inset: -50%;
+  z-index: 1;
+  pointer-events: none;
+  opacity: var(--grain, 0.07);
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.lvl-immersive .grain {
+  animation: grain 1.2s steps(6) infinite;
+}
+@keyframes grain {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(-3%, 2%); }
+  40% { transform: translate(2%, -3%); }
+  60% { transform: translate(-2%, -1%); }
+  80% { transform: translate(3%, 3%); }
+}
+
+/* ---------- typography ---------- */
+
+.slide .t {
+  margin: 0;
+  font-size: calc(var(--fs, 1em) * var(--ts, 1));
+}
+/* per-element overrides from the editor */
+.slide .t.t-colored {
+  color: var(--tc);
+}
+.slide .t.t-grad-off {
+  background: none !important;
+  -webkit-text-fill-color: currentColor !important;
+  padding-bottom: 0;
+}
+.eyebrow {
+  display: block;
+  --fs: clamp(10px, 0.85cqw, 16px);
+  font-size: calc(var(--fs) * var(--ts, 1));
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 500;
+}
+.display {
+  font-family: var(--font-display);
+  font-weight: 300;
+  --fs: clamp(30px, 5cqw, 112px);
+  font-size: calc(var(--fs) * var(--ts, 1));
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  margin: 0.25em 0 0.3em !important;
+  caret-color: var(--fg);
+}
+.lead {
+  --fs: clamp(14px, 1.35cqw, 26px);
+  font-size: calc(var(--fs) * var(--ts, 1));
+  line-height: 1.5;
+  color: var(--muted);
+  max-width: 68ch;
+}
+.slide .t-body {
+  --fs: clamp(13px, 1.12cqw, 22px);
+  font-size: calc(var(--fs) * var(--ts, 1));
+  line-height: 1.5;
+}
+.card-title,
+.slide .t-subtitle.card-title {
+  font-family: var(--font-display);
+  --fs: clamp(16px, 1.65cqw, 32px);
+  font-size: calc(var(--fs) * var(--ts, 1));
+  font-weight: 400;
+  line-height: 1.2;
+}
+.rule {
+  display: block;
+  width: 6cqw;
+  height: 1px;
+  background: var(--fg);
+  opacity: 0.6;
+  margin: 2.4cqh 0;
+}
+.hint {
+  margin-top: 2cqh;
+  font-size: 12px;
+  color: var(--muted);
+}
+.wordmark {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+.wordmark b {
+  font-weight: 600;
+}
+
+/* Premium + Immersive: graded headlines like the newer COdesign slides.
+   Uses text-fill so a custom color (--tc) can still drive the gradient, and
+   bottom padding so descenders (g, y, p) are never clipped. */
+.lvl-premium .display,
+.lvl-immersive .display,
+.lvl-premium .cover-title,
+.lvl-immersive .cover-title,
+.lvl-premium .divider-title,
+.lvl-immersive .divider-title,
+.lvl-premium .contact-title,
+.lvl-immersive .contact-title,
+.slide .t.t-grad-on {
+  background-image: linear-gradient(
+    100deg,
+    var(--tc, var(--fg)) 30%,
+    var(--tc-end, color-mix(in srgb, var(--fg) 45%, transparent)) 105%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  padding-bottom: 0.14em;
+  padding-right: 0.04em;
+}
+.accent-brand.lvl-premium .display,
+.accent-brand.lvl-immersive .display,
+.accent-brand .cover-title,
+.accent-brand .divider-title,
+.accent-brand .contact-title {
+  background-image: linear-gradient(100deg, var(--tc, var(--fg)) 28%, var(--tc-end, var(--accent)) 115%);
+}
+.tone-light.lvl-premium .display,
+.tone-light.lvl-immersive .display {
+  background-image: linear-gradient(
+    100deg,
+    var(--tc, var(--fg)) 40%,
+    var(--tc-end, color-mix(in srgb, var(--fg) 62%, transparent)) 110%
+  );
+}
+/* Regular: flat, the classic COdesign deck look */
+.lvl-regular .display {
+  text-transform: uppercase;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+/* ---------- cards ---------- */
+
+.card {
+  position: relative;
+  padding: 2.4cqw 2.2cqw;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7cqh;
+}
+.lvl-premium .card {
+  background: color-mix(in srgb, var(--card) 72%, transparent);
+  backdrop-filter: blur(14px);
+  transition: border-color 0.3s, transform 0.4s var(--ease);
+}
+.lvl-immersive .card {
+  background: color-mix(in srgb, var(--bg) 42%, transparent);
+  backdrop-filter: blur(18px) saturate(1.2);
+  border-color: color-mix(in srgb, var(--fg) 16%, transparent);
+}
+.lvl-premium .card:hover,
+.lvl-immersive .card:hover {
+  border-color: color-mix(in srgb, var(--fg) 30%, transparent);
+  transform: translateY(-3px);
+}
+.cards-3,
+.cards-2 {
+  display: grid;
+  gap: 1.4cqw;
+  margin-top: 3cqh;
+}
+.cards-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+.cards-2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+.card .eyebrow {
+  margin-top: 1.6cqh;
+}
+.card .eyebrow:first-child {
+  margin-top: 0;
+}
+.badge {
+  align-self: flex-start;
+  margin-top: 1cqh;
+  padding: 3px 10px;
+  border-radius: 99px;
+  --fs: clamp(10px, 0.8cqw, 14px);
+  font-size: calc(var(--fs) * var(--ts, 1));
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+}
+.mini-btn,
+.ghost-btn {
+  align-self: flex-start;
+  margin-top: 1cqh;
+  padding: 6px 12px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: transparent;
+  --fs: clamp(11px, 0.85cqw, 14px);
+  font-size: calc(var(--fs) * var(--ts, 1));
+  color: var(--fg);
+}
+.ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.ghost-btn:hover,
+.mini-btn:hover {
+  border-color: var(--fg);
+}
+.ghost-btn .count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 99px;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 11px;
+  font-weight: 700;
+}
+.deck-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  align-self: flex-start;
+  margin-top: 3cqh;
+  padding: 1.1cqh 1.6cqw;
+  border-radius: 99px;
+  background: var(--fg);
+  color: var(--bg);
+  font-weight: 600;
+  --fs: clamp(13px, 1.05cqw, 20px);
+  font-size: calc(var(--fs) * var(--ts, 1));
+  text-decoration: none;
+}
+
+/* ---------- entrance motion ---------- */
+
+.lvl-premium .stagger > *,
+.lvl-immersive .stagger > * {
+  animation: rise 0.9s var(--ease) both;
+}
+.lvl-immersive .stagger > * {
+  animation-name: rise-deep;
+  animation-duration: 1.2s;
+}
+.stagger > :nth-child(1) { animation-delay: 0.05s; }
+.stagger > :nth-child(2) { animation-delay: 0.13s; }
+.stagger > :nth-child(3) { animation-delay: 0.21s; }
+.stagger > :nth-child(4) { animation-delay: 0.29s; }
+.stagger > :nth-child(5) { animation-delay: 0.37s; }
+.stagger > :nth-child(6) { animation-delay: 0.45s; }
+.stagger > :nth-child(7) { animation-delay: 0.53s; }
+.stagger > :nth-child(8) { animation-delay: 0.61s; }
+.stagger > :nth-child(n + 9) { animation-delay: 0.69s; }
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@keyframes rise-deep {
+  from {
+    opacity: 0;
+    transform: translateY(34px) scale(0.98);
+    filter: blur(10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slide,
+  .stagger > *,
+  .lineart path,
+  .lineart circle,
+  .grain {
+    animation: none !important;
+  }
+  .lineart path {
+    stroke-dashoffset: 0 !important;
+  }
+}
+
+/* ---------- line art ---------- */
+
+.lineart {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.lineart path,
+.lineart circle {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.85;
+}
+.lineart .la-accent {
+  stroke: var(--accent);
+  opacity: 1;
+}
+.lvl-premium .lineart path,
+.lvl-immersive .lineart path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw 1.8s var(--ease) forwards;
+}
+.lvl-immersive .lineart {
+  animation: float 7s ease-in-out infinite;
+}
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes float {
+  50% {
+    transform: translateY(-1.4cqh);
+  }
+}
+@keyframes orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- mockups ---------- */
+
+.mock {
+  width: 100%;
+  position: relative;
+}
+.mock-screen {
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--fg) 6%, var(--bg));
+}
+.mock-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+.mock-browser {
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  box-shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.7);
+}
+.mock-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 9px;
+  background: color-mix(in srgb, var(--fg) 9%, var(--bg));
+}
+.mock-bar i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--fg) 25%, transparent);
+}
+.mock-url {
+  flex: 1;
+  height: 9px;
+  margin-left: 10px;
+  max-width: 40%;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+}
+.mock-browser .mock-screen {
+  aspect-ratio: 16 / 10;
+}
+.mock-laptop-lid {
+  padding: 1.2% 1.2% 0;
+  border-radius: 12px 12px 0 0;
+  background: #121214;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 0;
+  width: 84%;
+  margin: 0 auto;
+}
+.mock-laptop .mock-screen {
+  aspect-ratio: 16 / 10;
+  border-radius: 4px 4px 0 0;
+}
+.mock-laptop-base {
+  height: 14px;
+  border-radius: 0 0 14px 14px;
+  background: linear-gradient(#d9d9de, #8c8c94);
+  box-shadow: 0 20px 40px -18px rgba(0, 0, 0, 0.8);
+}
+.mock-phone {
+  width: min(100%, 15cqw);
+  margin: 0 auto;
+  padding: 6px;
+  border-radius: 26px;
+  background: #121214;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.8);
+}
+.mock-phone .mock-screen {
+  aspect-ratio: 9 / 19;
+  border-radius: 20px;
+}
+.mock-phone-notch {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  left: 50%;
+  width: 30%;
+  height: 12px;
+  transform: translateX(-50%);
+  border-radius: 99px;
+  background: #121214;
+}
+.mock-none,
+.mock-none .mock-screen {
+  background: none;
+  border-radius: 0;
+}
+.mock-none .mock-img {
+  object-fit: contain;
+  object-position: center;
+}
+
+/* skeleton preview (until real section screenshots land) */
+.skel {
+  position: absolute;
+  inset: 0;
+  padding: 6%;
+  display: flex;
+  flex-direction: column;
+  gap: 7%;
+  background: radial-gradient(80% 70% at 85% 10%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 70%),
+    color-mix(in srgb, var(--fg) 5%, var(--bg));
+}
+.skel span,
+.skel b {
+  display: block;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--fg) 14%, transparent);
+}
+.skel-nav {
+  display: flex;
+  align-items: center;
+  gap: 6%;
+}
+.skel-nav b {
+  width: 14%;
+  height: 7px;
+  background: color-mix(in srgb, var(--fg) 30%, transparent);
+}
+.skel-nav span {
+  width: 9%;
+  height: 5px;
+}
+.skel-nav span:first-of-type {
+  margin-left: auto;
+}
+.skel-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.skel-title {
+  width: 62%;
+  height: 12px;
+  background: color-mix(in srgb, var(--fg) 34%, transparent) !important;
+}
+.skel-line {
+  width: 48%;
+  height: 6px;
+}
+.skel-line.short {
+  width: 30%;
+}
+.skel-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5%;
+}
+.skel-grid span {
+  border-radius: 5px;
+}
+.skel-label {
+  position: absolute;
+  left: 6%;
+  bottom: 6%;
+  font-style: normal;
+  --fs: clamp(9px, 0.75cqw, 13px);
+  font-size: calc(var(--fs) * var(--ts, 1));
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.skel-compact .skel-grid {
+  grid-template-columns: 1fr;
+}
+
+/* ---------- edit affordances ---------- */
+
+.is-editing .editable {
+  cursor: default;
+  outline: 1px dashed transparent;
+  outline-offset: 5px;
+  border-radius: 3px;
+  transition: outline-color 0.15s;
+}
+.is-editing span.editable,
+.is-editing .el-image.editable,
+.is-editing .el-icon.editable,
+.is-editing .el-lineart.editable,
+.is-editing .deck-btn.editable {
+  cursor: pointer;
+}
+.is-editing .editable:hover {
+  outline-color: color-mix(in srgb, var(--fg) 40%, transparent);
+}
+.is-editing .editable:focus-visible {
+  outline: 1.5px solid var(--ui-focus);
+}
+/* The selection frame draws the outline for the selected element. */
+.is-editing .editable.is-selected {
+  outline-color: transparent;
+}
+.is-editing .editable.is-typing {
+  cursor: text;
+  outline: 1.5px dashed var(--ui-focus);
+}
+.el-image,
+.el-lineart {
+  display: block;
+}
+.el-icon {
+  display: inline-flex;
+  color: var(--accent);
+}

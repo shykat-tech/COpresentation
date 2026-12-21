@@ -1,0 +1,71 @@
+/* =========================================================================
+   SELECTS (last word on every dropdown: select.field, the inspector's .field.select, settings grids)
+   Closed: a soft filled field with an up-down chevron; focus / open = blue ring. Open (browsers with
+   appearance: base-select): a floating list with roomy rows, a quiet hover and a blue check on the chosen one.
+   ========================================================================= */
+select.field,
+select.field.select,
+.editor select.field,
+.editor .editbar select.field,
+.setting-grid select {
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.12s, border-color 0.12s, box-shadow 0.12s;
+}
+select.field:focus-visible,
+select.field.select:focus-visible,
+.setting-grid select:focus-visible,
+select.field:open,
+.setting-grid select:open {
+  outline: none;
+  border-color: var(--ui-primary);
+  background-color: var(--ui-field);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-primary) 22%, transparent);
+}
+select.field:disabled,
+.setting-grid select:disabled {
+  opacity: 0.5;
+}
+
+@supports (appearance: base-select) {
+  select.field,
+  select.field.select,
+  .setting-grid select {
+    appearance: base-select;
+  }
+  select.field::picker(select),
+  .setting-grid select::picker(select) {
+    scrollbar-width: thin;
+  }
+  select.field option:hover,
+  select.field option:focus-visible,
+  select.field.select option:hover,
+  select.field.select option:focus-visible,
+  .setting-grid select option:hover,
+  .setting-grid select option:focus-visible {
+    color: var(--ui-fg);
+  }
+  select.field option:checked,
+  .setting-grid select option:checked {
+    font-weight: 500;
+  }
+  select.field option::checkmark,
+  .setting-grid select option::checkmark {
+    color: var(--ui-primary);
+    font-size: 12px;
+  }
+  select.field optgroup,
+  .setting-grid select optgroup {
+    padding-top: 4px;
+  }
+  select.field optgroup::-internal-optgroup-label,
+  select.field legend,
+  .setting-grid select legend {
+    padding: 8px 10px 4px;
+    color: var(--ui-muted);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+}

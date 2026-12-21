@@ -1,0 +1,335 @@
+/* =========================================================================
+   EDITOR · CLEAN PRO (last word on the editor's look)
+   Minimal, professional: each side panel is one flat surface with sections under small uppercase labels;
+   hints live in tooltips; selected = a quiet gray fill; ghost tool buttons; blue only for primary actions
+   (Present, Insert…) and the selection frame. Tokens only (--ui-*), light and dark.
+   ========================================================================= */
+.editor {
+  --isl-r: 12px;
+  --isl-gap: 8px;
+  --isl-shadow: 0 1px 2px rgb(0 0 0 / calc(0.25 * var(--shade)));
+  --sel-fill: rgb(var(--tint) / 0.1);
+  font-size: 12.5px;
+}
+
+/* ---- panels: one surface, sections divided by hairlines ---- */
+.editor .panel.panel-blocks {
+  gap: 0;
+  border: 1px solid var(--isl-line);
+  border-radius: var(--isl-r);
+  background: var(--ui-panel);
+  box-shadow: var(--isl-shadow);
+  scrollbar-width: thin;
+}
+.editor .panel-blocks .psec {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.editor .panel-blocks .psec + .psec {
+  border-top: 1px solid var(--ui-line);
+}
+.editor .panel-blocks .psec > summary::before,
+.editor .panel-blocks .psec-head::before {
+  content: none;
+}
+/* collapsible sections: a small uppercase label + chevron */
+.editor .panel-blocks .psec > summary {
+  gap: 8px;
+  padding: 14px 16px 10px;
+  cursor: pointer;
+}
+.editor .panel-blocks .psec > summary .psec-title b {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ui-muted);
+}
+.editor .panel-blocks .psec > summary:hover .psec-title b {
+  color: var(--ui-fg);
+}
+.editor .panel-blocks .psec > summary .psec-title small {
+  display: none;
+}
+.editor .panel-blocks .psec-chev {
+  width: 14px;
+  height: 14px;
+  transition: transform 0.15s;
+}
+.editor .panel-blocks .psec:not([open]) .psec-chev {
+  transform: rotate(-90deg);
+}
+/* the panel's own header (Slide · 1 of 26 + actions) */
+.editor .panel-blocks .psec-head {
+  gap: 8px;
+  padding: 12px 10px 10px 16px;
+}
+.editor .panel-blocks .psec-head .psec-title b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.editor .panel-blocks .psec-head .psec-title small {
+  font-size: 11.5px;
+}
+.editor .panel-blocks .psec-body {
+  padding: 0 16px 16px;
+}
+.editor .pgroup {
+  margin-top: 14px;
+  padding-top: 12px;
+}
+.editor .pgroup-title {
+  margin-bottom: 10px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+.editor .panel-blocks .panel-title-input {
+  height: 34px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+/* rows: a compact label, the hint becomes a tooltip on it (Row sets title) */
+.editor .prow + .prow {
+  margin-top: 12px;
+}
+.editor .prow-label {
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ui-soft);
+}
+.editor .prow-label small {
+  display: none;
+}
+.editor .prow-label[title] {
+  cursor: help;
+}
+
+/* ---- controls: quiet gray for "selected", no white pills ---- */
+.editor .seg {
+  padding: 2px;
+  border-color: transparent;
+  border-radius: 8px;
+  background: rgb(var(--tint) / 0.05);
+}
+.editor .seg button {
+  height: 28px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.editor .seg button.on {
+  background: var(--ui-raise);
+  color: var(--ui-fg);
+  box-shadow: 0 0 0 1px var(--ui-line-strong), 0 1px 2px rgb(0 0 0 / calc(0.25 * var(--shade)));
+}
+.editor .seg-mini {
+  border-color: transparent;
+  background: rgb(var(--tint) / 0.05);
+}
+.editor .seg-mini button.on {
+  background: var(--ui-raise);
+  box-shadow: 0 0 0 1px var(--ui-line-strong);
+}
+.editor .tool-btn {
+  height: 30px;
+  border-radius: 7px;
+  font-size: 12.5px;
+}
+.editor .tool-btn.on,
+.editor .tog.on,
+.editor .tool-btn.on:hover:not(:disabled),
+.editor .tog.on:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--sel-fill);
+  color: var(--ui-fg);
+}
+.editor .field {
+  border-radius: 8px;
+}
+.editor .field:focus,
+.editor .field:focus-visible {
+  border-color: var(--ui-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-primary) 22%, transparent);
+}
+.editor .switch.on,
+.editor .switch-row.on .switch {
+  background: var(--ui-primary);
+}
+.editor .switch.on i,
+.editor .switch-row.on .switch i {
+  background: #fff;
+}
+.editor .scene-tile,
+.editor .ccard {
+  border-radius: 10px;
+}
+.editor .scene-tile.on,
+.editor .ccard.on {
+  border-color: var(--ui-fg);
+  box-shadow: 0 0 0 1px var(--ui-fg);
+}
+
+/* ---- primary actions: the only blue buttons ---- */
+.primary-btn,
+.editor .present-btn,
+.editor .present-btn:hover,
+.editbar .insert-pop > summary.tool-btn,
+.editbar .insert-pop > summary.tool-btn:hover,
+.editbar .insert-pop[open] > summary.tool-btn {
+  background: var(--ui-primary);
+  color: var(--ui-primary-ink);
+  border-color: transparent;
+}
+.editor .present-btn {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.primary-btn:hover:not(:disabled),
+.editor .present-btn:hover,
+.editbar .insert-pop > summary.tool-btn:hover,
+.editbar .insert-pop[open] > summary.tool-btn,
+[data-theme='light'] .editor .present-btn:hover {
+  filter: brightness(1.1);
+}
+
+/* ---- top bar: flat, compact ---- */
+.editor .topbar {
+  height: 48px;
+  padding: 0 6px;
+  gap: 4px;
+  box-shadow: var(--isl-shadow);
+}
+.editor .topbar .icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  color: var(--ui-soft);
+}
+.editor .topbar .icon-btn:hover {
+  background: rgb(var(--tint) / 0.07);
+  color: var(--ui-fg);
+}
+.editor .topbar .icon-btn.on {
+  background: var(--sel-fill);
+  color: var(--ui-fg);
+}
+.editor .topbar-title strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.editor .save-state {
+  height: 24px;
+  padding: 0 8px;
+  background: none;
+  color: var(--ui-muted);
+  font-size: 11.5px;
+}
+
+/* ---- canvas: a plain grid, the slide sits flat ---- */
+
+/* ---- edit bar: ghost buttons, hairline dividers ---- */
+.editor .editbar {
+  gap: 2px;
+  min-height: 44px;
+  padding: 5px;
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / calc(0.25 * var(--shade))), 0 8px 24px -12px rgb(0 0 0 / calc(0.6 * var(--shade)));
+}
+.editor .editbar .tool-btn,
+.editor .editbar .tog,
+.editor .editbar .box-pop > summary.tool-btn {
+  height: 32px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ui-soft);
+}
+.editor .editbar .tool-btn:hover:not(:disabled),
+.editor .editbar .tog:hover:not(:disabled),
+.editor .editbar .box-pop > summary.tool-btn:hover {
+  background: rgb(var(--tint) / 0.07);
+  color: var(--ui-fg);
+}
+.editor .editbar .tool-btn.on,
+.editor .editbar .tog.on,
+.editor .editbar .box-pop > summary.tool-btn.on,
+.editor .editbar .box-pop[open] > summary.tool-btn {
+  background: var(--sel-fill);
+  color: var(--ui-fg);
+}
+.editor .editbar :is(.tool-btn.on, .tog.on, .box-pop:has(> summary.on)) + :is(.tool-btn, .tog, .box-pop) {
+  margin-left: 0;
+}
+.editor .editbar .chip {
+  height: 32px;
+  border: 0;
+  background: none;
+  color: var(--ui-soft);
+}
+.editor .editbar .field,
+.editor .editbar select {
+  height: 32px;
+  border-color: transparent;
+  background: rgb(var(--tint) / 0.05);
+}
+.editor .editbar-controls {
+  gap: 2px;
+}
+.editor .item-controls,
+.editor .group-controls,
+.editor .editbar-actions {
+  margin-left: 4px;
+  padding-left: 6px;
+  border-left: 1px solid var(--ui-line);
+}
+.editor .editbar .insert-pop > summary.tool-btn,
+.editor .editbar .insert-pop > summary.tool-btn:hover,
+.editor .editbar .insert-pop[open] > summary.tool-btn {
+  margin-right: 4px;
+  background: var(--ui-primary);
+  color: var(--ui-primary-ink);
+  font-weight: 600;
+  box-shadow: none;
+}
+.editor .box-controls {
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / calc(0.25 * var(--shade))), 0 18px 40px -16px rgb(0 0 0 / calc(0.7 * var(--shade)));
+}
+
+/* ---- selection on the canvas: blue, readable on any slide ---- */
+.xf-box {
+  border-color: var(--ui-select);
+}
+.xf-h,
+.xf-rot {
+  border-color: var(--ui-select);
+}
+.xf-rot::after {
+  border-left-color: var(--ui-select);
+}
+
+/* ---- Ask AI: a neutral pill, the sparkle in blue ---- */
+.ask-ai:not(.is-open) {
+  border-color: var(--ui-line-strong);
+  background: var(--ui-panel);
+  color: var(--ui-fg);
+}
+.ask-ai:not(.is-open) .ask-ai-icon {
+  color: var(--ui-primary);
+}
+.ask-ai:not(.is-open) .ask-ai-btn:hover,
+[data-theme='light'] .ask-ai:not(.is-open) .ask-ai-btn:hover {
+  background: rgb(var(--tint) / 0.06);
+}
+
+/* ---- filmstrip + notes: flat ---- */
+.editor .strip,
+.editor .notes-bar {
+  box-shadow: var(--isl-shadow);
+}

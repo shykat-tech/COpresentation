@@ -1,0 +1,289 @@
+/* =========================================================================
+   EDITOR · CALM (stages 1–3 of the cleanup)
+   One interface font (Inter: 400 text, 500 labels, 600 titles); deck settings live in a dialog; the right panel is
+   an inspector with Design / Background tabs and label-left rows; less text, fewer always-on controls.
+   ========================================================================= */
+html,
+body {
+  /* chrome text in Inter; the slide puts the deck's own text font back (fontVars overrides it per deck) */
+  --font-ui: var(--font-app);
+  font-family: var(--font-app);
+  font-feature-settings: 'cv11', 'ss03';
+  letter-spacing: -0.003em;
+}
+.slide,
+.print-page {
+  --font-ui: 'Inter Tight Variable', 'Inter Tight', system-ui, sans-serif;
+  font-feature-settings: normal;
+  letter-spacing: normal;
+}
+.editor input,
+.editor select,
+.editor textarea,
+.editor button,
+.modal input,
+.modal select,
+.modal textarea,
+.modal button {
+  font-family: inherit;
+}
+.slide input,
+.slide textarea,
+.slide button {
+  font-family: var(--font-ui);
+}
+.editor .psec-title b,
+.editor .topbar-title strong,
+.deck-drawer-head h3 {
+  font-weight: 600;
+}
+.editor .prow-label,
+.editor .irow-label,
+.editor .ui-slider-head label {
+  font-weight: 500;
+}
+
+/* ---- top bar "⋯" menu (download, history, find, presenter view, shortcuts, theme) ---- */
+.menu.top-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  left: auto;
+  z-index: 71;
+  width: max-content;
+  min-width: 260px;
+  transform: none;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--ui-panel);
+}
+.top-menu button {
+  height: 32px;
+  gap: 10px;
+  font-size: 13px;
+}
+.top-menu .ctx-label {
+  flex: 1;
+  white-space: nowrap;
+}
+.top-menu button svg {
+  flex: none;
+  color: var(--ui-muted);
+}
+.top-menu button:hover:not(:disabled) svg {
+  color: var(--ui-fg);
+}
+.top-menu kbd {
+  margin-left: 16px;
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--ui-muted);
+}
+
+.deck-pane {
+  max-width: 520px;
+}
+.deck-pane .prow + .prow {
+  margin-top: 18px;
+}
+.deck-pane .prow-label {
+  margin-bottom: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ui-fg);
+}
+.deck-pane .prow-label small {
+  display: block;
+  margin-top: 2px;
+  color: var(--ui-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.deck-pane .pgroup {
+  margin-top: 22px;
+  padding-top: 18px;
+}
+.deck-pane .seg {
+  padding: 2px;
+  border-color: transparent;
+  background: rgb(var(--tint) / 0.05);
+}
+.deck-pane .seg button.on {
+  background: var(--ui-raise);
+  color: var(--ui-fg);
+  box-shadow: 0 0 0 1px var(--ui-line-strong), 0 1px 2px rgb(0 0 0 / calc(0.25 * var(--shade)));
+}
+.deck-pane .ccard.on {
+  border-color: var(--ui-fg);
+  box-shadow: 0 0 0 1px var(--ui-fg);
+}
+.deck-pane .switch.on,
+.deck-pane .switch-row.on .switch {
+  background: var(--ui-primary);
+}
+.deck-pane .switch.on i,
+.deck-pane .switch-row.on .switch i {
+  background: #fff;
+}
+/* ---- the inspector (right panel): header, compact sections ---- */
+.editor .inspector .psec-head {
+  padding-bottom: 6px;
+}
+.editor .inspector .psec.is-static:first-child > .psec-body {
+  padding-bottom: 10px;
+}
+.editor .inspector .insp-sec {
+  padding: 14px 16px 16px;
+}
+.insp-title {
+  margin: 0 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ui-muted);
+}
+.editor .inspector .insp-sec > .pgroup:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+/* label left, control right */
+.irow {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+}
+.irow + .irow {
+  margin-top: 8px;
+}
+.irow-label {
+  font-size: 12px;
+  color: var(--ui-soft);
+}
+.irow-label[title] {
+  cursor: help;
+}
+.irow-ctl {
+  min-width: 0;
+}
+.irow-ctl .seg {
+  margin: 0;
+}
+.inline-pair {
+  display: flex;
+  gap: 6px;
+}
+.inline-pair .field {
+  flex: 1;
+  min-width: 0;
+}
+.inline-pair .icon-btn {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgb(var(--tint) / 0.05);
+}
+.field.select {
+  width: 100%;
+  height: 32px;
+  padding: 0 28px 0 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+      no-repeat right 9px center,
+    rgb(var(--tint) / 0.05);
+  color: var(--ui-fg);
+  font-size: 12.5px;
+  appearance: none;
+  cursor: pointer;
+}
+.field.select:hover {
+  background-color: rgb(var(--tint) / 0.08);
+}
+.field.select option {
+  background: var(--ui-panel);
+  color: var(--ui-fg);
+}
+.irow .color-row input[type='color'] {
+  width: 32px;
+  height: 32px;
+}
+.irow .color-row .field {
+  height: 32px;
+  font-size: 12px;
+}
+.insp-note {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgb(var(--tint) / 0.04);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ui-soft);
+}
+.insp-note .tool-btn {
+  align-self: flex-start;
+}
+.editor .inspector .scene-grid,
+.editor .inspector .scene-tiles {
+  margin-bottom: 12px;
+}
+.editor .inspector .irow + .ui-sliders,
+.editor .inspector .ui-sliders {
+  margin-top: 12px;
+}
+.editor .inspector .tool-btn.wide.quiet {
+  margin-top: 14px;
+  border-color: transparent;
+  background: rgb(var(--tint) / 0.05);
+  color: var(--ui-soft);
+}
+.editor .inspector .tool-btn.wide.quiet:hover {
+  color: var(--ui-fg);
+}
+/* sliders: the number reads as plain text until hovered */
+.editor .ui-slider-num {
+  border-color: transparent;
+  background: none;
+}
+.editor .ui-slider:hover .ui-slider-num,
+.editor .ui-slider-num:focus-within {
+  background: rgb(var(--tint) / 0.05);
+}
+
+/* ---- canvas surroundings: notes and filmstrip stay quiet ---- */
+.editor .notes-bar {
+  border-color: transparent;
+  box-shadow: none;
+}
+.editor .notes-toggle {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.editor .notes-toggle strong {
+  font-weight: 500;
+  color: var(--ui-soft);
+}
+.strip-hidden {
+  inset: auto 6px 6px auto;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+}
+.strip-item:has(.strip-hidden) .thumb,
+.strip-item:has(.strip-hidden) > div > :first-child {
+  opacity: 0.55;
+}

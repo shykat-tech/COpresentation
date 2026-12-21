@@ -1,0 +1,142 @@
+/* =========================================================================
+   GLASS POP-UPS: dialogs, dropdowns, menus and edit-bar pop-ups are frosted glass over what's behind them.
+   The blur sits on a ::before layer, not on the box itself: backdrop-filter on the box would make it the
+   containing block of the fixed pop-ups opened inside it (color pickers…). Boxes that scroll themselves
+   (shortcuts, library picker, mockup pop-up) blur directly, a layer would scroll away. Nothing between them
+   and the page may be a "backdrop root" (opacity < 1, filter, backdrop-filter), so the backdrops dim with
+   their color and the boxes enter with a transform only.
+   ========================================================================= */
+:root {
+  --pop-glass: rgb(30 30 34 / 0.66);
+  --pop-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0) 120px);
+  --pop-line: rgb(255 255 255 / 0.12);
+  --pop-hi: inset 0 1px 0 rgb(255 255 255 / 0.07);
+  --pop-blur: blur(28px) saturate(1.7);
+}
+[data-theme='light'] {
+  --pop-glass: rgb(252 252 251 / 0.7);
+  --pop-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.6), rgb(255 255 255 / 0) 120px);
+  --pop-line: rgb(0 0 0 / 0.1);
+  --pop-hi: inset 0 1px 0 rgb(255 255 255 / 0.85);
+}
+.modal-backdrop,
+.drawer-backdrop,
+.palette-backdrop {
+  background: rgb(0 0 0 / calc(0.42 * var(--shade)));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  animation: dim-in 0.16s ease both;
+}
+[data-theme='light'] .modal-backdrop,
+[data-theme='light'] .drawer-backdrop,
+[data-theme='light'] .palette-backdrop {
+  background: rgb(24 24 28 / 0.14);
+}
+@keyframes dim-in {
+  from {
+    background-color: transparent;
+  }
+}
+.modal,
+.palette,
+.find-panel,
+.drawer,
+.box-controls,
+.menu,
+.shortcuts,
+.picker {
+  border-color: var(--pop-line);
+  background: var(--pop-sheen), var(--pop-glass);
+  box-shadow: var(--pop-hi), var(--dlg-shadow, 0 16px 40px -12px rgb(0 0 0 / calc(0.6 * var(--shade))));
+}
+.modal,
+.palette,
+.find-panel,
+.drawer,
+.box-controls,
+.menu {
+  isolation: isolate;
+  background: var(--pop-sheen);
+}
+.modal,
+.palette {
+  position: relative;
+}
+.modal::before,
+.palette::before,
+.find-panel::before,
+.drawer::before,
+.box-controls::before,
+.menu::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--pop-glass);
+  -webkit-backdrop-filter: var(--pop-blur);
+  backdrop-filter: var(--pop-blur);
+  pointer-events: none;
+}
+.shortcuts,
+.picker,
+.pop-panel.mockup-pop-panel {
+  -webkit-backdrop-filter: var(--pop-blur);
+  backdrop-filter: var(--pop-blur);
+}
+.pop-panel.mockup-pop-panel {
+  background: var(--pop-sheen), var(--pop-glass);
+}
+.pop-panel.mockup-pop-panel::before {
+  content: none;
+}
+.shortcuts > header,
+.picker > .lib-detail-head {
+  background: transparent;
+}
+/* enter with a transform only (opacity < 1 would switch the blur off while it plays) */
+.modal,
+.shortcuts,
+.picker,
+.find-panel {
+  animation: glass-in 0.18s var(--ease) both;
+}
+.menu.ctx-menu {
+  animation: glass-pop 0.12s ease-out both;
+}
+.drawer {
+  animation: glass-slide 0.22s var(--ease) both;
+}
+@keyframes glass-in {
+  from {
+    transform: translateY(6px) scale(0.985);
+  }
+}
+@keyframes glass-pop {
+  from {
+    transform: scale(0.97);
+  }
+}
+@keyframes glass-slide {
+  from {
+    transform: translateX(24px);
+  }
+}
+/* fields inside glass read as inset wells */
+:is(.modal, .drawer, .find-panel, .palette) :is(.field, textarea, input[type='text'], input[type='search'], input:not([type])) {
+  background-color: rgb(var(--tint) / 0.05);
+}
+[data-theme='light'] :is(.modal, .drawer, .find-panel, .palette) :is(.field, textarea, input[type='text'], input[type='search'], input:not([type])) {
+  background-color: rgb(255 255 255 / 0.7);
+}
+/* dropdown lists: the same glass */
+@supports (appearance: base-select) {
+  select.field::picker(select),
+  .setting-grid select::picker(select) {
+    border-color: var(--pop-line);
+    background: var(--pop-sheen), var(--pop-glass);
+    -webkit-backdrop-filter: var(--pop-blur);
+    backdrop-filter: var(--pop-blur);
+    box-shadow: var(--pop-hi), 0 12px 32px -8px rgb(0 0 0 / calc(0.5 * var(--shade) + 0.06));
+  }
+}

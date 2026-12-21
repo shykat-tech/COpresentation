@@ -1,0 +1,170 @@
+/* ---------- narrow slides (phones, portrait) ---------- */
+
+@container (max-width: 720px) {
+  .slide-inner {
+    justify-content: flex-start;
+    padding: 64px 22px 56px;
+  }
+  .slide-foot {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 26px 22px 14px;
+    background: linear-gradient(transparent, var(--bg) 55%);
+  }
+  .b-cover,
+  .b-case,
+  .b-feature,
+  .b-tech,
+  .b-contact {
+    grid-template-columns: 1fr;
+    height: auto;
+    gap: 28px;
+  }
+  .cover-art,
+  .feature-art,
+  .contact-art {
+    max-width: 200px;
+  }
+  .cards-3,
+  .cards-2,
+  .award-grid,
+  .phases {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .card {
+    padding: 18px;
+  }
+  .service-cols {
+    grid-template-columns: 1fr 1fr;
+    gap: 22px;
+  }
+  .logo-wall {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .toc-row {
+    grid-template-columns: 36px 1fr;
+  }
+  .toc-desc {
+    grid-column: 2;
+  }
+  .terms {
+    columns: 1;
+  }
+  .tone-note {
+    grid-template-columns: 1fr;
+  }
+  .stats {
+    flex-wrap: wrap;
+    gap: 22px;
+  }
+  .about-body {
+    margin-left: 0 !important;
+  }
+  .mock-phone {
+    width: 160px;
+  }
+  .tech-icon {
+    width: 44px;
+    height: 44px;
+  }
+  .cover-mark,
+  .case-mark {
+    top: 22px;
+    right: 22px;
+  }
+  .b-hero h1 {
+    --fs: clamp(64px, 26cqw, 200px);
+  }
+  .hero-co {
+    left: 22px;
+    top: 18cqh;
+  }
+  .hero-design {
+    left: auto;
+    right: 22px;
+    top: 38cqh;
+  }
+  .hero-badge {
+    left: 22px;
+    top: auto;
+    bottom: 64px;
+    max-width: 60%;
+  }
+  .hero-tagline {
+    left: 22px;
+    top: 62cqh;
+  }
+  .clientele-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .logo-img {
+    max-width: 120px;
+  }
+}
+
+/* ---------- editor on small screens ---------- */
+
+@media (max-width: 760px) {
+  .editor {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+    overflow-x: hidden;
+  }
+  .editor .workspace,
+.editor.has-right .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-y: auto;
+  }
+  /* canvas first, then this slide, then the deck */
+  .stage-col {
+    order: 1;
+  }
+  .panel-right {
+    order: 2;
+  }
+  .panel-right {
+    border: 0;
+    border-top: 1px solid var(--ui-line);
+    overflow: visible;
+  }
+  .panel-head {
+    position: static;
+  }
+  .stage-frame {
+    container-type: inline-size;
+    flex: none;
+    padding: 10px;
+  }
+  .stage-frame .stage {
+    width: 100%;
+  }
+  .stage-frame .slide {
+    aspect-ratio: auto;
+    height: 74dvh;
+  }
+  .stage-nav {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding-bottom: 6px;
+    font-size: 13px;
+    color: var(--ui-muted);
+  }
+  .topbar-title,
+  .bar-btn span {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .present-btn {
+    padding: 0 10px;
+  }
+  .save-state {
+    display: none;
+  }
+}

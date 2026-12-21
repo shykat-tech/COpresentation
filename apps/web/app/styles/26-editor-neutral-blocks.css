@@ -1,0 +1,575 @@
+/* =========================================================================
+   EDITOR · NEUTRAL BLOCKS (light + dark, design/editor-neutral)
+   Side panels are a full-height column of separate blocks (each `.psec` a numbered card); the top bar sits over
+   the canvas column only; one accent (charcoal on light, off-white on dark) and no glows.
+   ========================================================================= */
+.editor {
+  --side: 352px;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: 'note' 'main';
+}
+@media (max-width: 1700px) {
+  .editor {
+    --side: 320px;
+  }
+}
+
+/* ---- columns: deck blocks · canvas · slide blocks ---- */
+@media (min-width: 1100px) {
+  .editor.has-right .workspace {
+    grid-template-columns: minmax(0, 1fr) var(--side);
+  }
+}
+@media (max-width: 1099px) and (min-width: 761px) {
+  .editor .panel-right {
+    width: var(--side);
+  }
+}
+
+/* ---- top bar: one island over the canvas column ---- */
+.editor .topbar {
+  grid-area: auto;
+  flex: none;
+  container: topbar / inline-size;
+  border: 1px solid var(--isl-line);
+  border-radius: var(--isl-r);
+  background: var(--isl-bg);
+}
+.editor .topbar-start,
+.editor .topbar-actions {
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.editor .topbar-start {
+  flex: 1;
+}
+.editor .save-state {
+  border: 0;
+}
+.editor .icon-btn.on {
+  background: rgb(var(--tint) / 0.08);
+  color: var(--ui-fg);
+}
+.editor .present-btn,
+.editor .present-btn:hover {
+  background: var(--ui-accent);
+  color: var(--ui-accent-ink);
+  transform: none;
+}
+.editor .present-btn:hover {
+  filter: brightness(1.08);
+}
+[data-theme='light'] .editor .present-btn:hover {
+  filter: brightness(0.85);
+}
+@container topbar (max-width: 1120px) {
+  .topbar .bar-btn span {
+    display: none;
+  }
+  .topbar .bar-btn {
+    padding: 0 9px;
+  }
+}
+@container topbar (max-width: 900px) {
+  .topbar .topbar-title > span {
+    display: none;
+  }
+}
+
+/* ---- the canvas: a sunken well ---- */
+
+/* ---- side panels: a column of blocks ---- */
+.editor .panel.panel-blocks {
+  counter-reset: psec;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.editor .panel.panel-blocks::-webkit-scrollbar {
+  display: none;
+}
+.editor .panel-blocks .psec {
+  flex: none;
+  counter-increment: psec;
+}
+.editor .panel-blocks .psec > summary,
+.editor .panel-blocks .psec-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: auto;
+  padding: 14px 14px 12px 16px;
+}
+.editor .panel-blocks .psec > summary:hover {
+  background: none;
+}
+.editor .panel-blocks .psec > summary::before,
+.editor .panel-blocks .psec-head::before {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--ui-well);
+  box-shadow: inset 0 0 0 1px var(--ui-line);
+  font: 600 10.5px/1 'JetBrains Mono Variable', ui-monospace, monospace;
+  letter-spacing: 0;
+  color: var(--ui-soft);
+}
+.psec-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.psec-title b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--ui-fg);
+}
+.psec-title small {
+  font-size: 11.5px;
+  font-weight: 450;
+  color: var(--ui-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.editor .panel-blocks .psec-chev {
+  flex: none;
+  margin-left: auto;
+  color: var(--ui-muted);
+}
+.psec-acts {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+.psec-acts .icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  color: var(--ui-muted);
+}
+.psec-acts .icon-btn:hover {
+  color: var(--ui-fg);
+  background: rgb(var(--tint) / 0.06);
+}
+.psec-acts .icon-btn.danger:hover {
+  color: var(--ui-danger);
+}
+.pgroup {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ui-line);
+}
+.pgroup-title {
+  margin: 0 0 12px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ui-muted);
+}
+.editor .panel-blocks .panel-title-input {
+  display: block;
+  width: 100%;
+  margin: 0 0 4px;
+  padding: 0 12px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-field);
+  font-family: var(--font-ui);
+  font-weight: 600;
+}
+.editor .panel-blocks .panel-title-input:focus {
+  border-color: var(--ui-accent);
+}
+.editor .panel-blocks .panel-hidden-note {
+  margin: 8px 0 0;
+}
+.editor .tag-hidden {
+  font-size: 10.5px;
+  font-weight: 600;
+  background: rgb(var(--tint) / 0.08);
+  color: var(--ui-soft);
+}
+
+/* ---- the accent: selected = filled, chosen = a thin ring ---- */
+.editor .seg button {
+  color: var(--ui-muted);
+}
+.editor .seg button:hover {
+  color: var(--ui-fg);
+  background: none;
+}
+.editor .tool-btn.on,
+.editor .tog.on {
+  border-color: var(--ui-accent);
+  background: var(--ui-accent);
+  color: var(--ui-accent-ink);
+}
+.editor .tool-btn.on:hover:not(:disabled),
+.editor .tog.on:hover:not(:disabled) {
+  border-color: var(--ui-accent);
+  background: var(--ui-accent);
+}
+.editor .field:focus,
+.editor .field:focus-visible {
+  box-shadow: 0 0 0 3px rgb(var(--hl) / 0.12);
+}
+.editor .scene-tile-check {
+  background: var(--ui-accent);
+  color: var(--ui-accent-ink);
+}
+.editor .strip-item.on .strip-num {
+  color: var(--ui-fg);
+}
+/* a filled (selected) button's edge reads as the item's edge: the next one gets the same visual gap as elsewhere */
+
+/* ---- Ask AI: an accent pill (no glow) that opens into a field ---- */
+.ask-ai {
+  border: 1px solid var(--ui-line-strong);
+  background: var(--ui-raise);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: 0 1px 2px rgb(0 0 0 / calc(0.3 * var(--shade))), 0 14px 30px -14px rgb(0 0 0 / calc(0.8 * var(--shade)));
+  animation: ask-pop 0.38s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.ask-ai:not(.is-open) .ask-ai-btn:hover {
+  background: rgb(var(--tint) / 0.12);
+}
+[data-theme='light'] .ask-ai:not(.is-open) .ask-ai-btn:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+.ask-ai.is-open {
+  animation: ask-expand 0.34s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.ask-ai.is-busy {
+  border-color: var(--ui-line-strong);
+  animation: none;
+}
+
+/* ---- edit bar fold: the tools that don't fit sit behind “More tools” (EditBar `fit`) ---- */
+.editbar-fold {
+  display: none;
+}
+.editor .editbar.is-folded .editbar-fold {
+  display: inline-grid;
+  place-items: center;
+}
+.editor .editbar:not(.is-unfolded) [data-over] {
+  display: none !important;
+}
+.editor .editbar.is-folded.is-unfolded,
+.editor .editbar.is-folded.is-unfolded .editbar-controls {
+  flex-wrap: wrap;
+}
+
+/* ---- editing: no browser text highlighting on the slide (only inside the text being typed); drag-select box ---- */
+.slide.is-editing {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.slide.is-editing [contenteditable='true'],
+.slide.is-editing [contenteditable='true'] * {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.marquee {
+  position: absolute;
+  z-index: 40;
+  border: 1px solid rgb(255 255 255 / 0.9);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.08);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
+  pointer-events: none;
+}
+
+/* Line breaks typed with Shift+Enter (kept as "\n" in the text) show as breaks. */
+.t {
+  white-space: pre-line;
+}
+
+/* Insert stands out in the edit bar: the main way to add things, filled with the accent (keeps its label
+   until the bar goes icons-only). */
+.editbar .insert-pop > summary.tool-btn {
+  background: var(--ui-focus);
+  border-color: transparent;
+  color: var(--ui-focus-ink);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgb(0 0 0 / calc(0.3 * var(--shade)));
+}
+.editbar .insert-pop > summary.tool-btn:hover,
+.editbar .insert-pop[open] > summary.tool-btn {
+  background: var(--ui-focus);
+  filter: brightness(1.12);
+}
+.editor .editbar.is-tidy:not(.is-compact) .insert-pop > summary.tool-btn {
+  font-size: 13px;
+  gap: 6px;
+  padding: 0 11px;
+}
+
+/* ---------- Effects pop-up: sections, shadow tiles with a live sample ---------- */
+.pop-title {
+  padding: 2px 2px 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ui-soft);
+}
+.fx-pop .pop-panel {
+  width: 320px;
+  gap: 10px;
+  padding: 12px;
+}
+.fx-shadows {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.fx-shadows button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  padding: 4px 4px 6px;
+  border: 1px solid var(--ui-line);
+  border-radius: 9px;
+  background: var(--ui-bg);
+  color: var(--ui-muted);
+  font-size: 11.5px;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+.fx-shadows button:hover {
+  color: var(--ui-fg);
+  border-color: var(--ui-line-strong);
+}
+.fx-shadows button.on {
+  color: var(--ui-fg);
+  border-color: rgb(var(--hl) / 0.7);
+  box-shadow: 0 0 0 1px rgb(var(--hl) / 0.7);
+}
+/* The sample is a little slide: light paper for the drop shadows, dark for glow and neon (where they belong). */
+.fx-sample {
+  display: grid;
+  place-items: center;
+  height: 34px;
+  border-radius: 6px;
+  background: #f4f3f0;
+  color: #17171a;
+  font: 700 17px/1 var(--font-display, inherit);
+  letter-spacing: -0.02em;
+}
+.fx-soft .fx-sample {
+  text-shadow: 0 0.04em 0.14em rgba(0, 0, 0, 0.45);
+}
+.fx-lift .fx-sample {
+  text-shadow: 0 0.08em 0.06em rgba(0, 0, 0, 0.35), 0 0.25em 0.4em rgba(0, 0, 0, 0.3);
+}
+.fx-hard .fx-sample {
+  text-shadow: 0.05em 0.05em 0 rgba(0, 0, 0, 0.85);
+}
+.fx-glow .fx-sample,
+.fx-neon .fx-sample {
+  background: #141418;
+  color: #fff;
+}
+.fx-glow .fx-sample {
+  text-shadow: 0 0 0.3em rgba(255, 255, 255, 0.75);
+}
+.fx-neon .fx-sample {
+  color: #ffd6f0;
+  text-shadow: 0 0 0.04em #ff5cc8, 0 0 0.18em #ff5cc8, 0 0 0.5em #ff5cc8;
+}
+.fx-pop .pop-check {
+  padding-left: 92px;
+}
+.fx-pop .fx-reset {
+  justify-content: center;
+  height: 30px;
+  border-color: transparent;
+  background: rgb(var(--tint) / 0.05);
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.fx-pop .fx-reset:hover:not(:disabled) {
+  color: var(--ui-fg);
+}
+
+/* ---------- Layers pop-up ---------- */
+.layers-pop .pop-panel {
+  padding: 10px 8px 8px;
+}
+.layers-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 6px 6px;
+  letter-spacing: 0;
+  text-transform: none;
+  border-bottom: 1px solid var(--ui-line);
+}
+.layers-head strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ui-fg);
+}
+.layers-count {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgb(var(--tint) / 0.08);
+  color: var(--ui-soft);
+  font-size: 11px;
+  font-weight: 500;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.layers-head small {
+  margin-left: auto;
+}
+/* Front / back: a quiet label with a rule, so the stack order reads without shouting. */
+.layers-edge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 2px;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ui-muted);
+}
+.layers-edge::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--ui-line);
+}
+.layers-list li {
+  border-radius: 8px;
+}
+.layers-list li.on {
+  background: rgb(var(--hl) / 0.1);
+  box-shadow: none;
+}
+.layers-list li.on::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 2px;
+  border-radius: 2px;
+  background: rgb(var(--hl) / 0.9);
+}
+.layer-name {
+  height: 36px;
+}
+.layer-ico {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: rgb(var(--tint) / 0.06);
+  box-shadow: inset 0 0 0 1px var(--ui-line);
+}
+.layers-list li.on .layer-ico {
+  color: var(--ui-fg);
+}
+.layer-name em {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--ui-line);
+  font-size: 9.5px;
+  letter-spacing: 0.02em;
+}
+/* Actions: reorder appears on hover; eye and lock stay visible when they are in effect. */
+.layer-acts {
+  opacity: 1;
+  gap: 0;
+}
+.layer-acts button {
+  opacity: 0;
+  transition: opacity 0.12s, background 0.12s;
+}
+.layers-list li:hover .layer-acts button,
+.layers-list li.on .layer-acts button,
+.layer-acts button.on,
+.layer-acts button:focus-visible {
+  opacity: 1;
+}
+.layer-acts button.on {
+  color: var(--ui-fg);
+  background: rgb(var(--tint) / 0.08);
+}
+
+/* ---------- canvas right-click menu ---------- */
+.menu.ctx-menu {
+  transform: none;
+  min-width: 232px;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--ui-panel);
+}
+@keyframes ctx-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+.ctx-title {
+  padding: 5px 10px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ui-muted);
+}
+.ctx-menu button {
+  height: 30px;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.ctx-menu button:focus-visible {
+  outline: none;
+  background: var(--ui-hover);
+  color: var(--ui-fg);
+}
+.ctx-ico {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  flex: none;
+  color: var(--ui-muted);
+}
+.ctx-menu button:hover:not(:disabled) .ctx-ico {
+  color: var(--ui-fg);
+}
+.ctx-menu button.danger .ctx-ico {
+  color: inherit;
+}
+.ctx-label {
+  flex: 1;
+}
+.ctx-menu kbd {
+  margin-left: 16px;
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--ui-muted);
+  letter-spacing: 0.02em;
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu.ctx-menu {
+    animation: none;
+  }
+}

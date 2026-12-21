@@ -1,0 +1,170 @@
+/* ---------- reference library: own picture ---------- */
+.ref-image-source {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ref-drop {
+  position: relative;
+  border-radius: 10px;
+  overflow: hidden;
+  outline: 1px solid var(--ui-line);
+  transition: outline-color 0.2s;
+}
+.ref-drop.is-over {
+  outline: 2px dashed var(--ui-focus);
+  outline-offset: 2px;
+}
+.ref-drop-busy {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(11, 11, 13, 0.78);
+  color: var(--ui-fg);
+  font-size: 13px;
+  pointer-events: none;
+}
+.ref-image-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ref-image-actions > :first-child {
+  margin-right: auto;
+}
+.ref-image-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: var(--ui-raise);
+  border: 1px solid var(--ui-line);
+  color: var(--ui-soft);
+  font-size: 11.5px;
+}
+
+/* ---------- selects ---------- */
+/* One look for every dropdown: field box, own chevron, hover + focus like fields. Browsers with customizable
+   selects (appearance: base-select) also get a styled list; others keep the native list in dark colors. */
+select.field,
+.setting-grid select,
+.ref-internal select {
+  appearance: none;
+  padding-right: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239b9ba6' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ref-internal select {
+  padding-right: 22px;
+  background-position: right 5px center;
+  background-size: 12px;
+}
+select.field:disabled,
+.setting-grid select:disabled {
+  cursor: not-allowed;
+}
+select.field option,
+.setting-grid select option {
+  background: var(--ui-raise);
+  color: var(--ui-fg);
+}
+
+@supports (appearance: base-select) {
+  select.field,
+  .setting-grid select,
+  .ref-internal select {
+    appearance: base-select;
+    display: inline-flex;
+    align-items: center;
+  }
+  select.field::picker-icon,
+  .setting-grid select::picker-icon,
+  .ref-internal select::picker-icon {
+    display: none;
+  }
+  select.field::picker(select),
+  .setting-grid select::picker(select),
+  .ref-internal select::picker(select) {
+    appearance: base-select;
+    min-width: anchor-size(width);
+    max-height: min(360px, 60vh);
+    margin-block: 6px;
+    padding: 4px;
+    border-radius: 10px;
+    border: 1px solid var(--ui-line-strong);
+    background: var(--ui-raise);
+    color: var(--ui-fg);
+    box-shadow: 0 18px 40px -12px rgb(0 0 0 / calc(0.75 * var(--shade)));
+    font-family: var(--font-ui, inherit);
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 0.14s,
+      transform 0.14s,
+      overlay 0.14s allow-discrete,
+      display 0.14s allow-discrete;
+  }
+  select.field:not(:open)::picker(select),
+  .setting-grid select:not(:open)::picker(select),
+  .ref-internal select:not(:open)::picker(select) {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  @starting-style {
+    select:open::picker(select) {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+  select.field option,
+  .setting-grid select option,
+  .ref-internal select option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 30px;
+    padding: 5px 10px 5px 8px;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ui-soft);
+    font-size: 13px;
+    cursor: pointer;
+  }
+  select.field option:hover,
+  select.field option:focus-visible,
+  .setting-grid select option:hover,
+  .ref-internal select option:hover,
+  .ref-internal select option:focus-visible {
+    background: var(--ui-hover);
+    color: var(--ui-fg);
+    outline: none;
+  }
+  select.field option:checked,
+  .setting-grid select option:checked,
+  .ref-internal select option:checked {
+    color: var(--ui-fg);
+    font-weight: 500;
+  }
+  select.field option::checkmark,
+  .setting-grid select option::checkmark,
+  .ref-internal select option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: var(--ui-focus);
+    font-size: 12px;
+  }
+  select.field option:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+}

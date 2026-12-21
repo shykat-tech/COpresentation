@@ -1,0 +1,201 @@
+/* =========================================================================
+   APP PAGES · RESPONSIVE
+   ≥ 1024px: full side nav · 761–1023px: the nav folds to a 68px icon rail (labels as tooltips) ·
+   ≤ 760px: the nav is a top bar. Grids use minmax(0, 1fr) so long content never pushes a page sideways.
+   ========================================================================= */
+
+/* ---- tablets: icon rail ---- */
+@media (min-width: 761px) and (max-width: 1023px) {
+  .app {
+    grid-template-columns: 68px minmax(0, 1fr);
+  }
+  .sidenav {
+    align-items: center;
+    padding: 16px 10px 12px;
+  }
+  .sidenav .brand {
+    justify-content: center;
+    padding: 4px 0 18px;
+  }
+  .sidenav .brand :is(.wordmark, small) {
+    display: none;
+  }
+  .sidenav nav {
+    width: 100%;
+    gap: 4px;
+  }
+  .sidenav nav a {
+    justify-content: center;
+    width: 100%;
+    height: 40px;
+    padding: 0;
+  }
+  .sidenav nav a svg {
+    width: 18px;
+    height: 18px;
+  }
+  .sidenav .nav-label {
+    display: none;
+  }
+  .sidenav-foot {
+    width: 100%;
+    justify-items: center;
+  }
+  .sidenav-foot .theme-switch {
+    grid-auto-flow: row;
+    width: 36px;
+  }
+  .sidenav-foot .theme-switch button {
+    width: 32px;
+    height: 30px;
+    padding: 0;
+  }
+  .sidenav-foot .theme-switch button span {
+    display: none;
+  }
+  .sidenav .whoami {
+    flex-direction: column;
+    gap: 6px;
+    padding: 4px 0;
+  }
+  .sidenav .whoami-text {
+    display: none;
+  }
+  .page {
+    padding: 36px 32px 64px;
+  }
+}
+
+/* ---- page header + toolbars on narrow content ---- */
+@media (max-width: 1023px) {
+  .deck-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+    gap: 20px;
+  }
+  .lib-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  }
+}
+
+/* ---- the deck wizard: columns may shrink, fields fill them ---- */
+.wizard-grid,
+.research {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.choice-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.wizard-grid label,
+.wizard-grid > div,
+.research label {
+  min-width: 0;
+}
+.wizard-grid .field,
+.research .field {
+  width: 100%;
+  min-width: 0;
+}
+.color-pick {
+  flex-wrap: wrap;
+}
+.color-pick .field {
+  width: 110px;
+}
+@media (max-width: 900px) {
+  .choice-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* the wizard's sticky footer is solid: the form scrolls under it */
+.app .wizard-card .wizard-foot {
+  background: var(--ui-panel);
+}
+
+/* ---- phones ---- */
+@media (max-width: 760px) {
+  .sidenav .brand {
+    padding: 0;
+  }
+  .page {
+    padding: 22px 16px 48px;
+  }
+  .page h1 {
+    font-size: 24px;
+  }
+  .page-head {
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .wizard-grid,
+  .research,
+  .wizard-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wizard-card {
+    padding: 20px 16px;
+  }
+  .wizard-steps {
+    margin-bottom: 16px;
+  }
+
+  /* Decks toolbar: filter + sort on one row, search under them */
+  .deck-tools {
+    flex-wrap: wrap;
+  }
+  .deck-owner {
+    flex: 1 1 auto;
+  }
+  .deck-owner button {
+    flex: 1 1 auto;
+    padding: 0 10px;
+  }
+  .deck-sort {
+    flex: 0 0 auto;
+    width: 128px;
+    margin-left: 0;
+  }
+
+  /* Library: search on its own row, filters two by two */
+  .lib-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lib-filters .lib-search {
+    grid-column: 1 / -1;
+  }
+  .lib-filters .field {
+    width: 100%;
+    min-width: 0;
+  }
+  .lib-add-row {
+    flex-wrap: wrap;
+  }
+
+  /* device photos: two to a row */
+  .lib-grid.mockup-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .mockup-card-body {
+    padding: 10px 12px;
+  }
+
+  /* settings: the Locked badge sits above the text */
+  .setting-head {
+    flex-wrap: wrap;
+  }
+  .setting-card {
+    padding: 18px 16px;
+  }
+}
+
+/* small phones: the profile picture goes (sign out stays), so the top bar is one row */
+@media (max-width: 420px) {
+  .sidenav .whoami-avatar {
+    display: none;
+  }
+  .sidenav-foot .theme-switch button {
+    width: 26px;
+  }
+}

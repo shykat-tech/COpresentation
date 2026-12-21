@@ -1,0 +1,210 @@
+/* =========================================================================
+   GRANULAR EDITING: switched-off elements, desktop / phone only, free elements and shapes, card looks,
+   picture adjustments, links, animations, locks, multi-select, edit-bar panels
+   ========================================================================= */
+
+/* switched off (deleted template element): gone while presenting; invisible and click-through while editing (it keeps
+   its place so the layout doesn't jump). Picked from Layers it shows as a faint ghost, to switch back on. */
+.slide.is-editing .el-off {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+.slide.is-editing .el-off.is-selected,
+.slide.is-editing .el-off.is-multi {
+  opacity: 0.25 !important;
+  outline: 1px dashed color-mix(in srgb, var(--fg) 50%, transparent);
+  outline-offset: 2px;
+}
+
+/* desktop / phone only */
+@container (max-width: 719.98px) {
+  .slide:not(.is-editing) .show-desktop {
+    display: none !important;
+  }
+  .slide.is-editing .show-desktop {
+    opacity: 0.3;
+  }
+}
+@container (min-width: 720px) {
+  .slide:not(.is-editing) .show-phone {
+    display: none !important;
+  }
+  .slide.is-editing .show-phone {
+    opacity: 0.3;
+    outline: 1px dashed color-mix(in srgb, var(--fg) 40%, transparent);
+  }
+  .slide .has-bh {
+    height: var(--bh) !important;
+  }
+}
+
+/* free elements (Insert menu): placed from the slide's top-left by their box */
+.free-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.free-layer > *,
+.free-layer > a.el-link > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
+  pointer-events: auto;
+}
+.free-layer .el-image {
+  display: block;
+  width: 30cqw;
+}
+.free-layer .t-title {
+  --fs: clamp(22px, 3.4cqw, 64px);
+  font-size: calc(var(--fs) * var(--ts, 1));
+  font-family: var(--font-display);
+  font-weight: 300;
+  line-height: 1.1;
+}
+@container (max-width: 719.98px) {
+  /* narrow slides: free text and pictures follow the content; shapes are decoration and stay out */
+  .free-layer {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 16px;
+    pointer-events: auto;
+  }
+  .free-layer > *,
+  .free-layer > a.el-link > * {
+    position: static;
+  }
+  .free-layer .el-image {
+    width: 100%;
+  }
+  .free-layer .el-shape {
+    display: none;
+  }
+}
+
+/* shapes */
+.el-shape {
+  display: block;
+  width: 20cqw;
+  height: 10cqh;
+}
+.el-shape .shape-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  background: var(--sf);
+  border: var(--sw, 0) solid var(--ss, transparent);
+  border-radius: var(--sr, 0);
+}
+.shape-circle .shape-fill {
+  border-radius: 50%;
+}
+.shape-pill .shape-fill,
+.shape-line .shape-fill {
+  border-radius: 999px;
+}
+.shape-line {
+  min-height: 2px;
+}
+/* text typed into a shape: centered on it */
+.el-shape.has-text {
+  position: relative;
+}
+.el-shape .shape-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 8%;
+  text-align: center;
+  color: var(--ink);
+  --fs: clamp(14px, 1.9cqw, 34px);
+  font-size: calc(var(--fs) * var(--ts, 1));
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.el-shape .shape-text.is-typing {
+  cursor: text;
+  outline: none;
+}
+@container (max-width: 719.98px) {
+  /* a shape with words in it still says them on phones */
+  .free-layer .el-shape.has-text {
+    display: block;
+    width: 100%;
+    min-height: 56px;
+  }
+}
+
+/* background scene moved / sized by the PM: the still picture follows the live one */
+.backdrop {
+  overflow: hidden;
+}
+.backdrop-still {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 50%;
+}
+/* a PM's own HTML scene (sandboxed iframe): never takes clicks, the slide stays editable */
+.backdrop-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+  color-scheme: normal;
+}
+/* background selected: a frame + tag on the slide; elements don't light up on hover meanwhile */
+.slide.bg-selected {
+  cursor: grab;
+}
+.slide.bg-moving,
+.slide.bg-moving * {
+  cursor: grabbing !important;
+}
+.slide.bg-selected .editable:hover {
+  outline-color: transparent;
+}
+.slide.bg-moving .slide-inner,
+.slide.bg-moving .xf {
+  pointer-events: none;
+}
+.slide.bg-moving .slide-inner {
+  user-select: none;
+}
+.bg-frame {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  border: 2px solid var(--ui-focus);
+  border-radius: inherit;
+}
+.bg-frame-tag {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--ui-focus);
+  color: var(--ui-focus-ink);
+  font: 500 12px/1.2 var(--font-ui, system-ui), system-ui, sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.slide.bg-moving .bg-frame {
+  border-style: dashed;
+}

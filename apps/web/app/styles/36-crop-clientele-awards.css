@@ -1,0 +1,239 @@
+/* ---- crop mode: corner handles on the whole picture, granular controls in the edit bar ---- */
+.crop-handle {
+  position: absolute;
+  z-index: 2;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 2px;
+  border: 1.5px solid var(--ui-select, #3b82f6);
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  touch-action: none;
+}
+.crop-handle.is-nw,
+.crop-handle.is-se {
+  cursor: nwse-resize;
+}
+.crop-handle.is-ne,
+.crop-handle.is-sw {
+  cursor: nesw-resize;
+}
+.crop-ghost {
+  outline: 1px dashed rgb(255 255 255 / 0.6);
+}
+.crop-controls {
+  gap: 6px;
+}
+.crop-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.crop-zoom .ui-range {
+  width: 96px;
+  margin: 0 4px;
+}
+.crop-num {
+  gap: 3px;
+  height: 28px;
+  padding: 0 6px 0 8px;
+  border-color: var(--ui-line-strong);
+  background: var(--ui-field);
+  color: var(--ui-muted);
+}
+.crop-num:focus-within {
+  border-color: var(--ui-primary);
+}
+.crop-num input[type='number'] {
+  width: 38px;
+  color: var(--ui-fg);
+  text-align: right;
+  -moz-appearance: textfield;
+}
+.crop-num input::-webkit-inner-spin-button,
+.crop-num input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.crop-num b {
+  font-weight: 500;
+  font-size: 11px;
+}
+.crop-pop .pop-panel {
+  min-width: 0;
+  width: 212px;
+  gap: 6px;
+}
+.crop-pop .pop-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ui-muted);
+}
+.crop-points {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 3px;
+  height: 108px;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid var(--ui-line);
+  background: rgb(var(--tint) / 0.04);
+}
+.crop-points button {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  cursor: pointer;
+}
+.crop-points button i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(var(--tint) / 0.3);
+}
+.crop-points button:hover {
+  background: rgb(var(--tint) / 0.08);
+}
+.crop-points button.on {
+  background: var(--sel-fill, rgb(var(--tint) / 0.1));
+}
+.crop-points button.on i {
+  width: 8px;
+  height: 8px;
+  background: var(--ui-fg);
+}
+.crop-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+.crop-steps .tog {
+  height: 26px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- clientele: logo size (content logoSize → --logo-k) and both groups in one wall ---- */
+.clientele-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.inline-seg button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.inline-seg .seg-num {
+  min-width: 46px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+.b-clientele .logo-img {
+  max-width: calc(11cqw * var(--logo-k, 1));
+}
+.b-clientele .logo-img .mock-screen {
+  height: calc(6cqh * var(--logo-k, 1));
+  min-height: calc(34px * var(--logo-k, 1));
+}
+.b-clientele .logo-img .mock-none .mock-img {
+  max-height: calc(7cqh * var(--logo-k, 1));
+}
+.b-clientele.layout-open .logo-img .mock-none .mock-img,
+.layout-open .b-clientele .logo-img .mock-none .mock-img {
+  max-height: calc(6cqh * var(--logo-k, 1));
+}
+.b-clientele .logo-name {
+  font-size: calc(var(--fs) * var(--ts, 1) * var(--logo-k, 1));
+}
+.b-clientele .logo-tile {
+  min-height: calc(9cqh * var(--logo-k, 1));
+}
+.b-clientele.is-together .client-group {
+  margin-top: 4cqh;
+}
+.b-clientele.is-together .logo-wall {
+  margin-top: 0;
+}
+@container (max-width: 720px) {
+  .b-clientele .logo-img {
+    max-width: calc(120px * var(--logo-k, 1));
+  }
+}
+
+/* ---- awards · list: one table. The rows share the columns (subgrid), so a resized award image widens the picture
+   column for every row and the names, years and categories stay aligned; every row has the same height. ---- */
+@container (min-width: 720px) {
+  .layout-list .b-awards .award-grid {
+    grid-template-columns: [media] minmax(5cqw, auto) [org] minmax(0, 1.25fr) [year] minmax(0, 0.45fr) [title] minmax(0, 1.5fr);
+    column-gap: 0;
+    row-gap: 0;
+    margin-top: 3cqh;
+  }
+  .layout-list .b-awards .award-row {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: center;
+    column-gap: 2.6cqw;
+    min-height: 8.6cqh;
+    padding: 1cqh 0;
+  }
+  .layout-list .b-awards .award-row .award-text {
+    display: contents;
+  }
+  .layout-list .b-awards .award-row .award-media {
+    grid-column: media;
+    width: auto;
+    min-width: 5cqw;
+    height: 6.6cqh;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .layout-list .b-awards .award-row:not(.has-img) .award-media {
+    height: 6.6cqh;
+  }
+  .layout-list .b-awards .award-row .award-media:has(> .el-image.has-bw) {
+    height: auto;
+  }
+  .layout-list .b-awards .award-row .award-media .el-image {
+    margin: 0;
+  }
+  .layout-list .b-awards .award-row .award-media .mock-img {
+    object-position: center;
+  }
+  .layout-list .b-awards .award-row .award-media .add-img {
+    margin: 0;
+    white-space: nowrap;
+  }
+  .layout-list .b-awards .award-row .award-org {
+    grid-column: org;
+    --fs: clamp(15px, 1.5cqw, 28px);
+  }
+  .layout-list .b-awards .award-row .award-year {
+    grid-column: year;
+    font-variant-numeric: tabular-nums;
+  }
+  .layout-list .b-awards .award-row .award-title {
+    grid-column: title;
+    margin: 0 !important;
+    color: color-mix(in srgb, var(--fg) 82%, transparent);
+  }
+  /* "+ Add award": a slim row under the list, not a big empty box */
+  .layout-list .b-awards .award-grid > .add-tile {
+    grid-column: 1 / -1;
+    min-height: 0;
+    margin-top: 1cqh;
+    padding: 0.9cqh 1cqw;
+    border-radius: 8px;
+    font-size: 12px;
+  }
+}

@@ -1,0 +1,838 @@
+/* =========================================================================
+   COpresentation — app chrome + deck renderer
+   Slides size everything with container units (cqw/cqh) so the same slide
+   works in the editor stage, full-screen presenting and on phones.
+   ========================================================================= */
+
+:root {
+  /*
+   * Theme: dark is the default; <html data-theme="light"> switches (lib/theme.ts, the top bar's sun / moon).
+   * Neutral greys, one accent: off-white on dark, charcoal on light. No glows.
+   * Chrome colors go through these tokens; slides keep their own colors.
+   */
+  color-scheme: dark;
+  /* surfaces */
+  --ui-bg: #0f0f11;
+  --ui-canvas: #0a0a0b;
+  --ui-panel: #1a1a1d;
+  --ui-raise: #232326;
+  --ui-hover: #2b2b2f;
+  --ui-field: #121214;
+  --ui-well: #121214;
+  --ui-track: #3a3a40;
+  /* lines */
+  --ui-line: rgba(255, 255, 255, 0.08);
+  --ui-line-strong: rgba(255, 255, 255, 0.16);
+  /* text */
+  --ui-fg: #ececee;
+  --ui-soft: #c4c4ca;
+  --ui-muted: #8f8f97;
+  /* the accent: selected / filled controls, focus rings */
+  --ui-focus: #ececea;
+  --ui-focus-ink: #161618;
+  --ui-accent: #ececea;
+  --ui-accent-ink: #161618;
+  /* the one colored thing in the chrome: primary actions, the selection frame, switches */
+  --ui-primary: #3b7bf6;
+  --ui-primary-ink: #ffffff;
+  --ui-select: #4c8dff;
+  /* overlays: rgb(var(--tint) / a) lightens on dark, darkens on light; --hl is the accent as rgb */
+  --tint: 255 255 255;
+  --hl: 236 236 234;
+  /* shadow strength (light surfaces need far softer ones) */
+  --shade: 1;
+  --ui-ok: #5fbf8c;
+  --ui-warn: #e0b25a;
+  --ui-danger: #ff8a7a;
+  --font-display: 'Poppins', system-ui, sans-serif;
+  --font-ui: 'Inter Tight Variable', 'Inter Tight', system-ui, sans-serif;
+  /* the app's own interface (panels, bars, dialogs); slides keep the deck's fonts (--font-ui / --font-display) */
+  --font-app: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+[data-theme='light'] {
+  color-scheme: light;
+  --ui-bg: #e8e7e3;
+  --ui-canvas: #dddcd7;
+  --ui-panel: #fafaf9;
+  --ui-raise: #ffffff;
+  --ui-hover: #f1f1ef;
+  --ui-field: #ffffff;
+  --ui-well: #f3f3f1;
+  --ui-track: rgba(0, 0, 0, 0.14);
+  --ui-line: rgba(0, 0, 0, 0.08);
+  --ui-line-strong: rgba(0, 0, 0, 0.15);
+  --ui-fg: #1c1c1e;
+  --ui-soft: #48484d;
+  --ui-muted: #74747a;
+  --ui-focus: #2a2b2f;
+  --ui-focus-ink: #ffffff;
+  --ui-accent: #2a2b2f;
+  --ui-accent-ink: #ffffff;
+  --ui-primary: #2563eb;
+  --ui-primary-ink: #ffffff;
+  --ui-select: #2f6fed;
+  --tint: 0 0 0;
+  --hl: 42 43 47;
+  --shade: 0.32;
+  --ui-ok: #2f8a5b;
+  --ui-warn: #a66a12;
+  --ui-danger: #c8412f;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  background: var(--ui-bg);
+  color: var(--ui-fg);
+  -webkit-font-smoothing: antialiased;
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+a {
+  color: inherit;
+}
+code {
+  font-size: 0.9em;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--ui-raise);
+}
+
+/* ---------- shared UI controls ---------- */
+
+:where(button, a, input, select, summary):focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ui-soft);
+  text-decoration: none;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.icon-btn:hover {
+  background: var(--ui-raise);
+  color: var(--ui-fg);
+}
+.icon-btn.on {
+  background: var(--ui-raise);
+  border-color: var(--ui-line);
+  color: var(--ui-fg);
+}
+.present-btn,
+.save-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: 0;
+  background: var(--ui-accent);
+  color: var(--ui-accent-ink);
+  font-weight: 600;
+  font-size: 13px;
+  transition: background 0.15s, filter 0.15s;
+}
+.present-btn:hover,
+.save-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+[data-theme='light'] :is(.present-btn:hover, .save-btn:hover:not(:disabled)) {
+  filter: brightness(0.85);
+}
+.present-btn:disabled,
+.save-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+/* main action inside panels and dialogs */
+.primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 0;
+  background: var(--ui-focus);
+  color: var(--ui-focus-ink);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: filter 0.15s;
+}
+.primary-btn:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+.primary-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.primary-btn.wide {
+  width: 100%;
+}
+/* quiet button in the top bar */
+.bar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ui-soft);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+}
+.bar-btn:hover:not(:disabled) {
+  background: var(--ui-raise);
+  color: var(--ui-fg);
+}
+.bar-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--ui-line-strong);
+  background: var(--ui-raise);
+  color: var(--ui-fg);
+  font-size: 13px;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s;
+}
+.tool-btn:hover:not(:disabled) {
+  background: var(--ui-hover);
+}
+.tool-btn.on {
+  border-color: var(--ui-focus);
+  color: var(--ui-fg);
+}
+.tool-btn.sm {
+  height: 28px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+.tool-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.field {
+  height: 32px;
+  min-width: 0;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--ui-line-strong);
+  background: var(--ui-field);
+  color: var(--ui-fg);
+  font: inherit;
+  font-size: 13px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.field:hover {
+  border-color: rgb(var(--tint) / 0.24);
+}
+.field:focus {
+  outline: none;
+  border-color: var(--ui-focus);
+  box-shadow: 0 0 0 3px rgb(var(--hl) / 0.22);
+}
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.loading {
+  display: grid;
+  place-items: center;
+  height: 100dvh;
+  color: var(--ui-muted);
+}
+
+/* ---------- editor layout: deck settings | canvas | slide settings ---------- */
+
+.editor {
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+}
+.topbar {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--ui-line);
+  background: var(--ui-panel);
+}
+.topbar-start {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.topbar-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0 8px 0 6px;
+}
+.topbar-title strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ui-fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.topbar-title > span {
+  font-size: 12px;
+  color: var(--ui-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.save-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 99px;
+  border: 1px solid var(--ui-line);
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.save-state svg {
+  color: var(--ui-ok);
+}
+.save-state.is-saving,
+.save-state.is-saving svg,
+.save-state.is-offline,
+.save-state.is-offline svg {
+  color: var(--ui-warn);
+}
+.save-state.is-error {
+  color: var(--ui-danger);
+  border-color: rgba(255, 138, 122, 0.4);
+}
+.save-state.is-error svg {
+  color: var(--ui-danger);
+}
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.topbar-actions .present-btn {
+  margin-left: 6px;
+}
+.workspace {
+  grid-area: main;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+.editor.has-right .workspace {
+  grid-template-columns: minmax(0, 1fr) 312px;
+}
+/*
+ * The canvas must stay at least ~720px wide: narrower slides switch to their phone layout and
+ * free placement turns off. So on smaller windows the side panels float over the canvas
+ * (deck settings below 1440px, slide settings below 1100px) instead of taking a column.
+ */
+.workspace {
+  position: relative;
+}
+@media (max-width: 1099px) and (min-width: 761px) {
+  .editor.has-right .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .panel-right {
+    position: absolute;
+    z-index: 30;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: 312px;
+    box-shadow: -24px 0 60px -20px rgb(0 0 0 / calc(0.8 * var(--shade)));
+    animation: panel-in-right 0.2s var(--ease) both;
+  }
+}
+@keyframes panel-in-left {
+  from {
+    transform: translateX(-16px);
+    opacity: 0;
+  }
+}
+@keyframes panel-in-right {
+  from {
+    transform: translateX(16px);
+    opacity: 0;
+  }
+}
+.stage-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--ui-canvas);
+}
+.stage-frame {
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 24px at the top and left: room for the rulers (Shift+R), so turning them on never moves the slide */
+  padding: 24px 24px 12px;
+  position: relative;
+}
+.stage-frame .stage {
+  width: min(100cqw - 48px, calc((100cqh - 94px) * 1.7778));
+}
+.slide-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.stage-frame .slide {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--ui-line), 0 24px 60px -24px rgb(0 0 0 / calc(0.9 * var(--shade)));
+}
+.stage-nav {
+  display: none;
+}
+
+/* ---------- edit bar ---------- */
+
+.editbar-slot {
+  position: relative;
+  z-index: 20;
+  height: 50px;
+}
+.editbar-slot > .editbar {
+  position: absolute;
+  inset: 0 0 auto;
+  box-shadow: 0 18px 40px -18px rgb(0 0 0 / calc(0.7 * var(--shade)));
+}
+@media (max-width: 760px) {
+  .editbar-slot {
+    height: auto;
+  }
+  .editbar-slot > .editbar {
+    position: static;
+  }
+}
+.editbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 7px 8px;
+  border-radius: 11px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-panel);
+  flex-wrap: wrap;
+}
+.editbar-target {
+  min-width: 0;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--ui-raise);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.chip em {
+  font-style: normal;
+  font-weight: 400;
+  color: var(--ui-muted);
+}
+.chip small {
+  font-weight: 400;
+  color: var(--ui-muted);
+  opacity: 0.6;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chip.muted {
+  font-weight: 400;
+  color: var(--ui-muted);
+  background: transparent;
+}
+.editbar-controls {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.editbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.editbar-error {
+  max-width: 260px;
+  font-size: 12px;
+  color: var(--ui-danger);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.text-controls {
+  flex-wrap: wrap;
+}
+.text-controls .field {
+  height: 30px;
+  padding: 0 6px;
+}
+.text-controls select.field {
+  padding: 0 24px 0 8px;
+  background-position: right 6px center;
+  background-size: 13px;
+}
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-bg);
+}
+.stepper button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 28px;
+  border: 0;
+  background: transparent;
+}
+.stepper span {
+  min-width: 40px;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.tog {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-bg);
+}
+.tog.on {
+  background: var(--ui-raise);
+  border-color: rgb(var(--tint) / 0.4);
+}
+.swatch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-bg);
+  cursor: pointer;
+}
+.swatch input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.swatch span {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(var(--tint) / 0.25);
+  pointer-events: none;
+}
+
+/* ---------- side panels ---------- */
+.panel {
+  background: var(--ui-panel);
+  overflow-y: auto;
+  min-height: 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-hover) transparent;
+}
+.panel-right {
+  border-left: 1px solid var(--ui-line);
+}
+.panel-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 16px 14px;
+  background: var(--ui-panel);
+  border-bottom: 1px solid var(--ui-line);
+}
+.panel-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ui-muted);
+}
+.panel-head strong {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ui-fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.panel-title-input {
+  margin: 0 -6px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ui-fg);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+.panel-title-input:hover {
+  background: var(--ui-raise);
+}
+.panel-title-input:focus {
+  outline: none;
+  border-color: var(--ui-focus);
+  background: var(--ui-field);
+}
+.panel-hidden-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ui-muted);
+}
+.tag-hidden {
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: rgb(var(--hl) / 0.16);
+  color: var(--ui-warn);
+  font-style: normal;
+  letter-spacing: 0.04em;
+}
+.psec {
+  border-bottom: 1px solid var(--ui-line);
+}
+.psec > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  padding: 0 16px;
+  list-style: none;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ui-fg);
+  user-select: none;
+}
+.psec > summary::-webkit-details-marker {
+  display: none;
+}
+.psec > summary:hover {
+  background: rgb(var(--tint) / 0.02);
+}
+.psec-chev {
+  color: var(--ui-muted);
+  transition: transform 0.2s var(--ease);
+}
+.psec:not([open]) .psec-chev {
+  transform: rotate(-90deg);
+}
+.psec-body {
+  padding: 2px 16px 18px;
+}
+/* the old single-panel body (other pages may still use it) */
+.prow + .prow {
+  margin-top: 16px;
+}
+.prow-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ui-soft);
+  margin-bottom: 8px;
+}
+.prow-label small {
+  display: block;
+  color: var(--ui-muted);
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 1.4;
+  margin-top: 2px;
+}
+.seg {
+  /* wraps to a second row when the options don't fit, instead of cutting labels */
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--ui-field);
+  border: 1px solid var(--ui-line-strong);
+}
+.seg button {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 0.15s, color 0.15s;
+}
+.seg button:hover {
+  color: var(--ui-fg);
+}
+.seg button.on {
+  background: var(--ui-raise);
+  color: var(--ui-fg);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(0 0 0 / calc(0.5 * var(--shade))), inset 0 0 0 1px rgb(var(--tint) / 0.08);
+}
+.panel-note {
+  margin: 0 0 12px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ui-muted);
+}
+.tool-btn.wide {
+  width: 100%;
+  justify-content: center;
+  margin: 14px 0 0;
+}
+.color-row {
+  display: flex;
+  gap: 8px;
+}
+.color-row input[type='color'] {
+  width: 40px;
+  height: 32px;
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid var(--ui-line-strong);
+  background: var(--ui-field);
+  cursor: pointer;
+}
+.color-row .field {
+  flex: 1;
+  font-family: ui-monospace, monospace;
+}
+
+/* ---------- present mode ---------- */
+
+.present {
+  position: fixed;
+  inset: 0;
+  background: #000;
+}
+.present .stage,
+.present .slide-shell {
+  width: 100vw;
+  height: 100dvh;
+}
+.present .slide {
+  width: 100%;
+  height: 100%;
+}
+.present-controls {
+  position: fixed;
+  right: 18px;
+  bottom: 16px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(10, 10, 12, 0.6);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.present:hover .present-controls,
+.present-controls:focus-within {
+  opacity: 1;
+}
+.present-controls button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+}
+.present-controls button:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.present-controls span {
+  padding: 0 6px;
+  color: #c9c9cf;
+}

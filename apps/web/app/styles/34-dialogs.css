@@ -1,0 +1,290 @@
+/* =========================================================================
+   DIALOGS · CLEAN PRO: every modal, sheet and dialog in one look (last word on them).
+   One flat surface (--ui-panel, hairline border, radius 12, soft shadow), a header of a 15px title + muted line
+   over a hairline, a small ghost close button, a footer over a hairline, 32px buttons, section labels in small
+   uppercase. Covers .modal (add slide, share, scenes, photos, brand kit, mockups), confirm / notify (.app-dialog),
+   the shortcuts sheet, find & replace, version history (.drawer), the library picker and side sheets, the palette.
+   ========================================================================= */
+.modal,
+.shortcuts,
+.picker,
+.palette,
+.find-panel,
+.drawer {
+  --dlg-shadow: 0 24px 64px -16px rgb(0 0 0 / calc(0.6 * var(--shade))),
+    0 2px 6px rgb(0 0 0 / calc(0.12 * var(--shade)));
+  border: 1px solid var(--ui-line-strong);
+  border-radius: 12px;
+  background: var(--ui-panel);
+  box-shadow: var(--dlg-shadow);
+  color: var(--ui-fg);
+  font-family: var(--font-app);
+  font-size: 13px;
+}
+.modal,
+.shortcuts,
+.picker {
+  animation: dlg-in 0.18s var(--ease) both;
+}
+@keyframes dlg-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+}
+
+/* header: title + one muted line, close button top right */
+.modal-head,
+.shortcuts > header,
+.picker > .lib-detail-head,
+.drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+  padding: 16px 12px 14px 20px;
+  border-bottom: 1px solid var(--ui-line);
+}
+.drawer-head {
+  align-items: center;
+  height: auto;
+  gap: 10px;
+  padding: 12px 12px 12px 18px;
+  color: var(--ui-muted);
+}
+.modal-head h2,
+.shortcuts > header strong,
+.picker > .lib-detail-head h2,
+.drawer-head h2,
+.lib-detail-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.005em;
+  color: var(--ui-fg);
+}
+.shortcuts > header strong {
+  padding-top: 3px;
+}
+.modal-head p,
+.picker > .lib-detail-head p,
+.lib-detail-head p {
+  max-width: 64ch;
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ui-muted);
+}
+/* the close button: small, ghost */
+.modal-head > .icon-btn,
+.shortcuts > header > .icon-btn,
+.lib-detail-head > .icon-btn,
+.drawer-head > .icon-btn,
+.find-head > .icon-btn {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--ui-muted);
+}
+.modal-head > .icon-btn:hover,
+.shortcuts > header > .icon-btn:hover,
+.lib-detail-head > .icon-btn:hover,
+.drawer-head > .icon-btn:hover,
+.find-head > .icon-btn:hover {
+  background: rgb(var(--tint) / 0.08);
+  color: var(--ui-fg);
+}
+.modal-head > .icon-btn svg,
+.shortcuts > header > .icon-btn svg,
+.lib-detail-head > .icon-btn svg,
+.drawer-head > .icon-btn svg,
+.find-head > .icon-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* body + footer */
+.modal-body {
+  padding: 16px 20px 20px;
+}
+.scene-code-foot,
+.share-acts {
+  gap: 8px;
+}
+.scene-code-foot {
+  padding: 12px 16px 12px 20px;
+  border-top: 1px solid var(--ui-line);
+}
+/* section labels inside dialogs */
+.tpl-group h3,
+.shortcuts h3 {
+  margin: 20px 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ui-muted);
+}
+.tpl-group:first-child h3 {
+  margin-top: 4px;
+}
+
+/* buttons in dialogs: one size, one radius */
+:is(.modal, .drawer, .picker, .find-panel) :is(.primary-btn, .tool-btn, .danger-btn):not(.icon-btn) {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+:is(.modal, .drawer, .picker, .find-panel) .tool-btn:not(.primary-btn):not(.danger-btn) {
+  border: 1px solid var(--ui-line-strong);
+  background: var(--ui-raise);
+  color: var(--ui-fg);
+}
+:is(.modal, .drawer, .picker, .find-panel) .tool-btn:not(.primary-btn):not(.danger-btn):hover:not(:disabled) {
+  background: rgb(var(--tint) / 0.08);
+}
+.danger-btn {
+  border-radius: 8px;
+  background: #dc2626;
+  color: #fff;
+  font-weight: 500;
+}
+.danger-btn:hover {
+  background: #b91c1c;
+}
+
+/* confirm / notify */
+.app-dialog {
+  width: min(420px, calc(100vw - 32px));
+  padding: 20px;
+}
+.app-dialog-icon {
+  width: 32px;
+  height: 32px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  background: rgb(var(--tint) / 0.08);
+}
+.app-dialog-icon svg {
+  width: 16px;
+  height: 16px;
+}
+.app-dialog.is-error .app-dialog-icon,
+.app-dialog.is-danger .app-dialog-icon {
+  background: rgb(220 38 38 / 0.12);
+}
+.app-dialog h2 {
+  font-size: 15px;
+}
+.app-dialog p {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.app-dialog-acts {
+  margin-top: 20px;
+}
+.app-dialog-acts .tool-btn,
+.app-dialog-acts .primary-btn,
+.app-dialog-acts .danger-btn {
+  height: 32px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+.app-dialog-acts button:focus-visible {
+  outline: 2px solid var(--ui-primary);
+}
+
+/* keyboard shortcuts sheet */
+.shortcuts {
+  width: min(860px, calc(100vw - 40px));
+  padding: 0;
+}
+.shortcuts > header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  align-items: center;
+  background: var(--ui-panel);
+}
+.shortcuts-grid {
+  padding: 0 20px 16px;
+}
+.shortcuts dl > div {
+  padding: 5px 0;
+  border-bottom-color: var(--ui-line);
+}
+.shortcuts dt {
+  font-size: 12.5px;
+  color: var(--ui-soft);
+}
+.shortcuts kbd {
+  min-width: 22px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--ui-line-strong);
+  border-bottom-width: 1px;
+  background: rgb(var(--tint) / 0.05);
+  color: var(--ui-soft);
+  font: 500 11px/1.3 var(--font-app);
+}
+
+/* find & replace */
+.find-panel {
+  gap: 10px;
+  padding: 10px 12px 12px;
+  animation: dlg-in 0.16s var(--ease) both;
+}
+.find-head {
+  font-size: 13px;
+  margin-right: -4px;
+}
+.find-head strong {
+  font-weight: 600;
+}
+
+/* version history: a sheet inset from the window edge, like the panels */
+.drawer {
+  top: 8px;
+  right: 8px;
+  bottom: 8px;
+  width: min(380px, calc(100vw - 16px));
+  overflow: hidden;
+}
+.drawer-head h2 {
+  flex: 1;
+}
+.version-save label,
+.drawer h3 {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ui-muted);
+}
+
+/* library picker */
+.picker {
+  padding: 0;
+  overflow: hidden auto;
+}
+.picker > .lib-detail-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin-bottom: 0;
+  background: var(--ui-panel);
+}
+.picker > :not(.lib-detail-head) {
+  margin-left: 20px;
+  margin-right: 20px;
+}
+.picker > :last-child {
+  margin-bottom: 20px;
+}

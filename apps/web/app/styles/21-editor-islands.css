@@ -1,0 +1,300 @@
+/* =========================================================================
+   EDITOR THEME · FLOATING ISLANDS
+   The editor's chrome floats as separate rounded islands (top bar clusters, deck / slide panels, edit bar,
+   filmstrip) over a dotted stage with a warm glow behind the slide. Solid layered surfaces, no backdrop-filter:
+   that would make each island the containing block of the dialogs opened from inside it.
+   ========================================================================= */
+.editor {
+  --isl-bg: var(--ui-panel);
+  --isl-solid: var(--ui-panel);
+  --isl-line: var(--ui-line);
+  --ctl-bg: var(--ui-raise);
+  --ctl-line: var(--ui-line-strong);
+  --ctl-hover: var(--ui-hover);
+  --well: var(--ui-well);
+}
+
+/* ---- top bar: two islands, the bar itself is just air ---- */
+.editor .topbar-start {
+  padding-right: 10px;
+}
+.editor .topbar-title strong {
+  letter-spacing: -0.005em;
+}
+.editor .topbar-title > span {
+  font-size: 11.5px;
+}
+.editor .save-state {
+  border-color: transparent;
+}
+.editor .icon-btn,
+.editor .bar-btn {
+  border-radius: 10px;
+}
+.editor .present-btn {
+  background: var(--ui-accent);
+  color: var(--ui-focus-ink);
+  box-shadow: 0 1px 2px rgb(0 0 0 / calc(0.3 * var(--shade)));
+  transition: transform 0.15s var(--ease), box-shadow 0.15s, filter 0.15s;
+}
+.editor .present-btn:hover {
+  background: var(--ui-accent);
+  transform: translateY(-1px);
+}
+
+/* ---- the stage ---- */
+.editor .stage-col {
+  background: none;
+  gap: var(--isl-gap);
+}
+.editor .stage-frame .slide {
+  border-radius: 14px;
+}
+
+/* ---- edit bar: a pill that fits its tools, centred over the slide ---- */
+.editor .editbar-slot {
+  height: 52px;
+}
+.editor .editbar-slot > .editbar {
+  left: 50%;
+  right: auto;
+  width: max-content;
+  max-width: 100%;
+  translate: -50% 0;
+}
+.editor .editbar {
+  border: 1px solid var(--isl-line);
+  background: var(--isl-bg);
+  animation: island-in 0.22s var(--ease) both;
+}
+.editor .editbar-actions {
+  margin-left: 2px;
+  padding-left: 8px;
+  border-left: 1px solid var(--isl-line);
+}
+.editor .editbar .chip {
+  border-radius: 10px;
+}
+.editor .editbar .chip.muted {
+  padding: 0 8px;
+}
+@keyframes island-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+}
+
+/* ---- shared controls inside the editor ---- */
+.editor .tool-btn {
+  border-color: var(--ctl-line);
+  background: var(--ctl-bg);
+  transition: background 0.15s, border-color 0.15s, transform 0.15s var(--ease);
+}
+.editor .tool-btn:hover:not(:disabled) {
+  background: var(--ctl-hover);
+  border-color: rgb(var(--tint) / 0.26);
+}
+.editor .tool-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.editor .tool-btn.on {
+  border-color: rgb(var(--hl) / 0.6);
+  background: rgb(var(--hl) / 0.08);
+}
+.editor .tog {
+  border-radius: 9px;
+  border-color: var(--ctl-line);
+  background: var(--ctl-bg);
+}
+.editor .tog:hover:not(:disabled) {
+  background: var(--ctl-hover);
+}
+.editor .tog.on {
+  border-color: rgb(var(--hl) / 0.55);
+  background: rgb(var(--hl) / 0.1);
+  color: var(--ui-fg);
+}
+.editor .field {
+  border-color: var(--ctl-line);
+  background: var(--well);
+}
+.editor .field:hover {
+  border-color: rgb(var(--tint) / 0.28);
+}
+.editor .box-controls {
+  border-color: var(--isl-line);
+  background: var(--isl-solid);
+}
+
+/* ---- side panels: floating islands ---- */
+.editor .panel {
+  counter-reset: psec;
+  background: var(--isl-bg);
+  box-shadow: var(--isl-shadow);
+}
+.editor .panel-head {
+  gap: 3px;
+  padding: 18px 18px 16px;
+  border-bottom-color: var(--isl-line);
+  background: var(--ui-panel);
+}
+.editor .panel-kicker {
+  color: var(--ui-focus);
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+}
+.editor .panel-head strong,
+.editor .panel-title-input {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+/* numbered sections: 01 Client, 02 Look… */
+.editor .psec {
+  counter-increment: psec;
+  border-bottom-color: rgb(var(--tint) / 0.05);
+}
+.editor .psec > summary {
+  justify-content: flex-start;
+  gap: 10px;
+  height: 48px;
+  padding: 0 18px;
+  font-size: 13px;
+  letter-spacing: -0.005em;
+}
+.editor .psec > summary::before {
+  content: counter(psec, decimal-leading-zero);
+  font: 500 10.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.04em;
+}
+.editor .psec-chev {
+  margin-left: auto;
+}
+.editor .psec-body {
+  padding: 2px 18px 20px;
+}
+.editor .scene-tile,
+.editor .ccard {
+  border-color: var(--ctl-line);
+  background: var(--well);
+}
+.editor .scene-tile-art,
+.editor .ccard-art {
+  border-radius: 9px;
+}
+
+/* ---- filmstrip: a floating dock ---- */
+.editor .strip {
+  border: 1px solid var(--isl-line);
+  border-radius: var(--isl-r);
+  background: var(--isl-bg);
+  box-shadow: var(--isl-shadow);
+}
+.editor .strip-list {
+  padding: 12px 14px 10px;
+}
+.editor .strip-thumb {
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px rgb(var(--tint) / 0.09);
+  transition: box-shadow 0.18s, transform 0.18s var(--ease);
+}
+.editor .strip-thumb:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 1px rgb(var(--tint) / 0.28), 0 10px 22px -12px rgb(0 0 0 / calc(0.9 * var(--shade)));
+}
+.editor .strip-item.on .strip-thumb {
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 2px var(--ui-bg), 0 0 0 3.5px var(--ui-accent);
+}
+.editor .strip-num {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+}
+
+/* ---- island layout (wide screens): gaps around everything, rounded panels ---- */
+@media (min-width: 761px) {
+  .editor .workspace {
+    gap: var(--isl-gap);
+    padding: var(--isl-gap);
+  }
+  .editor .panel {
+    border: 1px solid var(--isl-line);
+    border-radius: var(--isl-r);
+  }
+  .editor .panel-right {
+    border: 1px solid var(--isl-line);
+  }
+  .editor .panel-head {
+    border-radius: var(--isl-r) var(--isl-r) 0 0;
+  }
+}
+@media (max-width: 1099px) and (min-width: 761px) {
+  .editor .panel-right {
+    top: var(--isl-gap);
+    bottom: var(--isl-gap);
+    right: var(--isl-gap);
+    box-shadow: var(--isl-shadow), -24px 0 60px -20px rgb(0 0 0 / calc(0.8 * var(--shade)));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .editor .editbar {
+    animation: none;
+  }
+  .editor .strip-thumb,
+  .editor .present-btn {
+    transition: none;
+  }
+}
+
+/* ---- readability: labels, hints, choices, fields ---- */
+.editor .prow-label small {
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.editor .seg button.on {
+  font-weight: 600;
+}
+.editor .field {
+  color: var(--ui-fg);
+}
+.editor .field::placeholder {
+  color: var(--ui-muted);
+}
+.editor .field:focus,
+.editor .field:focus-visible {
+  box-shadow: 0 0 0 3px rgb(var(--hl) / 0.18);
+}
+.editor .tool-btn,
+.editor .bar-btn,
+.editor .icon-btn {
+  color: var(--ui-fg);
+}
+.editor .tool-btn:disabled,
+.editor .bar-btn:disabled {
+  opacity: 0.45;
+}
+.editor .chip {
+  color: var(--ui-fg);
+  background: var(--ctl-bg);
+}
+.editor .chip.muted,
+.editor .editbar .chip.muted {
+  color: var(--ui-soft);
+}
+.editor .psec > summary {
+  color: var(--ui-fg);
+}
+.editor .psec > summary::before {
+  color: var(--ui-focus);
+}
+.editor .psec-chev,
+.editor .topbar-title > span,
+.editor .strip-num {
+  color: var(--ui-muted);
+}
+.editor .strip-label,
+.editor .strip-eye {
+  color: var(--ui-soft);
+}

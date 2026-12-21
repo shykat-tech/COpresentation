@@ -1,0 +1,200 @@
+/* =========================================================================
+   SLIDES · PHONES (narrow slides, < 720px: share links, the client player, presenting on a phone).
+   The base narrow rules live in "narrow slides (phones, portrait)"; these fix what still broke on a tall
+   phone screen: free-element slides, case galleries and covers, the sitemap, open logo walls. The slide's
+   content column scrolls (.slide-inner) when it is taller than the screen.
+   ========================================================================= */
+.narrow-blur {
+  display: none;
+}
+@container (max-width: 719.98px) {
+  /* ---- free elements: stacked in reading order, keeping their side ---- */
+  .free-layer > .has-box {
+    order: var(--bord, 0);
+  }
+  .free-layer > .bx-center {
+    align-self: center;
+    text-align: center;
+  }
+  .free-layer > .bx-right {
+    align-self: flex-end;
+    text-align: right;
+  }
+  .free-layer .el-image.has-bw {
+    width: clamp(40%, calc(var(--bw) * 1.5), 100%);
+  }
+  /* a slide made only of free elements: no empty canvas in front of them, centered on the screen */
+  .b-blank {
+    min-height: 0;
+    flex: none;
+  }
+  .block-blank .slide-inner {
+    justify-content: safe center;
+  }
+  .block-blank .free-layer {
+    margin-top: 0;
+    gap: 18px;
+  }
+
+  /* ---- case study covers ---- */
+  .case-media .mock-none .mock-img {
+    max-height: 48cqh;
+    object-fit: contain;
+  }
+  /* bleed: the picture runs edge to edge under the title */
+  .case-bleed .case-media {
+    position: relative;
+    inset: auto;
+    width: calc(100% + 44px);
+    height: 44cqh;
+    margin: 0 -22px;
+  }
+  /* full: the picture fills the screen, the title sits at the bottom over a shade */
+  .block-caseStudy.layout-full .slide-inner {
+    justify-content: flex-end;
+  }
+  .b-case.case-full {
+    position: static;
+  }
+  .case-full .case-media {
+    inset: 0;
+  }
+  .case-full .case-media::after {
+    background: linear-gradient(0deg, rgb(0 0 0 / 0.78), rgb(0 0 0 / 0.3) 45%, transparent 70%);
+  }
+
+  /* ---- sitemap: sections two to a row; list = one per row ---- */
+  .tree-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 18px;
+  }
+  .tree-col {
+    min-width: 0;
+  }
+  .tree-col ul {
+    padding-left: 10px;
+  }
+  .block-sitemap.layout-cards .tree-cols {
+    gap: 10px;
+  }
+  .block-sitemap.layout-cards .tree-col {
+    padding: 14px 12px;
+    border-radius: 8px;
+  }
+  .block-sitemap.layout-list .tree-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .block-sitemap.layout-list .tree-col {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 14px 0;
+  }
+
+  /* ---- clientele: open walls three to a row, long names wrap inside their tile ---- */
+  .layout-open .logo-wall {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px 12px;
+  }
+  .logo-tile {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* galleries and lone pictures stack on any portrait slide (phones, and tablets held upright), where a
+   desktop grid would crop wide pictures to slivers */
+@container (max-width: 719.98px) or (orientation: portrait) {
+  /* ---- case gallery: the pictures one under another, whole, at their own shape ---- */
+  .block-caseGallery .slide-inner {
+    padding: 10px;
+    justify-content: safe center;
+  }
+  .b-gallery {
+    position: static;
+    inset: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 0;
+  }
+  .b-gallery .gal-tile {
+    grid-area: auto;
+    display: block;
+    border-radius: 6px;
+    background: none;
+  }
+  .b-gallery .gal-tile:empty {
+    display: none;
+  }
+  .gal-tile .el-image,
+  .gal-tile .mock,
+  .gal-tile .mock-img {
+    height: auto;
+  }
+  .gal-tile .mock-none .mock-img {
+    object-fit: contain;
+  }
+  .gal-single .gal-tile {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* a lone picture: a blurred copy of it fills the screen behind */
+  .narrow-blur {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: blur(32px) saturate(1.2) brightness(0.55);
+    pointer-events: none;
+  }
+
+  /* image only: the whole picture, centered, over its blurred copy */
+  .block-caseStudy.layout-image .slide-inner {
+    padding: 0;
+  }
+  .b-case.case-image {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    place-items: center;
+    overflow: hidden;
+  }
+  .case-image .case-media {
+    position: relative;
+    z-index: 1;
+    inset: auto;
+    width: 100%;
+  }
+  .case-image .case-media .el-image,
+  .case-image .case-media .mock,
+  .case-image .case-media .mock-img {
+    height: auto;
+    max-height: 100cqh;
+  }
+  .b-case.case-bleed,
+  .b-case.case-full {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .case-bleed .case-media :is(.el-image, .mock),
+  .case-full .case-media :is(.el-image, .mock) {
+    height: 100%;
+  }
+  .case-bleed .case-media .mock-none .mock-img,
+  .case-full .case-media .mock-none .mock-img {
+    height: 100%;
+    max-height: none;
+    object-fit: cover;
+  }
+}
+
+/* presenting on a touch screen: the slide controls stay visible (there is no hover) */
+@media (hover: none) {
+  .present-controls {
+    opacity: 1;
+  }
+}

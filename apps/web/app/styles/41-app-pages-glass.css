@@ -1,0 +1,272 @@
+/* =========================================================================
+   APP PAGES · GLASS (every page with the side nav, plus sign-in and loading): the pages sit on a soft,
+   blurred field of color (fixed, behind everything: `.app::before`), and the side nav, cards, wells and
+   fields are frosted glass over it: translucent fills + a sheen + a light top edge. The backdrop is
+   already blurred, so no backdrop-filter on these (it would trap the fixed pop-ups opened inside them).
+   ========================================================================= */
+:root {
+  --app-ambient:
+    radial-gradient(38% 46% at 12% 8%, rgb(59 123 246 / 0.34), transparent 70%),
+    radial-gradient(34% 40% at 88% 14%, rgb(139 92 246 / 0.26), transparent 70%),
+    radial-gradient(42% 48% at 74% 92%, rgb(20 184 166 / 0.16), transparent 70%),
+    radial-gradient(36% 40% at 20% 86%, rgb(236 72 153 / 0.12), transparent 70%);
+  --app-glass: rgb(26 26 31 / 0.42);
+  --app-glass-hover: rgb(34 34 40 / 0.55);
+  --app-glass-line: rgb(255 255 255 / 0.09);
+  --app-glass-line-hover: rgb(255 255 255 / 0.18);
+  --app-glass-shadow: 0 1px 2px rgb(0 0 0 / 0.25), 0 12px 32px -18px rgb(0 0 0 / 0.6);
+  --app-well: rgb(255 255 255 / 0.04);
+}
+[data-theme='light'] {
+  --app-ambient:
+    radial-gradient(38% 46% at 12% 8%, rgb(59 123 246 / 0.22), transparent 70%),
+    radial-gradient(34% 40% at 88% 14%, rgb(167 139 250 / 0.24), transparent 70%),
+    radial-gradient(42% 48% at 74% 92%, rgb(45 212 191 / 0.18), transparent 70%),
+    radial-gradient(36% 40% at 20% 86%, rgb(251 146 160 / 0.18), transparent 70%);
+  --app-glass: rgb(255 255 255 / 0.52);
+  --app-glass-hover: rgb(255 255 255 / 0.7);
+  --app-glass-line: rgb(255 255 255 / 0.85);
+  --app-glass-line-hover: rgb(255 255 255 / 1);
+  --app-glass-shadow: 0 0 0 1px rgb(0 0 0 / 0.04), 0 1px 2px rgb(0 0 0 / 0.04), 0 14px 32px -20px rgb(30 30 60 / 0.22);
+  --app-well: rgb(255 255 255 / 0.45);
+}
+
+/* ---- the backdrop ---- */
+.app,
+.login,
+.loading {
+  position: relative;
+  isolation: isolate;
+  background: var(--ui-bg);
+}
+[data-theme='light'] .app {
+  background: #eeeef0;
+}
+[data-theme='light'] .login,
+[data-theme='light'] .loading {
+  background: #eeeef0;
+}
+.app::before,
+.login::before,
+.loading::before {
+  content: '';
+  position: fixed;
+  inset: -8%;
+  z-index: -1;
+  background: var(--app-ambient);
+  filter: blur(40px) saturate(1.2);
+  pointer-events: none;
+}
+
+/* one glass recipe for every surface */
+.app :is(
+    .sidenav,
+    .activity p,
+    .setting-card,
+    .lib-card,
+    .deck-card,
+    .wizard-card,
+    .lib-add,
+    .deck-empty,
+    .notice
+  ),
+.login-card {
+  border: 1px solid var(--app-glass-line);
+  background: var(--glass-sheen), var(--app-glass);
+  box-shadow: var(--glass-hi), var(--app-glass-shadow);
+}
+
+/* ---- side nav: a glass column ---- */
+.app .sidenav {
+  border-width: 0 1px 0 0;
+  box-shadow: var(--glass-hi);
+  background: var(--app-glass);
+}
+.sidenav nav a.on {
+  background: rgb(var(--tint) / 0.1);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 0 0 1px var(--app-glass-line);
+}
+[data-theme='light'] .sidenav nav a.on {
+  background: rgb(255 255 255 / 0.75);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.04), 0 1px 2px rgb(0 0 0 / 0.06);
+}
+.sidenav-foot {
+  border-top-color: var(--app-glass-line);
+}
+[data-theme='light'] .sidenav-foot {
+  border-top-color: rgb(0 0 0 / 0.06);
+}
+.app .theme-switch {
+  background: var(--app-well);
+}
+
+/* ---- deck cards: a glass frame around the cover ---- */
+.app .deck-card {
+  padding: 8px;
+  border-radius: 14px;
+  transition:
+    background 0.25s,
+    border-color 0.25s,
+    transform 0.35s var(--ease),
+    box-shadow 0.35s var(--ease);
+}
+.app .deck-card:hover,
+.app .deck-card:focus-visible {
+  transform: translateY(-3px);
+  border-color: var(--app-glass-line-hover);
+  background: var(--glass-sheen), var(--app-glass-hover);
+}
+.app .deck-card .deck-thumb {
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px rgb(var(--tint) / 0.08);
+}
+.app .deck-card:hover .deck-thumb,
+.app .deck-card:focus-visible .deck-thumb {
+  transform: none;
+  box-shadow: 0 0 0 1px rgb(var(--tint) / 0.12);
+}
+.app .deck-card:focus-visible {
+  box-shadow: var(--glass-hi), 0 0 0 2px var(--ui-primary);
+}
+.app .deck-card .deck-info {
+  padding: 12px 6px 4px;
+}
+.app .deck-card-wrap .deck-actions {
+  top: 16px;
+  right: 16px;
+}
+.app .deck-card.skeleton {
+  padding: 8px;
+}
+.app .deck-card.skeleton .deck-thumb {
+  border-radius: 8px;
+}
+
+/* ---- library / works / mockups / brand kit cards ---- */
+.app .lib-card {
+  border-radius: 14px;
+  transition:
+    background 0.25s,
+    border-color 0.25s,
+    transform 0.3s var(--ease);
+}
+.app .lib-card:hover:not(:disabled),
+.app button.mockup-card:hover {
+  border-color: var(--app-glass-line-hover);
+  background: var(--glass-sheen), var(--app-glass-hover);
+}
+.app .mockup-card-art {
+  background: var(--app-well);
+}
+.app .lib-grid {
+  gap: 18px;
+}
+
+/* ---- wells: search, filters, segments, fields, choices ---- */
+.app :is(.lib-search, .deck-search),
+.app .page .field,
+.app .choice {
+  border-color: var(--app-glass-line);
+  background-color: var(--app-well);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.03);
+}
+[data-theme='light'] .app :is(.lib-search, .deck-search),
+[data-theme='light'] .app .page .field,
+[data-theme='light'] .app .choice {
+  border-color: rgb(0 0 0 / 0.08);
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.03);
+}
+.app :is(.lib-search, .deck-search):focus-within,
+.app .page .field:focus {
+  border-color: var(--ui-primary);
+  box-shadow: 0 0 0 3px rgb(59 123 246 / 0.22);
+}
+.app .choice.on {
+  border-color: var(--ui-primary);
+  background: rgb(59 123 246 / 0.12);
+}
+.app .deck-owner {
+  border: 1px solid var(--app-glass-line);
+  background: var(--app-well);
+}
+[data-theme='light'] .app .deck-owner {
+  border-color: rgb(0 0 0 / 0.06);
+}
+.app .deck-owner button.on {
+  background: var(--glass-sheen), var(--app-glass-hover);
+  box-shadow: var(--glass-hi), 0 0 0 1px var(--app-glass-line-hover), 0 1px 3px rgb(0 0 0 / calc(0.25 * var(--shade)));
+}
+[data-theme='light'] .app .deck-owner button.on {
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.05), 0 1px 3px rgb(0 0 0 / 0.08);
+}
+.app .page .tool-btn {
+  border-color: var(--app-glass-line);
+  background-color: var(--app-well);
+}
+
+.app .lib-add {
+  border-radius: 16px;
+}
+.app .page .ccard.on {
+  border-color: rgb(var(--tint) / 0.55);
+}
+.app .page :is(.switch-row, .ccard, .logo-preview) {
+  border-color: var(--app-glass-line);
+  background-color: var(--app-well);
+}
+[data-theme='light'] .app .page :is(.switch-row, .ccard, .logo-preview) {
+  border-color: rgb(0 0 0 / 0.08);
+}
+
+[data-theme='light'] .app .page .tool-btn {
+  border-color: rgb(0 0 0 / 0.1);
+}
+/* the wizard's sticky footer: glass like its card */
+.app .wizard-card .wizard-foot {
+  /* near-solid: the form scrolls under it */
+  background: color-mix(in srgb, var(--ui-panel) 82%, transparent);
+  border-top-color: var(--app-glass-line);
+}
+[data-theme='light'] .app .wizard-card .wizard-foot {
+  border-top-color: rgb(0 0 0 / 0.07);
+}
+
+/* ---- panels: settings, wizard, empty states, activity ---- */
+.app .setting-card,
+.app .wizard-card {
+  border-radius: 16px;
+}
+.app .deck-empty {
+  border-style: dashed;
+  border-color: var(--app-glass-line-hover);
+}
+[data-theme='light'] .app .deck-empty {
+  border-color: rgb(0 0 0 / 0.14);
+}
+.app .activity p {
+  border-radius: 12px;
+}
+.app .notice {
+  border-radius: 12px;
+}
+
+/* ---- the primary button gets a soft lit edge ---- */
+.app .page-cta,
+.app .page-head .present-btn {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.22),
+    0 6px 18px -8px rgb(59 123 246 / 0.7);
+}
+
+/* ---- sign-in ---- */
+.login-card {
+  border-radius: 18px;
+}
+
+/* phones: the nav becomes the top bar */
+@media (max-width: 760px) {
+  .app .sidenav {
+    border-width: 0 0 1px;
+  }
+}

@@ -1,0 +1,278 @@
+/* =========================================================================
+   TEMPLATE DECORATIONS (content key `deco`: logo mark, rules, labels, footer)
+   ========================================================================= */
+
+/* the footer ignores the pointer while presenting; while editing its texts are elements */
+.is-editing .slide-foot .editable {
+  pointer-events: auto;
+}
+/* rules, dashes and dots are thin: a larger invisible target makes them easy to click */
+.is-editing .deco-shape.editable {
+  position: relative;
+}
+.is-editing .deco-shape.editable::after {
+  content: '';
+  position: absolute;
+  inset: -7px -2px;
+}
+/* a logo slot that got a picture: a logo-sized box until the PM resizes it */
+.deco-mark.has-pic {
+  display: block;
+  width: 9cqw;
+}
+.deco-mark.has-pic .mock-none,
+.deco-mark.has-pic img {
+  width: 100%;
+  height: auto;
+}
+/* the case study's mark is sized by its slot's width (the slot is the editable wrapper now) */
+.b-case .case-mark > .deck-logo {
+  width: 100%;
+}
+/* no line box under a logo inside its slot */
+.deco-mark > .deck-logo {
+  display: flex;
+}
+/* the editor's rounded outline mustn't square the brand hero's dot */
+.slide .hero-dot {
+  border-radius: 50%;
+}
+
+/* =========================================================================
+   ASK AI AT WORK: the element being rewritten glows (warm, in the editor's amber / coral),
+   the Ask field gets a light sweeping along it; a short afterglow when the new content lands.
+   ========================================================================= */
+.slide .is-ai-working {
+  border-radius: 6px;
+  animation: ai-glow 1.6s ease-in-out infinite;
+}
+.slide .is-ai-done {
+  border-radius: 6px;
+  animation: ai-afterglow 1.1s ease-out both;
+}
+@keyframes ai-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgba(225, 230, 240, 0.55),
+      0 0 18px 2px rgba(225, 230, 240, 0.28),
+      0 0 46px 8px rgba(170, 180, 200, 0.14);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgba(225, 230, 240, 0.9),
+      0 0 26px 6px rgba(225, 230, 240, 0.45),
+      0 0 70px 16px rgba(170, 180, 200, 0.24);
+  }
+}
+@keyframes ai-afterglow {
+  from {
+    box-shadow:
+      0 0 0 1px rgba(225, 230, 240, 0.9),
+      0 0 30px 8px rgba(225, 230, 240, 0.5),
+      0 0 80px 20px rgba(170, 180, 200, 0.26);
+  }
+  to {
+    box-shadow:
+      0 0 0 1px rgba(225, 230, 240, 0),
+      0 0 30px 8px rgba(225, 230, 240, 0),
+      0 0 80px 20px rgba(170, 180, 200, 0);
+  }
+}
+/* a band of light sweeping across the field */
+@keyframes ai-field {
+  50% {
+    box-shadow: 0 0 26px 0 rgba(225, 230, 240, 0.6);
+  }
+}
+@keyframes ai-sweep {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+@keyframes ai-twinkle {
+  50% {
+    transform: scale(1.2) rotate(15deg);
+    filter: drop-shadow(0 0 6px rgba(225, 230, 240, 0.9));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slide .is-ai-working {
+    animation: none;
+  }
+  .slide .is-ai-working {
+    box-shadow: 0 0 0 1px rgba(225, 230, 240, 0.9), 0 0 24px 4px rgba(225, 230, 240, 0.4);
+  }
+  .slide .is-ai-done {
+    animation: none;
+  }
+}
+/* Ask AI on the whole slide: a warm glow breathing around the slide's edge while it works */
+.slide.ai-slide-working::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: ai-slide-glow 1.8s ease-in-out infinite;
+}
+@keyframes ai-slide-glow {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 0 1.5px rgba(225, 230, 240, 0.6),
+      inset 0 0 40px 4px rgba(225, 230, 240, 0.22),
+      inset 0 0 120px 20px rgba(170, 180, 200, 0.1);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 2px rgba(225, 230, 240, 0.95),
+      inset 0 0 60px 10px rgba(225, 230, 240, 0.36),
+      inset 0 0 160px 36px rgba(170, 180, 200, 0.18);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slide.ai-slide-working::after {
+    animation: none;
+    box-shadow: inset 0 0 0 2px rgba(225, 230, 240, 0.9), inset 0 0 50px 6px rgba(225, 230, 240, 0.3);
+  }
+}
+
+/* =========================================================================
+   ASK AI DOCK: a glowing button at the bottom center of the canvas (portal into .stage-frame) that opens into
+   an input. Pops up again whenever the selection changes.
+   ========================================================================= */
+.ask-ai-dock {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  z-index: 26;
+  translate: -50% 0;
+  pointer-events: none;
+}
+.ask-ai {
+  pointer-events: auto;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  border-radius: 999px;
+  color: var(--ui-fg);
+  overflow: hidden;
+}
+.ask-ai-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 0 18px 0 15px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 600 13px/1 var(--font-ui, system-ui), system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ask-ai-btn:hover {
+  background: rgb(var(--hl) / 0.1);
+}
+.ask-ai-icon {
+  flex: none;
+  color: var(--ui-focus);
+}
+/* open: the pill grows into the field */
+.ask-ai.is-open {
+  width: min(640px, calc(var(--slide-w, 720px) - 48px));
+  padding: 0 5px 0 15px;
+}
+.ask-ai input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ui-fg);
+  font: 400 13.5px/1 var(--font-ui, system-ui), system-ui, sans-serif;
+  outline: none;
+  animation: fade-in 0.25s 0.12s ease both;
+}
+.ask-ai input::placeholder {
+  color: var(--ui-muted);
+}
+.ask-ai-go,
+.ask-ai-x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 0;
+  cursor: pointer;
+}
+.ask-ai-go {
+  background: var(--ui-focus);
+  color: var(--ui-focus-ink);
+}
+.ask-ai-go:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.ask-ai-x {
+  background: none;
+  color: var(--ui-muted);
+}
+.ask-ai-x:hover {
+  color: var(--ui-fg);
+  background: var(--ui-hover);
+}
+/* working: a band of light sweeping along the field, a stronger glow */
+.ask-ai.is-busy::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, rgb(var(--tint) / 0.12) 50%, transparent 80%);
+  background-size: 250% 100%;
+  animation: ai-sweep 1.4s linear infinite;
+  pointer-events: none;
+}
+.ask-ai.is-busy .ask-ai-icon {
+  animation: ai-twinkle 1.2s ease-in-out infinite;
+}
+@keyframes ask-pop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.85);
+  }
+}
+@keyframes ask-expand {
+  from {
+    width: 150px;
+  }
+}
+@keyframes ask-breathe {
+  0%,
+  100% {
+    box-shadow:
+      0 10px 30px -10px rgb(0 0 0 / calc(0.8 * var(--shade))),
+      0 0 0 0 transparent;
+  }
+  50% {
+    box-shadow:
+      0 10px 30px -10px rgb(0 0 0 / calc(0.8 * var(--shade))),
+      0 0 0 0 transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ask-ai,
+  .ask-ai.is-open,
+  .ask-ai.is-busy,
+  .ask-ai.is-busy::before,
+  .ask-ai input {
+    animation: none;
+  }
+}

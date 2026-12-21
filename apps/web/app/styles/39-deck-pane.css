@@ -1,0 +1,450 @@
+/* =========================================================================
+   DECK PANE · CLEAN (left drawer: Brand · Look · Fonts · Motion · Audience · Work)
+   One language on the glass: translucent wells for fields, quiet ghost buttons, grouped lists split by hairlines
+   (switch rows, case studies, style layers), a soft raised chip for the chosen segment, no solid blacks.
+   ========================================================================= */
+.editor .deck-pane {
+  --pane-well: rgb(var(--tint) / 0.045);
+  --pane-well-hover: rgb(var(--tint) / 0.07);
+  --pane-line: var(--glass-line, var(--ui-line));
+}
+[data-theme='light'] .editor .deck-pane {
+  --pane-line: rgb(var(--tint) / 0.12);
+  --pane-well: rgb(255 255 255 / 0.55);
+  --pane-well-hover: rgb(255 255 255 / 0.8);
+}
+.editor .deck-pane .prow + .prow,
+.editor .deck-pane .prow + .pgroup {
+  margin-top: 20px;
+}
+.editor .deck-pane .prow-label {
+  margin-bottom: 8px;
+}
+.editor .deck-pane .prow-label b,
+.editor .deck-pane .prow-label > span:first-child {
+  font-weight: 500;
+}
+
+/* fields: selects, inputs, the color swatch */
+.editor .deck-pane select.field,
+.editor .deck-pane input.field,
+.editor .deck-pane .color-row input[type='color'] {
+  border-color: var(--pane-line);
+  background-color: var(--pane-well);
+  box-shadow: none;
+}
+.editor .deck-pane select.field:hover,
+.editor .deck-pane input.field:hover {
+  background-color: var(--pane-well-hover);
+}
+.editor .deck-pane .color-row input[type='color'] {
+  padding: 4px;
+  border-radius: 8px;
+}
+.editor .deck-pane .color-row input[type='color']::-webkit-color-swatch {
+  border: 0;
+  border-radius: 5px;
+}
+.editor .deck-pane .color-row input[type='color']::-moz-color-swatch {
+  border: 0;
+  border-radius: 5px;
+}
+
+/* buttons and links: ghost */
+.editor .deck-pane .tool-btn,
+.editor .deck-pane a.tool-btn {
+  border-color: var(--pane-line);
+  background: var(--pane-well);
+  color: var(--ui-fg);
+  text-decoration: none;
+  box-shadow: none;
+}
+.editor .deck-pane .tool-btn:hover {
+  background: var(--pane-well-hover);
+}
+.editor .deck-pane .tool-btn.wide {
+  width: 100%;
+  height: 34px;
+  justify-content: center;
+  margin-top: 12px;
+}
+.editor .deck-pane .works-pick-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 10px;
+  color: var(--ui-muted);
+  font-size: 12px;
+  text-decoration: none;
+}
+.editor .deck-pane .works-pick-link:hover {
+  color: var(--ui-fg);
+}
+
+/* segmented controls: a soft raised chip */
+.editor .deck-pane .seg {
+  border: 1px solid var(--pane-line);
+  background: var(--pane-well);
+  padding: 2px;
+}
+.editor .deck-pane .seg button {
+  border: 0;
+  box-shadow: none;
+}
+.editor .deck-pane .seg button.on {
+  background: rgb(var(--tint) / 0.12);
+  color: var(--ui-fg);
+  box-shadow: 0 1px 2px rgb(0 0 0 / calc(0.25 * var(--shade)));
+}
+[data-theme='light'] .editor .deck-pane .seg button.on {
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(var(--tint) / 0.08), 0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+/* switch rows (Motion, Services pitched): one grouped list like Style layers */
+.editor .deck-pane .switches {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border: 1px solid var(--pane-line);
+  border-radius: 10px;
+  background: rgb(var(--tint) / 0.025);
+  overflow: hidden;
+}
+.editor .deck-pane .switches .switch-row {
+  margin: 0;
+  padding: 11px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.editor .deck-pane .switches .switch-row + .switch-row {
+  border-top: 1px solid var(--pane-line);
+}
+.editor .deck-pane .switches .switch-row:hover:not(:disabled, .is-fixed) {
+  background: rgb(var(--tint) / 0.04);
+}
+.editor .deck-pane .switch-row:is(:disabled, .is-fixed) {
+  opacity: 1;
+  cursor: default;
+}
+.editor .deck-pane .switch-row.on:is(:disabled, .is-fixed) .switch {
+  background: var(--ui-primary);
+  opacity: 0.55;
+}
+.editor .deck-pane .switch-text b,
+.editor .deck-pane .switch-text strong {
+  font-weight: 500;
+}
+
+/* Work: case studies as the same grouped list */
+.editor .deck-pane .works-pick ul {
+  gap: 0;
+  border: 1px solid var(--pane-line);
+  border-radius: 10px;
+  background: rgb(var(--tint) / 0.025);
+  overflow: hidden;
+}
+.editor .deck-pane .works-pick li {
+  margin: 0;
+  padding: 8px 12px 8px 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.editor .deck-pane .works-pick li + li {
+  border-top: 1px solid var(--pane-line);
+}
+.editor .deck-pane .works-pick li:hover {
+  background: rgb(var(--tint) / 0.04);
+}
+.editor .deck-pane .works-pick-main strong {
+  font-weight: 500;
+}
+.editor .deck-pane .works-pick .editbar-error {
+  display: block;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border: 1px solid rgb(239 68 68 / 0.3);
+  border-radius: 8px;
+  background: rgb(239 68 68 / 0.08);
+  color: #f87171;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-theme='light'] .editor .deck-pane .works-pick .editbar-error {
+  color: #b91c1c;
+}
+.editor .deck-pane .works-pick-note {
+  display: block;
+  color: var(--ui-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* Motion: transition tiles = slide A → slide B (the same mini slide as the layer thumbnails), the chosen one
+   ringed in the text color */
+.editor .deck-pane .trans-grid {
+  gap: 8px;
+  padding: 0;
+}
+.editor .deck-pane .trans-grid .scene-tile {
+  padding: 5px 5px 7px;
+  border: 1px solid var(--pane-line);
+  border-radius: 10px;
+  background: rgb(var(--tint) / 0.025);
+  box-shadow: none;
+}
+.editor .deck-pane .trans-grid .scene-tile:hover {
+  background: rgb(var(--tint) / 0.05);
+}
+.editor .deck-pane .trans-grid .scene-tile.on {
+  border-color: var(--ui-fg);
+  box-shadow: 0 0 0 1px var(--ui-fg);
+}
+.editor .deck-pane .trans-grid .scene-tile-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  text-align: center;
+}
+.editor .deck-pane .trans-grid .scene-tile-check {
+  display: none;
+}
+.editor .deck-pane .trans-art {
+  --tr-a: #1a1a1e;
+  --tr-b: #ecebe8;
+  --tr-ink-a: rgb(255 255 255 / 0.85);
+  --tr-ink-b: rgb(17 17 20 / 0.8);
+  border-radius: 6px;
+  background:
+    linear-gradient(var(--tr-ink-a), var(--tr-ink-a)) 16% 30% / 46% 10% no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.3)) 16% 52% / 30% 7% no-repeat,
+    var(--tr-a);
+  box-shadow: inset 0 0 0 1px rgb(var(--tint) / 0.1);
+}
+.editor .deck-pane .trans-art i {
+  background:
+    linear-gradient(var(--tr-ink-b), var(--tr-ink-b)) 16% 30% / 46% 10% no-repeat,
+    linear-gradient(rgb(17 17 20 / 0.28), rgb(17 17 20 / 0.28)) 16% 52% / 30% 7% no-repeat,
+    linear-gradient(rgb(17 17 20 / 0.07), rgb(17 17 20 / 0.07)) 16% 84% / 68% 18% no-repeat,
+    var(--tr-b);
+}
+[data-theme='light'] .editor .deck-pane .trans-art {
+  --tr-a: #f3f3f1;
+  --tr-ink-a: rgb(17 17 20 / 0.8);
+  --tr-b: #1d1d22;
+  --tr-ink-b: rgb(255 255 255 / 0.85);
+  background:
+    linear-gradient(var(--tr-ink-a), var(--tr-ink-a)) 16% 30% / 46% 10% no-repeat,
+    linear-gradient(rgb(17 17 20 / 0.28), rgb(17 17 20 / 0.28)) 16% 52% / 30% 7% no-repeat,
+    var(--tr-a);
+}
+[data-theme='light'] .editor .deck-pane .trans-art i {
+  background:
+    linear-gradient(var(--tr-ink-b), var(--tr-ink-b)) 16% 30% / 46% 10% no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.3)) 16% 52% / 30% 7% no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.08)) 16% 84% / 68% 18% no-repeat,
+    var(--tr-b);
+}
+/* the Duration slider sits right under the tiles */
+.editor .deck-pane .trans-grid + .ui-sliders {
+  margin-top: 12px;
+}
+.editor .deck-pane .switches.gap-top {
+  margin-top: 14px;
+}
+
+/* Group titles inside a pane (e.g. Services pitched): same small label as the panels */
+.editor .deck-pane .pgroup {
+  border-top-color: var(--pane-line);
+}
+
+/* ---- Brand → Client logo: preview on a dark / light slide (dots at the stage's top right) ---- */
+.logo-stage {
+  position: relative;
+  transition: background-color 0.2s;
+}
+.logo-stage.on-dark {
+  background: #111114;
+  border-color: rgb(255 255 255 / 0.1);
+}
+.logo-stage.on-light {
+  background: #f6f5f2;
+  border-color: rgb(0 0 0 / 0.08);
+}
+.logo-stage-tone {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 99px;
+  background: rgb(var(--tint) / 0.08);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.logo-stage-tone button {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 1px solid rgb(128 128 128 / 0.45);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.logo-stage-tone .bk-clear {
+  background: repeating-conic-gradient(#bbb 0 25%, #fff 0 50%) 0 0 / 6px 6px;
+}
+.logo-stage-tone .bk-dark {
+  background: #111114;
+}
+.logo-stage-tone .bk-light {
+  background: #f6f5f2;
+}
+.logo-stage-tone button.on {
+  box-shadow: 0 0 0 1.5px var(--ui-fg);
+}
+
+/* Premium thumbnail: its light reads clearly in dark too */
+.layer-art-premium {
+  background:
+    radial-gradient(85% 115% at 100% 0%, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.08) 45%, transparent 70%),
+    var(--la-surface);
+}
+
+/* Motion: transition demos play while the pointer is on a tile (still = slide A otherwise) */
+.trans-grid .trans-art i {
+  animation-play-state: paused;
+}
+.trans-grid .scene-tile:hover .trans-art i,
+.trans-grid .scene-tile:focus-visible .trans-art i {
+  animation-play-state: running;
+}
+
+/* Brand → colors: Primary / Secondary / Neutral rows */
+.brand-colors {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.brand-color {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+}
+.brand-color-label {
+  font-size: 12px;
+  color: var(--ui-soft);
+}
+.brand-color .color-row {
+  min-width: 0;
+}
+.brand-color-add {
+  grid-column: 2 / -1;
+  height: 32px;
+  border: 1px dashed var(--ui-line);
+  border-radius: 8px;
+  background: none;
+  color: var(--ui-muted);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  padding: 0 10px;
+  cursor: pointer;
+}
+.brand-color-add:hover {
+  color: var(--ui-fg);
+  border-color: rgb(var(--tint) / 0.3);
+}
+.brand-color .icon-btn {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ui-muted);
+  cursor: pointer;
+}
+.brand-color .icon-btn:hover {
+  background: rgb(var(--tint) / 0.06);
+  color: var(--ui-fg);
+}
+
+/* Fonts → pairings: 2-column cards, each drawn in its own fonts */
+.font-pairs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.font-pair {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 8px 8px;
+  border: 1px solid var(--pane-line, var(--ui-line));
+  border-radius: 10px;
+  background: rgb(var(--tint) / 0.025);
+  color: var(--ui-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.font-pair:hover {
+  background: rgb(var(--tint) / 0.05);
+}
+.font-pair.on {
+  border-color: var(--ui-fg);
+  box-shadow: 0 0 0 1px var(--ui-fg);
+}
+.font-pair-aa {
+  display: grid;
+  place-items: center;
+  height: 38px;
+  border-radius: 7px;
+  background: rgb(var(--tint) / 0.06);
+  font-size: 19px;
+  line-height: 1;
+}
+.font-pair-text {
+  display: grid;
+  min-width: 0;
+}
+.font-pair-text b {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.font-pair-text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ui-muted);
+}
+/* the deck pane's line art colors: no hairline under them (they end the row) */
+.deck-pane .art-colors {
+  padding-bottom: 0;
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+.font-pair-text small {
+  white-space: normal;
+  line-height: 1.3;
+  font-size: 10.5px;
+}
+/* segments size to their words, so "International" fits beside Both / Local / Off */
+.editor .deck-pane .seg button {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: 8px;
+}
+.editor .deck-pane .seg {
+  display: flex;
+}

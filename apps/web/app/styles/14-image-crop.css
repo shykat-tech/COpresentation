@@ -1,0 +1,72 @@
+/* =========================================================================
+   IMAGE CROP (move and zoom a picture inside its frame)
+   ========================================================================= */
+
+.mock-cropped {
+  overflow: hidden;
+}
+.crop-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  cursor: default;
+}
+.crop-frame {
+  position: absolute;
+}
+.crop-ghost {
+  position: absolute;
+  max-width: none;
+  opacity: 0.38;
+  pointer-events: none;
+  user-select: none;
+}
+.crop-surface {
+  position: absolute;
+  cursor: grab;
+  touch-action: none;
+}
+.crop-surface:active {
+  cursor: grabbing;
+}
+.crop-edge {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  outline: 1.5px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 0 0 9999px rgba(0, 0, 0, 0);
+}
+/* rule-of-thirds guides */
+.crop-edge i {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.35);
+}
+.crop-edge i:nth-child(1),
+.crop-edge i:nth-child(2) {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+.crop-edge i:nth-child(1) {
+  left: 33.33%;
+}
+.crop-edge i:nth-child(2) {
+  left: 66.66%;
+}
+.crop-edge i:nth-child(3),
+.crop-edge i:nth-child(4) {
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+.crop-edge i:nth-child(3) {
+  top: 33.33%;
+}
+.crop-edge i:nth-child(4) {
+  top: 66.66%;
+}
+.crop-hint {
+  font-size: 12px;
+  color: var(--ui-muted);
+  white-space: nowrap;
+}

@@ -1,0 +1,316 @@
+/* ---- line art: picker (edit bar) and "Make your own" dialog ---- */
+.art-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.art-tile {
+  --fg: var(--ui-fg);
+  --accent: var(--ui-primary);
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: rgb(var(--tint) / 0.04);
+  color: var(--ui-soft);
+  font-size: 11px;
+  cursor: pointer;
+}
+.art-tile:hover {
+  background: rgb(var(--tint) / 0.08);
+  color: var(--ui-fg);
+}
+.art-tile.on {
+  border-color: var(--ui-line-strong);
+  background: var(--sel-fill, rgb(var(--tint) / 0.1));
+  color: var(--ui-fg);
+}
+.art-tile .lineart {
+  width: 52px;
+  height: 52px;
+}
+.art-tile .lineart path {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.25;
+}
+.art-tile span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.art-make {
+  justify-content: center;
+}
+.modal.art-dialog {
+  width: min(980px, 100%);
+}
+.art-dialog-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 20px;
+  padding-top: 16px;
+}
+.art-dialog-edit,
+.art-dialog-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+textarea.field.scene-code-src.art-src {
+  min-height: 300px;
+}
+.art-preview {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 10px;
+  background: radial-gradient(120% 90% at 30% 20%, #23232b, #111115);
+  box-shadow: 0 0 0 1px var(--ui-line);
+  color: rgb(255 255 255 / 0.4);
+  font-size: 12px;
+}
+.art-preview-art {
+  width: 62%;
+}
+@media (max-width: 860px) {
+  .art-dialog-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ins-lineart::before {
+  content: '';
+  width: 20px;
+  height: 15px;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  background:
+    linear-gradient(currentColor, currentColor) 3px 3px / 7px 1.5px no-repeat,
+    linear-gradient(currentColor, currentColor) 3px 8px / 11px 1.5px no-repeat;
+  opacity: 0.9;
+}
+/* an open edit-bar pop-up sits above Ask AI and the canvas tools */
+.editbar-slot:has(details[open]) {
+  z-index: 40;
+}
+/* own drawings in another viewBox keep the built-ins' line weight (--la-k = viewBox width / 200) */
+.lineart path {
+  stroke-width: calc(1.1 * var(--la-k, 1) * var(--la-w, 1));
+}
+.lineart .la-accent {
+  stroke-width: calc(1.4 * var(--la-k, 1) * var(--la-w, 1));
+}
+
+/* ---- line art tones (LineArt.tsx): soft lines, dashed connectors, glass panels, accent washes, glowing dots ---- */
+.lineart .la-soft {
+  opacity: 0.42;
+}
+.lineart .la-dash {
+  stroke-dasharray: 3 4;
+  opacity: 0.5;
+}
+.lineart .la-glass {
+  fill: color-mix(in srgb, var(--fg) 6%, transparent);
+  stroke: none;
+  opacity: 1;
+}
+.lineart .la-tint {
+  fill: color-mix(in srgb, var(--accent) 16%, transparent);
+  stroke: none;
+  opacity: 1;
+}
+.lineart .la-dot {
+  fill: var(--accent);
+  stroke: none;
+  opacity: 1;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--accent) 70%, transparent));
+}
+.lineart.is-own .la-dot,
+.lineart.is-own .la-glass,
+.lineart.is-own .la-tint {
+  stroke-width: 0;
+}
+/* premium: lines draw in quicker one after another; fills, dots and dashes fade in */
+.lvl-premium .lineart path,
+.lvl-immersive .lineart path {
+  animation-delay: calc(var(--i, 0) * 0.07s + 0.2s);
+}
+.lvl-premium .lineart :is(.la-glass, .la-tint, .la-dot, .la-dash),
+.lvl-immersive .lineart :is(.la-glass, .la-tint, .la-dot, .la-dash) {
+  stroke-dashoffset: 0;
+  animation: la-fade 0.9s var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 0.05s + 0.15s);
+}
+.lvl-premium .lineart .la-dash,
+.lvl-immersive .lineart .la-dash {
+  stroke-dasharray: 3 4;
+}
+.lvl-premium .lineart :is(.la-glass, .la-tint, .la-dot),
+.lvl-immersive .lineart :is(.la-glass, .la-tint, .la-dot) {
+  stroke-dasharray: none;
+}
+@keyframes la-fade {
+  from {
+    opacity: 0;
+  }
+}
+/* glass panels are near-solid cards in the slide's own color, so floating cards sit in front of what's behind them:
+   a lifted panel on dark slides, a white card on light ones */
+.lineart .la-glass {
+  fill: color-mix(in srgb, var(--fg) 7%, var(--bg, #121216));
+  fill-opacity: 0.94;
+}
+.tone-light .lineart .la-glass,
+[data-theme='light'] .art-tile .lineart .la-glass {
+  fill: color-mix(in srgb, var(--bg, #f6f5f1) 30%, #fff);
+}
+.tone-light .lineart .la-tint {
+  fill: color-mix(in srgb, var(--accent) 13%, transparent);
+}
+.art-tile {
+  --bg: var(--ui-panel);
+}
+.art-preview {
+  --bg: #16161b;
+}
+
+/* line art options in the right panel */
+.art-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.art-panel .pgroup-title {
+  margin: 6px 0 0;
+}
+.art-panel-acts {
+  display: flex;
+  gap: 6px;
+}
+.art-panel-acts .art-make {
+  flex: 1;
+}
+.inspector .art-grid {
+  gap: 4px;
+}
+.inspector .art-tile {
+  padding: 6px 2px 5px;
+  font-size: 10.5px;
+}
+.inspector .art-tile .lineart {
+  width: 44px;
+  height: 44px;
+}
+
+/* line art colors (right panel → Line art) */
+.art-colors {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--ui-line);
+}
+.art-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.art-swatches button {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgb(var(--tint) / 0.2);
+  cursor: pointer;
+}
+.art-swatches button.on {
+  box-shadow: 0 0 0 2px var(--ui-panel), 0 0 0 3.5px var(--ui-fg);
+}
+.art-colors-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+/* Brand → Client logo: the picture as uploaded (own proportions, no plate); checkerboard only shows through
+   transparent parts */
+.logo-preview:not(.is-empty) {
+  width: auto;
+  height: auto;
+  max-width: 160px;
+  max-height: 64px;
+  min-height: 24px;
+  padding: 0;
+  border-radius: 6px;
+  outline: 1px solid var(--ui-line);
+  outline-offset: 3px;
+  background: repeating-conic-gradient(rgb(var(--tint) / 0.1) 0 25%, transparent 0 50%) 0 0 / 10px 10px;
+  object-fit: contain;
+}
+
+/* Brand → Client logo: a full-width stage, the picture as uploaded */
+.logo-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+}
+.logo-stage {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 120px;
+  padding: 18px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1px solid var(--ui-line);
+  background: repeating-conic-gradient(rgb(var(--tint) / 0.06) 0 25%, transparent 0 50%) 0 0 / 14px 14px,
+    rgb(var(--tint) / 0.03);
+}
+.logo-stage .logo-preview:not(.is-empty) {
+  max-width: 100%;
+  max-height: 100%;
+  min-height: 0;
+  outline: 0;
+  border-radius: 0;
+  background: none;
+}
+.logo-stage.is-empty {
+  gap: 4px;
+  align-content: center;
+  border-style: dashed;
+  background: rgb(var(--tint) / 0.03);
+  color: var(--ui-muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background-color 0.15s;
+}
+.logo-stage.is-empty span {
+  color: var(--ui-fg);
+  font-weight: 500;
+}
+.logo-stage.is-empty small {
+  font-size: 11.5px;
+}
+.logo-stage.is-empty:hover {
+  border-color: rgb(var(--tint) / 0.3);
+  background: rgb(var(--tint) / 0.06);
+}
+.logo-acts {
+  display: flex;
+  gap: 8px;
+}
+.logo-acts .tool-btn {
+  flex: 1;
+  justify-content: center;
+}

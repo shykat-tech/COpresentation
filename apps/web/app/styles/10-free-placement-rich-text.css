@@ -1,0 +1,317 @@
+/* =========================================================================
+   FREE PLACEMENT (element boxes: move / resize / rotate on top of the template)
+   Only at slide widths where the template layout holds; narrower slides reflow
+   and ignore boxes. Keep 720px in step with BOX_MIN_WIDTH in Transformer.tsx.
+   ========================================================================= */
+
+@container (min-width: 720px) {
+  .slide .has-box {
+    translate: var(--bx) var(--by);
+    rotate: var(--br);
+  }
+  /* Transforms need a box; only applies where nothing else sets display. */
+  :where(.slide span.has-box, .slide a.has-box, .slide em.has-box, .slide strong.has-box) {
+    display: inline-block;
+  }
+  .slide .has-bw {
+    width: var(--bw) !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    flex: none !important;
+  }
+  .slide .has-bs {
+    scale: var(--bs);
+  }
+  .slide .has-bz {
+    z-index: var(--bz);
+  }
+  :where(.slide .has-bz) {
+    position: relative;
+  }
+  /* a resized picture (no device frame) follows its new width, even where the template fixes its height
+     (award images, logos); its slot grows with it */
+  .slide .el-image.has-bw {
+    height: auto !important;
+    max-height: none !important;
+  }
+  .slide .el-image.has-bw .mock-none:not(.mock-cropped),
+  .slide .el-image.has-bw .mock-none:not(.mock-cropped) .mock-screen {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    max-height: none !important;
+  }
+  .slide .el-image.has-bw .mock-none:not(.mock-cropped) .mock-img {
+    width: 100% !important;
+    height: auto !important;
+    max-width: none !important;
+    max-height: none !important;
+  }
+  .slide .award-media:has(> .el-image.has-bw) {
+    height: auto;
+    width: auto;
+  }
+  /* whole cards / items moved or resized as one */
+  .slide [data-ib~='box'] {
+    translate: var(--bx) var(--by);
+    rotate: var(--br);
+    box-sizing: border-box;
+  }
+  .slide [data-ib~='bw'] {
+    width: var(--bw) !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    flex: none !important;
+    justify-self: start;
+  }
+  .slide [data-ib~='bh'] {
+    height: var(--bh) !important;
+    min-height: 0 !important;
+    align-self: start;
+  }
+  .slide [data-ib~='bs'] {
+    scale: var(--bs);
+  }
+  .slide [data-ib~='bz'] {
+    z-index: var(--bz);
+    position: relative;
+  }
+}
+/* a selected card lets clicks through to what is in it; only the frame's handles catch the pointer */
+.xf.is-item .xf-box {
+  pointer-events: none;
+}
+.xf.is-item .xf-h,
+.xf.is-item .xf-rot {
+  pointer-events: auto;
+}
+.is-editing [data-item][data-path] {
+  cursor: move;
+}
+/* the hovered card outlines only when the pointer is on the card itself, not on a text inside it */
+.is-editing [data-item][data-path]:has(.editable:hover):hover {
+  outline-color: transparent;
+}
+.is-editing [data-item][data-path]:hover {
+  outline: 1px dashed color-mix(in srgb, var(--fg) 25%, transparent);
+  outline-offset: 2px;
+}
+.slide.bg-selected [data-item][data-path]:hover {
+  outline-color: transparent;
+}
+
+/* selection frame */
+.xf {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+.xf-box {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px solid var(--ui-focus);
+  pointer-events: auto;
+  cursor: move;
+  touch-action: none;
+}
+.xf.is-typing .xf-box {
+  pointer-events: none;
+  border-color: transparent;
+}
+.xf.is-move .xf-box,
+.xf.is-resize .xf-box,
+.xf.is-rotate .xf-box {
+  border-style: dashed;
+}
+.xf-h {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  translate: -50% -50%;
+  border-radius: 2px;
+  background: #fff;
+  border: 1.5px solid var(--ui-focus);
+  touch-action: none;
+}
+.xf-h.nw { left: 0; top: 0; cursor: nwse-resize; }
+.xf-h.ne { left: 100%; top: 0; cursor: nesw-resize; }
+.xf-h.se { left: 100%; top: 100%; cursor: nwse-resize; }
+.xf-h.sw { left: 0; top: 100%; cursor: nesw-resize; }
+.xf-h.e { left: 100%; top: 50%; width: 6px; height: 16px; cursor: ew-resize; }
+.xf-h.w { left: 0; top: 50%; width: 6px; height: 16px; cursor: ew-resize; }
+.xf-rot {
+  position: absolute;
+  left: 50%;
+  top: -26px;
+  width: 12px;
+  height: 12px;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: #fff;
+  border: 1.5px solid var(--ui-focus);
+  cursor: grab;
+  touch-action: none;
+}
+.xf-rot::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  height: 13px;
+  border-left: 1.5px solid var(--ui-focus);
+  translate: -50% 0;
+}
+.xf-read {
+  position: absolute;
+  left: 50%;
+  top: -54px;
+  translate: -50% 0;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--ui-focus);
+  color: var(--ui-focus-ink);
+  font: 600 11px/1.4 var(--font-ui);
+  white-space: nowrap;
+}
+.xf-guide {
+  position: absolute;
+  pointer-events: none;
+  background: #ff3ea5;
+}
+.xf-guide.v { top: 0; bottom: 0; width: 1px; }
+.xf-guide.h { left: 0; right: 0; height: 1px; }
+
+/* edit bar: placement controls (Position panel) */
+.box-pop {
+  position: relative;
+}
+.box-pop > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.box-pop > summary::-webkit-details-marker {
+  display: none;
+}
+.box-pop > summary.on {
+  border-color: var(--ui-focus);
+}
+.box-controls {
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 6px);
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: 340px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-panel);
+  box-shadow: 0 16px 40px -12px rgb(0 0 0 / calc(0.6 * var(--shade)));
+}
+.num-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 6px;
+  border-radius: 8px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-bg);
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.num-field input[type='number'] {
+  width: 44px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.num-field.range input {
+  width: 70px;
+}
+.num-field.range span {
+  min-width: 32px;
+  font-variant-numeric: tabular-nums;
+}
+.tog:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* =========================================================================
+   RICH TEXT (formatting part of a text: bold word, color, highlight)
+   ========================================================================= */
+
+.slide .t b {
+  font-weight: 600;
+}
+/* Colored / highlighted words show their own color even inside gradient headings. */
+.slide .t span[style],
+.slide .t font[color],
+.slide .t mark {
+  -webkit-text-fill-color: currentColor;
+}
+.slide .t span[style*='background'],
+.slide .t mark {
+  padding: 0 0.12em;
+  border-radius: 0.18em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.slide .t mark {
+  color: inherit;
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.rich-controls {
+  flex-wrap: nowrap;
+}
+.rich-hint {
+  font-size: 11px;
+  color: var(--ui-muted);
+  white-space: nowrap;
+  margin-right: 2px;
+}
+.rich-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--ui-line);
+  margin: 0 2px;
+}
+.rich-icon {
+  color: var(--ui-muted);
+}
+.dot {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 50%;
+  border: 0;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+}
+.dot.hl {
+  border-radius: 4px;
+}
+.dot:hover {
+  box-shadow: 0 0 0 2px var(--ui-focus);
+}
+
+/* magnetic grid while dragging (24 × 12; keep in step with GRID_COLS / GRID_ROWS in Transformer.tsx) */
+.xf.is-move {
+  background-image: linear-gradient(to right, rgba(245, 198, 107, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(245, 198, 107, 0.14) 1px, transparent 1px);
+  background-size: calc(100% / 24) calc(100% / 12);
+}
+/* dropped on another element: glide to the free spot */
+.slide .has-box.is-settling {
+  transition: translate 0.24s var(--ease);
+}

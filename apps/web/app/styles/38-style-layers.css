@@ -1,0 +1,230 @@
+/* ---- Look → Style layers: one grouped list (preview · title + line · switch) ---- */
+.editor .ccards {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  background: rgb(var(--tint) / 0.025);
+  overflow: hidden;
+}
+.editor .ccards .ccard,
+.editor .deck-pane .ccards .ccard {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 10px 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ui-fg);
+  transition: background-color 0.15s;
+}
+.editor .ccards .ccard + .ccard {
+  border-top: 1px solid var(--ui-line);
+}
+.editor .ccards .ccard:hover:not(.locked) {
+  background: rgb(var(--tint) / 0.04);
+}
+.editor .ccards .ccard:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: -2px;
+}
+.editor .ccards .ccard-art {
+  aspect-ratio: auto;
+  border-radius: 6px;
+}
+.editor .ccards .ccard-text {
+  gap: 2px;
+  padding: 0;
+  min-width: 0;
+}
+.editor .ccards .ccard-text b {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ui-fg);
+}
+.editor .ccards .ccard-text small {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--ui-muted);
+}
+.editor .ccards .ccard:not(.on) .ccard-text b {
+  color: var(--ui-soft);
+}
+.editor .ccards .ccard:not(.on) .ccard-art {
+  transition: opacity 0.15s, filter 0.15s;
+}
+.ccard-lock {
+  font-size: 11px;
+  color: var(--ui-muted);
+  white-space: nowrap;
+}
+.ccard-switch {
+  position: relative;
+  width: 28px;
+  height: 16px;
+  border-radius: 99px;
+  background: rgb(var(--tint) / 0.18);
+  transition: background-color 0.15s;
+}
+.ccard-switch i {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  transition: transform 0.18s ease;
+}
+.ccard.on .ccard-switch {
+  background: var(--ui-primary);
+}
+.ccard.on .ccard-switch i {
+  transform: translateX(12px);
+}
+
+/* ---- Notes (open): glass like the other islands, not a solid panel ---- */
+.editor .notes-bar.is-open {
+  border-color: var(--glass-line);
+  background: var(--glass-sheen), var(--glass);
+  box-shadow: var(--glass-hi), 0 16px 40px -20px rgb(0 0 0 / calc(0.55 * var(--shade)));
+}
+.editor .notes-bar .notes-input {
+  background: transparent;
+}
+
+/* ---- Style layer thumbnails: a tiny slide each (heading, line, two cards) on that layer's surface ----
+   ::before = the content (same on all three), background = the surface: flat / glow + grain / live scene */
+.layer-art {
+  overflow: hidden;
+  isolation: isolate;
+  --la-cardline: rgb(255 255 255 / 0.1);
+}
+.layer-art::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background:
+    /* heading */ linear-gradient(var(--la-ink), var(--la-ink)) 12% 22% / 42% 9% no-repeat,
+    /* sub line */ linear-gradient(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.45)) 12% 40% / 30% 5% no-repeat,
+    /* two cards */ linear-gradient(var(--la-card), var(--la-card)) 12% 84% / 40% 30% no-repeat,
+    linear-gradient(var(--la-card), var(--la-card)) 88% 84% / 40% 30% no-repeat;
+}
+.layer-art-regular::after {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: linear-gradient(var(--la-cardline), var(--la-cardline)) 12% 70% / 86% 1px no-repeat;
+}
+.layer-art-premium {
+  --la-card: rgb(255 255 255 / 0.09);
+}
+.layer-art-premium::before {
+  background:
+    linear-gradient(90deg, #fff, #c4b5fd) 12% 22% / 42% 9% no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.45)) 12% 40% / 30% 5% no-repeat,
+    linear-gradient(var(--la-card), var(--la-card)) 12% 84% / 40% 30% no-repeat,
+    linear-gradient(var(--la-card), var(--la-card)) 88% 84% / 40% 30% no-repeat;
+}
+.layer-art-premium::after {
+  z-index: 1;
+  opacity: 0.22;
+  background: radial-gradient(circle, #fff 0 0.45px, transparent 0.7px) 0 0 / 2.5px 2.5px;
+  mix-blend-mode: overlay;
+}
+.layer-art-immersive {
+  --la-card: rgb(255 255 255 / 0.12);
+}
+@keyframes layer-flow {
+  from {
+    background-position: 0% 0%, 100% 100%, 50% 0%, 0% 100%, 0 0;
+  }
+  to {
+    background-position: 70% 40%, 20% 60%, 0% 80%, 60% 20%, 0 0;
+  }
+}
+.layer-art-immersive::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, rgb(0 0 0 / 0.05), rgb(0 0 0 / 0.35));
+}
+@media (prefers-reduced-motion: reduce) {
+  .layer-art-immersive {
+    animation: none;
+  }
+}
+.editor .ccards .ccard-art {
+  width: 72px;
+  height: 44px;
+}
+.editor .ccards .ccard {
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+}
+/* an off layer: its picture stays readable, only a touch quieter */
+.editor .ccards .ccard:not(.on) .ccard-art {
+  filter: none;
+}
+.layer-art-regular::after {
+  content: none;
+}
+
+/* ---- Style layer thumbnails · clean: one neutral mini slide (follows the editor's theme), the layer shown by a
+   single quiet change: flat / one soft light / a calm gradient. No grain, no multi-color, no motion. ---- */
+.layer-art {
+  --la-surface: #1a1a1e;
+  --la-ink: rgb(255 255 255 / 0.9);
+  --la-sub: rgb(255 255 255 / 0.35);
+  --la-card: rgb(255 255 255 / 0.07);
+}
+[data-theme='light'] .layer-art {
+  --la-surface: #f3f3f1;
+  --la-ink: rgb(17 17 20 / 0.85);
+  --la-sub: rgb(17 17 20 / 0.3);
+  --la-card: rgb(17 17 20 / 0.06);
+}
+.layer-art::before,
+.layer-art-premium::before {
+  background:
+    linear-gradient(var(--la-ink), var(--la-ink)) 14% 24% / 40% 8% no-repeat,
+    linear-gradient(var(--la-sub), var(--la-sub)) 14% 40% / 26% 5% no-repeat,
+    linear-gradient(var(--la-card), var(--la-card)) 12% 82% / 40% 30% no-repeat,
+    linear-gradient(var(--la-card), var(--la-card)) 88% 82% / 40% 30% no-repeat;
+}
+.layer-art::before {
+  border-radius: 0;
+}
+.layer-art-regular {
+  background: var(--la-surface);
+}
+[data-theme='light'] .layer-art-premium {
+  background:
+    radial-gradient(90% 120% at 100% 0%, rgb(255 255 255 / 1), transparent 60%),
+    linear-gradient(160deg, #f3f3f1, #e4e4e8);
+}
+.layer-art-premium::after {
+  content: none;
+}
+.layer-art-immersive {
+  background: linear-gradient(135deg, #2b2f4a 0%, #3c3357 45%, #23394a 100%);
+  background-size: auto;
+  animation: none;
+}
+[data-theme='light'] .layer-art-immersive {
+  background: linear-gradient(135deg, #dfe3f4 0%, #e8def3 45%, #d9ebf0 100%);
+}
+.layer-art-immersive::after {
+  content: none;
+}
+.editor .ccards .ccard-art {
+  box-shadow: inset 0 0 0 1px rgb(var(--tint) / 0.1), 0 0 0 1px rgb(var(--tint) / 0.06);
+}
+.editor .ccards .ccard:not(.on) .ccard-art {
+  opacity: 0.7;
+}
