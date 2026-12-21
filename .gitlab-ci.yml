@@ -4,7 +4,7 @@
 # CI/CD variables (Settings → CI/CD → Variables):
 #   SSH_PRIVATE_KEY (type File), SSH_KNOWN_HOSTS, SSH_HOST, SSH_USER
 #   NEXT_PUBLIC_API_URL, NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY
-# Runs on the group runner (COBuilder, tags: docker, build).
+# Runs on the group runner COBuilder: a shell executor (jobs run in bash on that machine, with its Docker).
 stages:
   - build
   - deploy
@@ -16,11 +16,11 @@ variables:
 build:
   stage: build
   tags: [docker, build]
-  image: docker:28
-  services:
-    - docker:28-dind
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
+  before_script:
+    # Shared builder (shell executor): our registry login lives in this job's folder, not the runner user's.
+    - export DOCKER_CONFIG="$CI_PROJECT_DIR/.ci-docker" && mkdir -p "$DOCKER_CONFIG"
   script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
     - docker pull "$IMAGE:latest" || true
@@ -36,11 +36,12 @@ build:
       .
     - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
     - docker push "$IMAGE:latest"
+  after_script:
+    - rm -rf "$CI_PROJECT_DIR/.ci-docker"
 
 deploy:
   stage: deploy
   tags: [docker]
-  image: alpine:3.21
   needs: [build]
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
@@ -48,14 +49,14 @@ deploy:
     name: production
     url: https://presentations.co.design
   before_script:
-    - apk add --no-cache openssh-client
-    - eval "$(ssh-agent -s)"
-    - chmod 600 "$SSH_PRIVATE_KEY" && ssh-add "$SSH_PRIVATE_KEY"
-    - mkdir -p ~/.ssh && echo "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
+    # Shell runner: no ~/.ssh changes on the shared builder; the key and known hosts stay in this job's files.
+    - chmod 600 "$SSH_PRIVATE_KEY"
+    - export KNOWN="$CI_PROJECT_DIR/.ci-known-hosts" && printf '%s\n' "$SSH_KNOWN_HOSTS" > "$KNOWN"
+    - export SSH_OPTS="-i $SSH_PRIVATE_KEY -o IdentitiesOnly=yes -o UserKnownHostsFile=$KNOWN -o StrictHostKeyChecking=yes -o BatchMode=yes"
   script:
-    - scp deploy/docker-compose.yml "$SSH_USER@$SSH_HOST:$DEPLOY_DIR/docker-compose.yml"
+    - scp $SSH_OPTS deploy/docker-compose.yml "$SSH_USER@$SSH_HOST:$DEPLOY_DIR/docker-compose.yml"
     - >
-      ssh "$SSH_USER@$SSH_HOST"
+      ssh $SSH_OPTS "$SSH_USER@$SSH_HOST"
       "set -e; cd $DEPLOY_DIR;
       test -f api.env || { echo 'Missing $DEPLOY_DIR/api.env'; exit 1; };
       mkdir -p data;
@@ -66,3 +67,5 @@ deploy:
       docker logout $CI_REGISTRY;
       docker image prune -f;
       docker compose ps"
+  after_script:
+    - rm -f "$CI_PROJECT_DIR/.ci-known-hosts"
