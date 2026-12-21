@@ -13,7 +13,11 @@ e-commerce), with **design services** as optional add-ons.
     workflow, techStack, budget, terms, contact). Registry in `blocks/index.ts`.
   - `components/deck/elements.tsx` — editable leaves: `T` (text), `Img`, `OptImg`, `Btn`, `Ico`, `Art`.
   - `components/deck/SlideView.tsx` — one slide: theme, working copy + autosave, edit bar, undo/redo, Ask AI.
-  - `components/deck/DeckEditor.tsx` — the editor: canvas + `SlideStrip.tsx` (filmstrip: drag reorder, menu; arrows at either end show when the pointer nears that edge, hold a dragged
+  - `components/deck/DeckEditor.tsx` — the editor, wiring its parts in `components/deck/editor/`: `useDeckStore` (load,
+    autosave, merge, restore), `useSlideOps` (slide changes), `useCanvasZoom`, `usePresentMode`, `useDeckExport` (HTML /
+    PDF), `TopBar` (+ `DeckTitle`, `SaveState`), `PresentScreen`, `SpeakerNotes`, `CanvasControls`, `searchItems`
+    (Ctrl+K list), `reveal.ts`, `usePhone`. New editor logic goes in a file there, not back into DeckEditor. The editor:
+    canvas + `SlideStrip.tsx` (filmstrip: drag reorder, menu; arrows at either end show when the pointer nears that edge, hold a dragged
     slide over one to scroll) and the
     right inspector (`SlidePanel` in `ControlPanel.tsx`: one scroll, no tabs: slide header, Appearance (label-left
     `InlineRow`s with dropdowns), Layout + Cards, Background (scene tiles, color, every slider); section titles stay
