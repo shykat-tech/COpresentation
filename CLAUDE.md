@@ -72,7 +72,8 @@ e-commerce), with **design services** as optional add-ons.
   - `components/controls.tsx` — Switch, CheckCard, Slider (shared UI controls).
   - `app/page.tsx` — Decks dashboard: cards show each deck's real cover slide (`DeckCard` → `Thumb`, rendered when
     near the screen; `GET /decks` returns `DeckSummary` with theme, settings and the first visible slide), All / Mine
-    (by `createdById`), search, sort (remembered in the browser).
+    (by `createdById`), search, sort (remembered in the browser). App pages (side nav + `.page`) are styled in globals.css "APP PAGES · CLEAN": sticky one-screen
+    side nav, content centred ≤ 1440px, deck cards as artboards (cover with a hairline ring, details below).
   - `app/globals.css` — all styling. Slide sizes use container units (cqw/cqh). A CONTENTS comment at the top lists
     the sections in order; the editor-look sections override one another oldest → newest, so restyle in the newest one.
   - `player/main.tsx` + `app/player/bundle/route.ts` + `lib/exportDeck.ts` — "Download for client": esbuild bundles a

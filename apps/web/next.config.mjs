@@ -8,6 +8,8 @@ const sharedSrc = path.resolve(here, '../../packages/shared/src/index.ts');
 const nextConfig = {
   // Lets a second dev server run side by side (e.g. for tests) without sharing .next.
   distDir: process.env.NEXT_DIST_DIR || '.next',
+  // The dev badge sits bottom right, clear of the side nav's profile card.
+  devIndicators: { position: 'bottom-right' },
   transpilePackages: ['@pm-deck/shared'],
   // esbuild bundles the stand-alone deck player (app/player/bundle) at runtime.
   serverExternalPackages: ['esbuild'],

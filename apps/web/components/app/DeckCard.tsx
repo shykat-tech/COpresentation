@@ -73,13 +73,19 @@ export function DeckCard({
           ) : (
             <span>{d.client.name}</span>
           )}
+          {d.slideCount ? <span className="deck-count-pill">{d.slideCount} slides</span> : null}
         </div>
         <div className="deck-info">
-          <strong>{d.title}</strong>
-          <span>{[d.client.industry, d.slideCount ? `${d.slideCount} slides` : ''].filter(Boolean).join(' · ')}</span>
+          <strong title={d.title}>{d.title}</strong>
+          {d.client.industry && <span className="deck-industry">{d.client.industry}</span>}
           <span className="by">
-            {mine ? 'You' : d.createdBy}
-            {d.createdVia === 'mcp' ? ' · via Claude' : ''} · edited {fmtDate(d.updatedAt)}
+            <i className="by-avatar" aria-hidden>
+              {(d.createdBy || '?').trim().charAt(0).toUpperCase()}
+            </i>
+            <span className="by-text">
+              {mine ? 'You' : d.createdBy} · {fmtDate(d.updatedAt)}
+            </span>
+            {d.createdVia === 'mcp' && <em className="via-claude">Claude</em>}
           </span>
         </div>
       </Link>

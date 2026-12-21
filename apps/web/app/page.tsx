@@ -138,7 +138,7 @@ export default function Home() {
             <p>Every deck made here or from a PM’s Claude shows up in this list.</p>
           </div>
           {canEdit && (
-            <Link href="/decks/new" className="present-btn">
+            <Link href="/decks/new" className="primary-btn page-cta">
               <Plus size={15} /> New deck
             </Link>
           )}
@@ -226,9 +226,15 @@ export default function Home() {
         <div className="deck-grid">
           {decks === null && (
             <>
-              <div className="deck-card skeleton" />
-              <div className="deck-card skeleton" />
-              <div className="deck-card skeleton" />
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="deck-card skeleton" aria-hidden>
+                  <div className="deck-thumb" />
+                  <div className="deck-info">
+                    <i />
+                    <i />
+                  </div>
+                </div>
+              ))}
             </>
           )}
           {shown.map((d) => (
