@@ -10,7 +10,7 @@
    26–39  Editor look, oldest → newest (each refines the one before): NEUTRAL BLOCKS → CLEAN PRO → CALM → FRONTLINE
           → SELECTS → AMBIENT + GLASS → CONTROLS · PRO → ASK AI → DIALOGS → GLASS POP-UPS → small feature files →
           DECK PANE
-   40–45  App pages (clean, glass, responsive), slides on phones, PhoneDeck, editor on tablets
+   40–46  App pages (clean, glass, responsive), slides on phones, PhoneDeck, editor on tablets, deck cards
    A change to the editor's look goes in (or after) the newest file that styles it. A new section = a new numbered
    file, imported here in its place.
    ========================================================================= */
@@ -59,3 +59,4 @@
 @import './styles/43-slides-phones.css';
 @import './styles/44-phone-deck.css';
 @import './styles/45-editor-tablets.css';
+@import './styles/46-deck-cards.css';

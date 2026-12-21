@@ -23,14 +23,13 @@ build:
     - export DOCKER_CONFIG="$CI_PROJECT_DIR/.ci-docker" && mkdir -p "$DOCKER_CONFIG"
   script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-    - docker pull "$IMAGE:latest" || true
+    # The builder's own Docker cache keeps unchanged layers (dependencies, Chromium) between builds.
     - >
       docker build
-      --cache-from "$IMAGE:latest"
-      --build-arg BUILDKIT_INLINE_CACHE=1
       --build-arg NEXT_PUBLIC_API_URL
       --build-arg NEXT_PUBLIC_SUPABASE_URL
       --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY
+      --build-arg APP_BUILD=$CI_COMMIT_SHORT_SHA
       -t "$IMAGE:$CI_COMMIT_SHORT_SHA"
       -t "$IMAGE:latest"
       .
@@ -38,6 +37,8 @@ build:
     - docker push "$IMAGE:latest"
   after_script:
     - rm -rf "$CI_PROJECT_DIR/.ci-docker"
+    # Shared builder: the image is in the registry now; don't leave a copy per commit on this machine.
+    - docker rmi "$IMAGE:$CI_COMMIT_SHORT_SHA" "$IMAGE:latest" || true
 
 deploy:
   stage: deploy
@@ -60,12 +61,16 @@ deploy:
       "set -e; cd $DEPLOY_DIR;
       test -f api.env || { echo 'Missing $DEPLOY_DIR/api.env'; exit 1; };
       mkdir -p data;
+      PREV=\$(sed -n 's/^TAG=//p' .env 2>/dev/null || true);
       echo TAG=$CI_COMMIT_SHORT_SHA > .env;
       echo '$CI_REGISTRY_PASSWORD' | docker login -u '$CI_REGISTRY_USER' --password-stdin $CI_REGISTRY;
       docker compose pull;
       docker compose up -d --remove-orphans;
       docker logout $CI_REGISTRY;
+      echo 'Removing old images (keeping $CI_COMMIT_SHORT_SHA and the previous one for rollback)';
+      docker images $IMAGE --format '{{.Tag}}' | grep -vxF -e $CI_COMMIT_SHORT_SHA -e \"\${PREV:-none}\" | sed 's|^|$IMAGE:|' | xargs -r docker rmi || true;
       docker image prune -f;
-      docker compose ps"
+      docker compose ps;
+      df -h / | tail -1"
   after_script:
     - rm -f "$CI_PROJECT_DIR/.ci-known-hosts"

@@ -1,0 +1,182 @@
+/* =========================================================================
+   DECK CARDS (dashboard, DeckCard.tsx): the cover edge to edge at the top of a glass card, then the client
+   (logo + name · industry), the project in up to two lines, and a footer: who · when, Claude tag.
+   Last word on .deck-card (over APP PAGES · CLEAN and · GLASS).
+   ========================================================================= */
+.app .deck-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 14px;
+}
+.deck-card-wrap {
+  height: 100%;
+}
+
+/* the cover: full width, a hairline under it; zooms a touch on hover */
+.app .deck-card .deck-thumb {
+  flex: none;
+  border-radius: 0;
+  box-shadow: none;
+  border-bottom: 1px solid var(--app-glass-line);
+}
+.app .deck-card:hover .deck-thumb,
+.app .deck-card:focus-visible .deck-thumb {
+  box-shadow: none;
+}
+.app .deck-card .deck-thumb > .thumb {
+  transition: transform 0.6s var(--ease);
+}
+.app .deck-card:hover .deck-thumb > .thumb {
+  transform: scale(1.03);
+}
+/* a soft shade at the foot of the cover, so the slide count reads on any slide */
+.app .deck-card .deck-thumb::after {
+  background: linear-gradient(to top, rgb(0 0 0 / 0.28), transparent 38%);
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.app .deck-card:hover .deck-thumb::after,
+.app .deck-card:focus-visible .deck-thumb::after {
+  opacity: 1;
+}
+.app .deck-card .deck-count-pill {
+  left: 10px;
+  right: auto;
+  bottom: 10px;
+}
+
+/* the text */
+.app .deck-card .deck-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  padding: 12px 14px 12px;
+}
+.deck-client {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: var(--ui-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+.deck-client > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.deck-client em {
+  font-style: normal;
+  font-weight: 400;
+  opacity: 0.8;
+}
+.deck-client-logo,
+.deck-client-mark {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+}
+.deck-client-logo {
+  object-fit: contain;
+  background: rgb(var(--tint) / 0.06);
+}
+.deck-client-mark {
+  display: grid;
+  place-items: center;
+  background: rgb(var(--tint) / 0.1);
+  color: var(--ui-soft);
+  font-size: 9.5px;
+  font-style: normal;
+  font-weight: 600;
+}
+.app .deck-card .deck-info .deck-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  /* two lines kept, so cards in a row line up */
+  min-height: calc(2 * 1.3em);
+  margin-top: 6px;
+  overflow: hidden;
+  white-space: normal;
+  color: var(--ui-fg);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+/* footer: who · when on the left, tags on the right */
+.app .deck-card .deck-info .by {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--app-glass-line);
+  color: var(--ui-muted);
+}
+.app .deck-card .deck-info .deck-title + .by {
+  margin-top: 12px;
+}
+.deck-card .via-claude {
+  margin-left: auto;
+}
+/* actions sit on the cover's corner */
+.app .deck-card-wrap .deck-actions {
+  top: 10px;
+  right: 10px;
+}
+
+/* loading cards keep the same shape */
+.app .deck-card.skeleton {
+  padding: 0;
+}
+.app .deck-card.skeleton .deck-thumb {
+  border-radius: 0;
+}
+.app .deck-card.skeleton .deck-info {
+  padding: 14px;
+}
+
+/* ---- the version in the decks page's bottom right corner (page.tsx AppVersion) ---- */
+.app-version {
+  position: fixed;
+  right: 16px;
+  bottom: 12px;
+  z-index: 1;
+  margin: 0;
+  padding: 3px 9px;
+  border: 1px solid var(--app-glass-line);
+  border-radius: 99px;
+  background: var(--app-glass);
+  color: var(--ui-muted);
+  font-family: var(--font-app);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  line-height: 16px;
+  pointer-events: auto;
+  user-select: all;
+}
+/* a local dev server: clear of Next's dev badge in the same corner */
+.app-version.is-dev {
+  right: 72px;
+  bottom: 22px;
+}
+.app-version span {
+  opacity: 0.75;
+}
+/* phones: under the list instead of over it */
+@media (max-width: 760px) {
+  .app-version {
+    position: static;
+    width: fit-content;
+    margin: 32px auto 8px;
+  }
+}

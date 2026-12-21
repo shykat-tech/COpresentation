@@ -78,7 +78,8 @@ e-commerce), with **design services** as optional add-ons.
     background (scenes drawn behind the slides; the same scene keeps running and blends its colors).
   - `components/controls.tsx` — Switch, CheckCard, Slider (shared UI controls).
   - `app/page.tsx` — Decks dashboard: cards show each deck's real cover slide (`DeckCard` → `Thumb`, rendered when
-    near the screen; `GET /decks` returns `DeckSummary` with theme, settings and the first visible slide), All / Mine
+    near the screen; cover edge to edge on a glass card, client logo + name · industry, the project = the title after
+    "Client · " in two lines, footer who · when + Claude tag: `46-deck-cards.css`; `GET /decks` returns `DeckSummary` with theme, settings and the first visible slide), All / Mine
     (by `createdById`), search, sort (remembered in the browser). App pages (side nav + `.page`) are styled in globals.css "APP PAGES · CLEAN" (layout: sticky one-screen
     side nav, content centred ≤ 1440px) and "APP PAGES · GLASS" (the look: `.app::before` / `.login::before` = a
     fixed blurred color field `--app-ambient`; side nav, cards, panels = glass `--app-glass` + `--glass-sheen`,
@@ -123,6 +124,26 @@ UNSPLASH_ACCESS_KEY for photo search),
 `apps/web/.env.local` (NEXT_PUBLIC_API_URL, NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY).
 ```
 Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `POST /api/decks/doreen-corporate/reset`.
+
+## Deploy (production: https://presentations.co.design)
+
+- **Push to `main` on GitLab deploys.** `.gitlab-ci.yml` runs on the group runner COBuilder (a shell executor: bash on
+  that machine, tags `docker`/`build`; no `image:` / `services:`, no apk). `build` builds the root `Dockerfile` (one
+  image for web + API, ~1.5 GB: build stage → production-only dependencies → node:22-slim + Chromium headless shell) with the `NEXT_PUBLIC_*` CI variables and pushes it to
+  `registry.gitlab.com/codesigntheory/codeck/deck-builder:<sha>|latest`. `deploy` copies `deploy/docker-compose.yml`
+  over SSH to `/www/COdeck` on 178.128.53.61 (user `codeck`: docker group, no sudo), writes `.env` (`TAG=<sha>`),
+  pulls, `up -d`, then deletes this app's older images (keeps the current + previous one for rollback). Registry
+  login and known hosts stay in the job's own folder (shared builder); the builder drops its copy after pushing.
+- Server: `/www/COdeck/api.env` = the API's secrets (`WEB_ORIGIN=https://presentations.co.design`; not in git),
+  `data/` = mounted API file store (empty with Supabase). Containers `codeck_web` (127.0.0.1:3030) and `codeck_api`
+  (127.0.0.1:3031), memory-capped (448m / 640m): the server is shared with other projects and short of memory.
+- Host nginx (`deploy/nginx.conf`, installed by the server admin) routes the domain: `/api/` → 3031, the rest → 3030;
+  HTTPS by certbot. Supabase Auth allows `https://presentations.co.design/**` as a redirect URL.
+- CI variables: `SSH_PRIVATE_KEY` (File), `SSH_KNOWN_HOSTS`, `SSH_HOST`, `SSH_USER`, `NEXT_PUBLIC_API_URL`,
+  `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Logs: `ssh codeck@… 'cd /www/COdeck && docker compose logs'`.
+- **Version**: the root `package.json` `"version"` (bump it for a release) + the build (`APP_BUILD` = the commit,
+  passed by CI; "dev" locally) → `NEXT_PUBLIC_APP_VERSION` / `NEXT_PUBLIC_APP_BUILD` (next.config.mjs), shown
+  bottom right on the decks page (`AppVersion` in app/page.tsx).
 
 ## Core concepts (keep these intact)
 

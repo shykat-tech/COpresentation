@@ -61,6 +61,10 @@ export function DeckCard({
     [d],
   );
 
+  // Titles read "Client · Project": the client is the label above, so the title shows the project.
+  const cut = d.title.indexOf(' · ');
+  const project = cut > 0 && d.title.slice(cut + 3).trim() ? d.title.slice(cut + 3) : d.title;
+
   return (
     <div className="deck-card-wrap">
       <Link href={`/decks/${d.id}`} className="deck-card">
@@ -76,8 +80,23 @@ export function DeckCard({
           {d.slideCount ? <span className="deck-count-pill">{d.slideCount} slides</span> : null}
         </div>
         <div className="deck-info">
-          <strong title={d.title}>{d.title}</strong>
-          {d.client.industry && <span className="deck-industry">{d.client.industry}</span>}
+          <span className="deck-client">
+            {d.client.logo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={d.client.logo} alt="" className="deck-client-logo" />
+            ) : (
+              <i className="deck-client-mark" aria-hidden>
+                {(d.client.name || d.title).trim().charAt(0).toUpperCase()}
+              </i>
+            )}
+            <span>
+              {d.client.name}
+              {d.client.industry && <em> · {d.client.industry}</em>}
+            </span>
+          </span>
+          <strong className="deck-title" title={d.title}>
+            {project}
+          </strong>
           <span className="by">
             <i className="by-avatar" aria-hidden>
               {(d.createdBy || '?').trim().charAt(0).toUpperCase()}
