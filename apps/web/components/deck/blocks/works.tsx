@@ -15,8 +15,10 @@ export function CaseStudy() {
   const tags = (get<TextElement[]>('tags') ?? []) as TextElement[];
   const by = get<TextElement>('by');
   if (variant === 'image') {
+    const src = get<ImageElement>('image')?.src;
     return (
       <div className="b-case case-image">
+        <NarrowBlur src={src} />
         <div className="case-media">
           <Img p="image" />
         </div>
@@ -44,6 +46,16 @@ export function CaseStudy() {
       </Mark>
     </div>
   );
+}
+
+/**
+ * On phones a lone picture rarely fills the tall screen: a blurred, darkened copy of it fills the slide
+ * behind it (CSS shows it only on narrow slides).
+ */
+function NarrowBlur({ src }: { src?: string }) {
+  if (!src) return null;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img className="narrow-blur" src={src} alt="" aria-hidden draggable={false} />;
 }
 
 /** Drag data type for moving an image between gallery tiles. */
@@ -85,6 +97,7 @@ export function CaseGallery() {
 
   return (
     <div className={cls('b-gallery', `gal-${variant}`)}>
+      {slots === 1 && <NarrowBlur src={images[0]?.src} />}
       {Array.from({ length: slots }, (_, i) => (
         <div
           key={i}

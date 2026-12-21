@@ -68,6 +68,7 @@ import { PrintDeck } from './PrintDeck';
 import { CommentLayer, CommentsPanel, PresenceAvatars, ReviewControl, SamePlaceNote, ShareDialog, useComments, useDeckLive } from './Collab';
 import { openPopup } from '@/lib/popup';
 import { SlideView } from './SlideView';
+import { PhoneDeck } from './PhoneDeck';
 import { confirmDialog } from '@/lib/dialog';
 
 type Status = 'loading' | 'saved' | 'saving' | 'offline' | 'error';
@@ -91,6 +92,8 @@ export function DeckEditor({ deckId }: { deckId: string }) {
   const [status, setStatus] = useState<Status>('loading');
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [mode, setMode] = useState<'edit' | 'present'>('edit');
+  /** Phones get the slides as previews to check and present (PhoneDeck): the canvas needs ≥ 720px. */
+  const phone = usePhone();
   /** The presenter view's window, while presenting with it. */
   const [presenterWin, setPresenterWin] = useState<Window | null>(null);
   const [notesOpen, setNotesOpen] = useState(false);
@@ -161,6 +164,10 @@ export function DeckEditor({ deckId }: { deckId: string }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [dlMenu, setDlMenu] = useState(false);
   const [rightOpen, setRightOpen] = useState(true);
+  // Below 1100px the slide panel floats over the canvas: start with it closed there (the top bar opens it).
+  useEffect(() => {
+    if (window.matchMedia('(max-width: 1099px)').matches) setRightOpen(false);
+  }, []);
   /** The line drawing selected on the canvas (its options show in the right panel). */
   const [artSel, setArtSel] = useState<ArtSelection | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -716,6 +723,24 @@ export function DeckEditor({ deckId }: { deckId: string }) {
       </span>
     );
 
+  if (phone) {
+    return (
+      <>
+        <PhoneDeck
+          deck={deck}
+          slides={visible}
+          saveState={canEdit ? saveState : undefined}
+          onPresent={(id) => {
+            if (id) setCurrentId(id);
+            void present();
+          }}
+          onShare={() => setShareOpen(true)}
+        />
+        {shareOpen && <ShareDialog deck={deck} readOnly={!canEdit} onClose={() => setShareOpen(false)} />}
+      </>
+    );
+  }
+
   return (
     <div
       className={cls(
@@ -1025,6 +1050,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
             onDeck={persist}
             onDuplicate={() => duplicateSlide(current.id)}
             onDelete={() => deleteSlide(current.id)}
+            onClose={() => setRightOpen(false)}
             art={artSel}
           />
         )}
@@ -1238,4 +1264,17 @@ function DeckTitle({ title, editable, onRename }: { title: string; editable: boo
       <strong>{title}</strong>
     </button>
   );
+}
+
+/** True below 760px wide (phones): the editor shows PhoneDeck instead of the canvas. */
+function usePhone() {
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const m = window.matchMedia('(max-width: 760px)');
+    const on = () => setPhone(m.matches);
+    on();
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return phone;
 }

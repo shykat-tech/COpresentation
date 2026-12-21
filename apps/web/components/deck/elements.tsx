@@ -96,13 +96,19 @@ export function boxProps(box: ElementBox | undefined): {
     '--bs': box.scale ?? 1,
     '--bz': box.z ?? 0,
     '--bo': box.opacity ?? 1,
+    // reading order on phones, where free elements stack: top to bottom, then left to right
+    '--bord': Math.round((box.y ?? 0) * 10) * 1000 + Math.round((box.x ?? 0) * 10),
   };
   if (box.w !== undefined) v['--bw'] = `${box.w}cqw`;
   if (box.h !== undefined) v['--bh'] = `${box.h}cqh`;
+  // where it sits across the slide, so phones (where free elements stack) keep it centered / to the right
+  const mid = box.w !== undefined ? (box.x ?? 0) + box.w / 2 : undefined;
   return {
     style: v as CSSProperties,
     className: cls(
       'has-box',
+      mid !== undefined && Math.abs(mid - 50) <= 8 && 'bx-center',
+      mid !== undefined && mid > 66 && (box.x ?? 0) > 40 && 'bx-right',
       box.w !== undefined && 'has-bw',
       box.h !== undefined && 'has-bh',
       box.scale !== undefined && 'has-bs',

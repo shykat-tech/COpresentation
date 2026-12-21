@@ -50,7 +50,10 @@ e-commerce), with **design services** as optional add-ons.
     (stronger when the slide's tone is the opposite of the editor's: `data-tone`). The canvas is a soft outline and the slide an artboard (hairline + 6px halo ring + shadow, readable on any slide color); rail, top bar, panels, filmstrip, edit bar are glass (`--glass` + `--glass-sheen`, `--glass-line`;
     CSS "AMBIENT + GLASS"): translucent only, since the backdrop is already blurred. Panels floating over the slide
     (narrow windows) go solid (`--glass-strong`). Sticky headings may use backdrop-filter (they hold no pop-ups). No backdrop-filter on islands (it would trap the dialogs opened inside them). Below 1440px the deck drawer floats over
-    the canvas, below 1100px the right one too (canvas stays ≥ 720px). Panels are 352px (320px below 1700px).
+    the canvas, below 1100px the right one too and starts closed; 761–960px the rail is icons only ("EDITOR ·
+    TABLETS"); the slide on the canvas is never narrower than 720px (761–800px the canvas scrolls sideways).
+    Below 760px the editor is `PhoneDeck.tsx`: the slides as 16:9 previews, tap = present from there, Share.
+    Panels are 352px (320px below 1700px).
   - **Interface font**: Inter (`--font-app`, @fontsource-variable/inter; 400 text, 500 labels, 600 titles). The chrome
     sets `--font-ui` to it; `.slide` puts the slides' default text font back (Inter Tight), and `fontVars` overrides
     both per deck, so slides never change with the chrome's font.
@@ -72,8 +75,13 @@ e-commerce), with **design services** as optional add-ons.
   - `components/controls.tsx` — Switch, CheckCard, Slider (shared UI controls).
   - `app/page.tsx` — Decks dashboard: cards show each deck's real cover slide (`DeckCard` → `Thumb`, rendered when
     near the screen; `GET /decks` returns `DeckSummary` with theme, settings and the first visible slide), All / Mine
-    (by `createdById`), search, sort (remembered in the browser). App pages (side nav + `.page`) are styled in globals.css "APP PAGES · CLEAN": sticky one-screen
-    side nav, content centred ≤ 1440px, deck cards as artboards (cover with a hairline ring, details below).
+    (by `createdById`), search, sort (remembered in the browser). App pages (side nav + `.page`) are styled in globals.css "APP PAGES · CLEAN" (layout: sticky one-screen
+    side nav, content centred ≤ 1440px) and "APP PAGES · GLASS" (the look: `.app::before` / `.login::before` = a
+    fixed blurred color field `--app-ambient`; side nav, cards, panels = glass `--app-glass` + `--glass-sheen`,
+    fields / search / segments = wells `--app-well`; no backdrop-filter). A new app-page surface: add it to the
+    glass list there. Widths ("APP PAGES · RESPONSIVE"): ≥ 1024px full side nav · 761–1023px icon rail (68px,
+    labels as `title` tooltips) · ≤ 760px the nav is a top bar (links scroll in one row). Grids use
+    `minmax(0, 1fr)` so content never pushes a page sideways.
   - `app/globals.css` — all styling. Slide sizes use container units (cqw/cqh). A CONTENTS comment at the top lists
     the sections in order; the editor-look sections override one another oldest → newest, so restyle in the newest one.
   - `player/main.tsx` + `app/player/bundle/route.ts` + `lib/exportDeck.ts` — "Download for client": esbuild bundles a
@@ -167,6 +175,12 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   `{tokens}` filled at render (`fillTokens`; ctx.vars {client, n}, `T vars` e.g. {i}, budget {currency} {vat}
   {subtotal} {total}); typing the same text back keeps the token. A new decoration = a default in `BY_BLOCK` + the block
   drawing it with `T` / `Mark` / `DecoShape` / `Ico` at `deco.<key>`. The client export keeps `deco` as stored.
+- **Phones** (narrow slides < 720px: share links, the client player, presenting on a phone): the base reflow is
+  "narrow slides (phones, portrait)"; "SLIDES · PHONES" (end of globals.css) fixes tall screens: free elements stack
+  in reading order (`--bord` from the box) and keep their side (`bx-center` / `bx-right` from `boxProps`), a blank
+  slide centers them, case galleries stack whole pictures, a lone picture gets a blurred copy behind it
+  (`NarrowBlur` in blocks/works.tsx), case covers bleed / full / image reflow, sitemap two columns. The content
+  column scrolls when taller than the screen. A new block: check it at 390 × 844 in the share-link player.
 - **Layouts**: `layouts.ts` lists each block's variants (first = the block's own CSS); the slide carries
   `layout-<variant>` and the variants live in globals.css "SLIDE LAYOUTS" (≥ 720px only, before the card-look rules so
   a PM's card style still wins). Awards in Minimal mode (deck setting) ignore the slide layout; the panel says so.

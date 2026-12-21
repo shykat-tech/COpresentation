@@ -4,7 +4,7 @@ import { applyKit, useBrandKits } from '@/lib/brandKits';
 import { LineArtPanel, type ArtSelection } from './LineArtPanel';
 import { LINEART_LABELS } from './LineArt';
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Check, ChevronDown, Code2, Copy, Eye, EyeOff, ImageUp, Loader2, Pencil, Play, Plus, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, Code2, Copy, Eye, EyeOff, ImageUp, Loader2, Pencil, Play, Plus, Trash2, X } from 'lucide-react';
 import { CheckCard, FontSelect, Slider, Switch, settingId } from '@/components/controls';
 import { api } from '@/lib/api';
 import {
@@ -410,8 +410,11 @@ export function SlidePanel({
   onDelete,
   onPreview,
   onSettings,
+  onClose,
   art,
 }: {
+  /** Close the panel: shown where it floats over the canvas and the top bar (below 1100px). */
+  onClose?: () => void;
   /** The line drawing selected on the canvas: its options show at the top. */
   art?: ArtSelection | null;
   /** Change a deck setting from the slide panel (e.g. awards shown in full). */
@@ -495,6 +498,11 @@ export function SlidePanel({
             <button type="button" className="icon-btn danger" onClick={onDelete} title="Delete slide" aria-label="Delete slide">
               <Trash2 size={16} />
             </button>
+            {onClose && (
+              <button type="button" className="icon-btn panel-close" onClick={onClose} title="Hide slide settings" aria-label="Hide slide settings">
+                <X size={16} />
+              </button>
+            )}
           </span>
         </header>
         <div className="psec-body">

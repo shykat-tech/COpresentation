@@ -388,7 +388,7 @@ code {
 .workspace {
   position: relative;
 }
-@media (max-width: 1099px) and (min-width: 901px) {
+@media (max-width: 1099px) and (min-width: 761px) {
   .editor.has-right .workspace {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -463,7 +463,7 @@ code {
   inset: 0 0 auto;
   box-shadow: 0 18px 40px -18px rgb(0 0 0 / calc(0.7 * var(--shade)));
 }
-@media (max-width: 900px) {
+@media (max-width: 760px) {
   .editbar-slot {
     height: auto;
   }
@@ -2436,7 +2436,7 @@ code {
 
 /* ---------- editor on small screens ---------- */
 
-@media (max-width: 900px) {
+@media (max-width: 760px) {
   .editor {
     height: auto;
     min-height: 100dvh;
@@ -9573,7 +9573,7 @@ select.font-select {
   left: 8px;
   top: 9px;
 }
-@media (max-width: 900px) {
+@media (max-width: 760px) {
   .ruler,
   .ruler-corner,
   .guides {
@@ -10484,7 +10484,7 @@ button.mockup-card:hover {
 }
 
 /* ---- island layout (wide screens): gaps around everything, rounded panels ---- */
-@media (min-width: 901px) {
+@media (min-width: 761px) {
   .editor .workspace {
     gap: var(--isl-gap);
     padding: var(--isl-gap);
@@ -10500,7 +10500,7 @@ button.mockup-card:hover {
     border-radius: var(--isl-r) var(--isl-r) 0 0;
   }
 }
-@media (max-width: 1099px) and (min-width: 901px) {
+@media (max-width: 1099px) and (min-width: 761px) {
   .editor .panel-right {
     top: var(--isl-gap);
     bottom: var(--isl-gap);
@@ -10986,7 +10986,7 @@ button.mockup-card:hover {
 }
 
 /* ---------- canvas zoom ---------- */
-@media (min-width: 901px) {
+@media (min-width: 761px) {
   .stage-frame {
     padding: 0;
     display: block;
@@ -11009,7 +11009,7 @@ button.mockup-card:hover {
     width: calc(min(100cqw - 48px, calc((100cqh - 94px) * 1.7778)) * var(--zoom, 1));
   }
 }
-@media (max-width: 900px) {
+@media (max-width: 760px) {
   .zoom-ctl {
     display: none !important;
   }
@@ -13123,7 +13123,7 @@ button.mockup-card:hover {
     grid-template-columns: minmax(0, 1fr) var(--side);
   }
 }
-@media (max-width: 1099px) and (min-width: 901px) {
+@media (max-width: 1099px) and (min-width: 761px) {
   .editor .panel-right {
     width: var(--side);
   }
@@ -14318,7 +14318,7 @@ body {
 .editor.has-rail.has-right .workspace {
   grid-template-columns: auto minmax(0, 1fr) var(--side);
 }
-@media (max-width: 1099px) and (min-width: 901px) {
+@media (max-width: 1099px) and (min-width: 761px) {
   .editor.has-rail.has-right .workspace {
     grid-template-columns: auto minmax(0, 1fr);
   }
@@ -14405,7 +14405,7 @@ body {
   max-width: none;
 }
 /* The canvas keeps ≥ 720px: below 1440px the drawer floats over it, next to the rail. */
-@media (max-width: 1439px) and (min-width: 901px) {
+@media (max-width: 1439px) and (min-width: 761px) {
   .deck-side {
     position: relative;
   }
@@ -14418,7 +14418,7 @@ body {
     box-shadow: var(--isl-shadow), 0 30px 70px -24px rgb(0 0 0 / calc(0.8 * var(--shade)));
   }
 }
-@media (max-width: 900px) {
+@media (max-width: 760px) {
   .deck-side {
     order: 3;
     flex-direction: column;
@@ -14902,12 +14902,12 @@ select.field:disabled,
   background: rgb(var(--tint) / 0.04);
 }
 /* where a panel floats over the slide (narrow windows), it needs more body to stay readable */
-@media (max-width: 1439px) and (min-width: 901px) {
+@media (max-width: 1439px) and (min-width: 761px) {
   .editor .deck-drawer.panel-blocks {
     background: var(--glass-strong);
   }
 }
-@media (max-width: 1099px) and (min-width: 901px) {
+@media (max-width: 1099px) and (min-width: 761px) {
   .editor .panel-right.panel-blocks {
     background: var(--glass-strong);
   }
@@ -17852,5 +17852,873 @@ textarea.field.scene-code-src.art-src {
   }
   .deck-grid {
     gap: 24px;
+  }
+}
+
+/* =========================================================================
+   APP PAGES · GLASS (every page with the side nav, plus sign-in and loading): the pages sit on a soft,
+   blurred field of color (fixed, behind everything: `.app::before`), and the side nav, cards, wells and
+   fields are frosted glass over it: translucent fills + a sheen + a light top edge. The backdrop is
+   already blurred, so no backdrop-filter on these (it would trap the fixed pop-ups opened inside them).
+   ========================================================================= */
+:root {
+  --app-ambient:
+    radial-gradient(38% 46% at 12% 8%, rgb(59 123 246 / 0.34), transparent 70%),
+    radial-gradient(34% 40% at 88% 14%, rgb(139 92 246 / 0.26), transparent 70%),
+    radial-gradient(42% 48% at 74% 92%, rgb(20 184 166 / 0.16), transparent 70%),
+    radial-gradient(36% 40% at 20% 86%, rgb(236 72 153 / 0.12), transparent 70%);
+  --app-glass: rgb(26 26 31 / 0.42);
+  --app-glass-hover: rgb(34 34 40 / 0.55);
+  --app-glass-line: rgb(255 255 255 / 0.09);
+  --app-glass-line-hover: rgb(255 255 255 / 0.18);
+  --app-glass-shadow: 0 1px 2px rgb(0 0 0 / 0.25), 0 12px 32px -18px rgb(0 0 0 / 0.6);
+  --app-well: rgb(255 255 255 / 0.04);
+}
+[data-theme='light'] {
+  --app-ambient:
+    radial-gradient(38% 46% at 12% 8%, rgb(59 123 246 / 0.22), transparent 70%),
+    radial-gradient(34% 40% at 88% 14%, rgb(167 139 250 / 0.24), transparent 70%),
+    radial-gradient(42% 48% at 74% 92%, rgb(45 212 191 / 0.18), transparent 70%),
+    radial-gradient(36% 40% at 20% 86%, rgb(251 146 160 / 0.18), transparent 70%);
+  --app-glass: rgb(255 255 255 / 0.52);
+  --app-glass-hover: rgb(255 255 255 / 0.7);
+  --app-glass-line: rgb(255 255 255 / 0.85);
+  --app-glass-line-hover: rgb(255 255 255 / 1);
+  --app-glass-shadow: 0 0 0 1px rgb(0 0 0 / 0.04), 0 1px 2px rgb(0 0 0 / 0.04), 0 14px 32px -20px rgb(30 30 60 / 0.22);
+  --app-well: rgb(255 255 255 / 0.45);
+}
+
+/* ---- the backdrop ---- */
+.app,
+.login,
+.loading {
+  position: relative;
+  isolation: isolate;
+  background: var(--ui-bg);
+}
+[data-theme='light'] .app {
+  background: #eeeef0;
+}
+[data-theme='light'] .login,
+[data-theme='light'] .loading {
+  background: #eeeef0;
+}
+.app::before,
+.login::before,
+.loading::before {
+  content: '';
+  position: fixed;
+  inset: -8%;
+  z-index: -1;
+  background: var(--app-ambient);
+  filter: blur(40px) saturate(1.2);
+  pointer-events: none;
+}
+
+/* one glass recipe for every surface */
+.app :is(
+    .sidenav,
+    .activity p,
+    .setting-card,
+    .lib-card,
+    .deck-card,
+    .wizard-card,
+    .lib-add,
+    .deck-empty,
+    .notice
+  ),
+.login-card {
+  border: 1px solid var(--app-glass-line);
+  background: var(--glass-sheen), var(--app-glass);
+  box-shadow: var(--glass-hi), var(--app-glass-shadow);
+}
+
+/* ---- side nav: a glass column ---- */
+.app .sidenav {
+  border-width: 0 1px 0 0;
+  box-shadow: var(--glass-hi);
+  background: var(--app-glass);
+}
+.sidenav nav a.on {
+  background: rgb(var(--tint) / 0.1);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 0 0 1px var(--app-glass-line);
+}
+[data-theme='light'] .sidenav nav a.on {
+  background: rgb(255 255 255 / 0.75);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.04), 0 1px 2px rgb(0 0 0 / 0.06);
+}
+.sidenav-foot {
+  border-top-color: var(--app-glass-line);
+}
+[data-theme='light'] .sidenav-foot {
+  border-top-color: rgb(0 0 0 / 0.06);
+}
+.app .theme-switch {
+  background: var(--app-well);
+}
+
+/* ---- deck cards: a glass frame around the cover ---- */
+.app .deck-card {
+  padding: 8px;
+  border-radius: 14px;
+  transition:
+    background 0.25s,
+    border-color 0.25s,
+    transform 0.35s var(--ease),
+    box-shadow 0.35s var(--ease);
+}
+.app .deck-card:hover,
+.app .deck-card:focus-visible {
+  transform: translateY(-3px);
+  border-color: var(--app-glass-line-hover);
+  background: var(--glass-sheen), var(--app-glass-hover);
+}
+.app .deck-card .deck-thumb {
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px rgb(var(--tint) / 0.08);
+}
+.app .deck-card:hover .deck-thumb,
+.app .deck-card:focus-visible .deck-thumb {
+  transform: none;
+  box-shadow: 0 0 0 1px rgb(var(--tint) / 0.12);
+}
+.app .deck-card:focus-visible {
+  box-shadow: var(--glass-hi), 0 0 0 2px var(--ui-primary);
+}
+.app .deck-card .deck-info {
+  padding: 12px 6px 4px;
+}
+.app .deck-card-wrap .deck-actions {
+  top: 16px;
+  right: 16px;
+}
+.app .deck-card.skeleton {
+  padding: 8px;
+}
+.app .deck-card.skeleton .deck-thumb {
+  border-radius: 8px;
+}
+
+/* ---- library / works / mockups / brand kit cards ---- */
+.app .lib-card {
+  border-radius: 14px;
+  transition:
+    background 0.25s,
+    border-color 0.25s,
+    transform 0.3s var(--ease);
+}
+.app .lib-card:hover:not(:disabled),
+.app button.mockup-card:hover {
+  border-color: var(--app-glass-line-hover);
+  background: var(--glass-sheen), var(--app-glass-hover);
+}
+.app .mockup-card-art {
+  background: var(--app-well);
+}
+.app .lib-grid {
+  gap: 18px;
+}
+
+/* ---- wells: search, filters, segments, fields, choices ---- */
+.app :is(.lib-search, .deck-search),
+.app .page .field,
+.app .choice {
+  border-color: var(--app-glass-line);
+  background-color: var(--app-well);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.03);
+}
+[data-theme='light'] .app :is(.lib-search, .deck-search),
+[data-theme='light'] .app .page .field,
+[data-theme='light'] .app .choice {
+  border-color: rgb(0 0 0 / 0.08);
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.03);
+}
+.app :is(.lib-search, .deck-search):focus-within,
+.app .page .field:focus {
+  border-color: var(--ui-primary);
+  box-shadow: 0 0 0 3px rgb(59 123 246 / 0.22);
+}
+.app .choice.on {
+  border-color: var(--ui-primary);
+  background: rgb(59 123 246 / 0.12);
+}
+.app .deck-owner {
+  border: 1px solid var(--app-glass-line);
+  background: var(--app-well);
+}
+[data-theme='light'] .app .deck-owner {
+  border-color: rgb(0 0 0 / 0.06);
+}
+.app .deck-owner button.on {
+  background: var(--glass-sheen), var(--app-glass-hover);
+  box-shadow: var(--glass-hi), 0 0 0 1px var(--app-glass-line-hover), 0 1px 3px rgb(0 0 0 / calc(0.25 * var(--shade)));
+}
+[data-theme='light'] .app .deck-owner button.on {
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.05), 0 1px 3px rgb(0 0 0 / 0.08);
+}
+.app .page .tool-btn {
+  border-color: var(--app-glass-line);
+  background-color: var(--app-well);
+}
+
+.app .lib-add {
+  border-radius: 16px;
+}
+.app .page .ccard.on {
+  border-color: rgb(var(--tint) / 0.55);
+}
+.app .page :is(.switch-row, .ccard, .logo-preview) {
+  border-color: var(--app-glass-line);
+  background-color: var(--app-well);
+}
+[data-theme='light'] .app .page :is(.switch-row, .ccard, .logo-preview) {
+  border-color: rgb(0 0 0 / 0.08);
+}
+
+[data-theme='light'] .app .page .tool-btn {
+  border-color: rgb(0 0 0 / 0.1);
+}
+/* the wizard's sticky footer: glass like its card */
+.app .wizard-card .wizard-foot {
+  /* near-solid: the form scrolls under it */
+  background: color-mix(in srgb, var(--ui-panel) 82%, transparent);
+  border-top-color: var(--app-glass-line);
+}
+[data-theme='light'] .app .wizard-card .wizard-foot {
+  border-top-color: rgb(0 0 0 / 0.07);
+}
+
+/* ---- panels: settings, wizard, empty states, activity ---- */
+.app .setting-card,
+.app .wizard-card {
+  border-radius: 16px;
+}
+.app .deck-empty {
+  border-style: dashed;
+  border-color: var(--app-glass-line-hover);
+}
+[data-theme='light'] .app .deck-empty {
+  border-color: rgb(0 0 0 / 0.14);
+}
+.app .activity p {
+  border-radius: 12px;
+}
+.app .notice {
+  border-radius: 12px;
+}
+
+/* ---- the primary button gets a soft lit edge ---- */
+.app .page-cta,
+.app .page-head .present-btn {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.22),
+    0 6px 18px -8px rgb(59 123 246 / 0.7);
+}
+
+/* ---- sign-in ---- */
+.login-card {
+  border-radius: 18px;
+}
+
+/* phones: the nav becomes the top bar */
+@media (max-width: 760px) {
+  .app .sidenav {
+    border-width: 0 0 1px;
+  }
+}
+
+/* =========================================================================
+   APP PAGES · RESPONSIVE
+   ≥ 1024px: full side nav · 761–1023px: the nav folds to a 68px icon rail (labels as tooltips) ·
+   ≤ 760px: the nav is a top bar. Grids use minmax(0, 1fr) so long content never pushes a page sideways.
+   ========================================================================= */
+
+/* ---- tablets: icon rail ---- */
+@media (min-width: 761px) and (max-width: 1023px) {
+  .app {
+    grid-template-columns: 68px minmax(0, 1fr);
+  }
+  .sidenav {
+    align-items: center;
+    padding: 16px 10px 12px;
+  }
+  .sidenav .brand {
+    justify-content: center;
+    padding: 4px 0 18px;
+  }
+  .sidenav .brand :is(.wordmark, small) {
+    display: none;
+  }
+  .sidenav nav {
+    width: 100%;
+    gap: 4px;
+  }
+  .sidenav nav a {
+    justify-content: center;
+    width: 100%;
+    height: 40px;
+    padding: 0;
+  }
+  .sidenav nav a svg {
+    width: 18px;
+    height: 18px;
+  }
+  .sidenav .nav-label {
+    display: none;
+  }
+  .sidenav-foot {
+    width: 100%;
+    justify-items: center;
+  }
+  .sidenav-foot .theme-switch {
+    grid-auto-flow: row;
+    width: 36px;
+  }
+  .sidenav-foot .theme-switch button {
+    width: 32px;
+    height: 30px;
+    padding: 0;
+  }
+  .sidenav-foot .theme-switch button span {
+    display: none;
+  }
+  .sidenav .whoami {
+    flex-direction: column;
+    gap: 6px;
+    padding: 4px 0;
+  }
+  .sidenav .whoami-text {
+    display: none;
+  }
+  .page {
+    padding: 36px 32px 64px;
+  }
+}
+
+/* ---- page header + toolbars on narrow content ---- */
+@media (max-width: 1023px) {
+  .deck-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+    gap: 20px;
+  }
+  .lib-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  }
+}
+
+/* ---- the deck wizard: columns may shrink, fields fill them ---- */
+.wizard-grid,
+.research {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.choice-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.wizard-grid label,
+.wizard-grid > div,
+.research label {
+  min-width: 0;
+}
+.wizard-grid .field,
+.research .field {
+  width: 100%;
+  min-width: 0;
+}
+.color-pick {
+  flex-wrap: wrap;
+}
+.color-pick .field {
+  width: 110px;
+}
+@media (max-width: 900px) {
+  .choice-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* the wizard's sticky footer is solid: the form scrolls under it */
+.app .wizard-card .wizard-foot {
+  background: var(--ui-panel);
+}
+
+/* ---- phones ---- */
+@media (max-width: 760px) {
+  .sidenav .brand {
+    padding: 0;
+  }
+  .page {
+    padding: 22px 16px 48px;
+  }
+  .page h1 {
+    font-size: 24px;
+  }
+  .page-head {
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .wizard-grid,
+  .research,
+  .wizard-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wizard-card {
+    padding: 20px 16px;
+  }
+  .wizard-steps {
+    margin-bottom: 16px;
+  }
+
+  /* Decks toolbar: filter + sort on one row, search under them */
+  .deck-tools {
+    flex-wrap: wrap;
+  }
+  .deck-owner {
+    flex: 1 1 auto;
+  }
+  .deck-owner button {
+    flex: 1 1 auto;
+    padding: 0 10px;
+  }
+  .deck-sort {
+    flex: 0 0 auto;
+    width: 128px;
+    margin-left: 0;
+  }
+
+  /* Library: search on its own row, filters two by two */
+  .lib-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lib-filters .lib-search {
+    grid-column: 1 / -1;
+  }
+  .lib-filters .field {
+    width: 100%;
+    min-width: 0;
+  }
+  .lib-add-row {
+    flex-wrap: wrap;
+  }
+
+  /* device photos: two to a row */
+  .lib-grid.mockup-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .mockup-card-body {
+    padding: 10px 12px;
+  }
+
+  /* settings: the Locked badge sits above the text */
+  .setting-head {
+    flex-wrap: wrap;
+  }
+  .setting-card {
+    padding: 18px 16px;
+  }
+}
+
+/* small phones: the profile picture goes (sign out stays), so the top bar is one row */
+@media (max-width: 420px) {
+  .sidenav .whoami-avatar {
+    display: none;
+  }
+  .sidenav-foot .theme-switch button {
+    width: 26px;
+  }
+}
+
+/* =========================================================================
+   SLIDES · PHONES (narrow slides, < 720px: share links, the client player, presenting on a phone).
+   The base narrow rules live in "narrow slides (phones, portrait)"; these fix what still broke on a tall
+   phone screen: free-element slides, case galleries and covers, the sitemap, open logo walls. The slide's
+   content column scrolls (.slide-inner) when it is taller than the screen.
+   ========================================================================= */
+.narrow-blur {
+  display: none;
+}
+@container (max-width: 719.98px) {
+  /* ---- free elements: stacked in reading order, keeping their side ---- */
+  .free-layer > .has-box {
+    order: var(--bord, 0);
+  }
+  .free-layer > .bx-center {
+    align-self: center;
+    text-align: center;
+  }
+  .free-layer > .bx-right {
+    align-self: flex-end;
+    text-align: right;
+  }
+  .free-layer .el-image.has-bw {
+    width: clamp(40%, calc(var(--bw) * 1.5), 100%);
+  }
+  /* a slide made only of free elements: no empty canvas in front of them, centered on the screen */
+  .b-blank {
+    min-height: 0;
+    flex: none;
+  }
+  .block-blank .slide-inner {
+    justify-content: safe center;
+  }
+  .block-blank .free-layer {
+    margin-top: 0;
+    gap: 18px;
+  }
+
+  /* ---- case study covers ---- */
+  .case-media .mock-none .mock-img {
+    max-height: 48cqh;
+    object-fit: contain;
+  }
+  /* bleed: the picture runs edge to edge under the title */
+  .case-bleed .case-media {
+    position: relative;
+    inset: auto;
+    width: calc(100% + 44px);
+    height: 44cqh;
+    margin: 0 -22px;
+  }
+  /* full: the picture fills the screen, the title sits at the bottom over a shade */
+  .block-caseStudy.layout-full .slide-inner {
+    justify-content: flex-end;
+  }
+  .b-case.case-full {
+    position: static;
+  }
+  .case-full .case-media {
+    inset: 0;
+  }
+  .case-full .case-media::after {
+    background: linear-gradient(0deg, rgb(0 0 0 / 0.78), rgb(0 0 0 / 0.3) 45%, transparent 70%);
+  }
+
+  /* ---- sitemap: sections two to a row; list = one per row ---- */
+  .tree-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 18px;
+  }
+  .tree-col {
+    min-width: 0;
+  }
+  .tree-col ul {
+    padding-left: 10px;
+  }
+  .block-sitemap.layout-cards .tree-cols {
+    gap: 10px;
+  }
+  .block-sitemap.layout-cards .tree-col {
+    padding: 14px 12px;
+    border-radius: 8px;
+  }
+  .block-sitemap.layout-list .tree-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .block-sitemap.layout-list .tree-col {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 14px 0;
+  }
+
+  /* ---- clientele: open walls three to a row, long names wrap inside their tile ---- */
+  .layout-open .logo-wall {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px 12px;
+  }
+  .logo-tile {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* galleries and lone pictures stack on any portrait slide (phones, and tablets held upright), where a
+   desktop grid would crop wide pictures to slivers */
+@container (max-width: 719.98px) or (orientation: portrait) {
+  /* ---- case gallery: the pictures one under another, whole, at their own shape ---- */
+  .block-caseGallery .slide-inner {
+    padding: 10px;
+    justify-content: safe center;
+  }
+  .b-gallery {
+    position: static;
+    inset: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 0;
+  }
+  .b-gallery .gal-tile {
+    grid-area: auto;
+    display: block;
+    border-radius: 6px;
+    background: none;
+  }
+  .b-gallery .gal-tile:empty {
+    display: none;
+  }
+  .gal-tile .el-image,
+  .gal-tile .mock,
+  .gal-tile .mock-img {
+    height: auto;
+  }
+  .gal-tile .mock-none .mock-img {
+    object-fit: contain;
+  }
+  .gal-single .gal-tile {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* a lone picture: a blurred copy of it fills the screen behind */
+  .narrow-blur {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: blur(32px) saturate(1.2) brightness(0.55);
+    pointer-events: none;
+  }
+
+  /* image only: the whole picture, centered, over its blurred copy */
+  .block-caseStudy.layout-image .slide-inner {
+    padding: 0;
+  }
+  .b-case.case-image {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    place-items: center;
+    overflow: hidden;
+  }
+  .case-image .case-media {
+    position: relative;
+    z-index: 1;
+    inset: auto;
+    width: 100%;
+  }
+  .case-image .case-media .el-image,
+  .case-image .case-media .mock,
+  .case-image .case-media .mock-img {
+    height: auto;
+    max-height: 100cqh;
+  }
+  .b-case.case-bleed,
+  .b-case.case-full {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .case-bleed .case-media :is(.el-image, .mock),
+  .case-full .case-media :is(.el-image, .mock) {
+    height: 100%;
+  }
+  .case-bleed .case-media .mock-none .mock-img,
+  .case-full .case-media .mock-none .mock-img {
+    height: 100%;
+    max-height: none;
+    object-fit: cover;
+  }
+}
+
+/* presenting on a touch screen: the slide controls stay visible (there is no hover) */
+@media (hover: none) {
+  .present-controls {
+    opacity: 1;
+  }
+}
+
+/* =========================================================================
+   DECK ON A PHONE (PhoneDeck.tsx, below 760px): the slides as previews, tap one to present from it.
+   Same backdrop and glass as the app pages.
+   ========================================================================= */
+.phone-deck {
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  background: var(--ui-bg);
+  font-family: var(--font-app);
+  color: var(--ui-fg);
+}
+[data-theme='light'] .phone-deck {
+  background: #eeeef0;
+}
+.phone-deck::before {
+  content: '';
+  position: fixed;
+  inset: -8%;
+  z-index: -1;
+  background: var(--app-ambient);
+  filter: blur(40px) saturate(1.2);
+  pointer-events: none;
+}
+.phone-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--app-glass-line);
+  background: color-mix(in srgb, var(--ui-panel) 82%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+}
+.phone-title {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+.phone-title strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+.phone-title span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.phone-title .save-state {
+  font-size: 12px;
+}
+.phone-bar .primary-btn {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 9px;
+}
+.phone-note {
+  display: flex;
+  gap: 10px;
+  margin: 14px 14px 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--app-glass-line);
+  border-radius: 12px;
+  background: var(--glass-sheen), var(--app-glass);
+  color: var(--ui-soft);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.phone-note svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--ui-muted);
+}
+.phone-slides {
+  display: grid;
+  gap: 18px;
+  margin: 0;
+  padding: 14px 14px 40px;
+  list-style: none;
+}
+.phone-slide {
+  position: relative;
+  display: grid;
+  gap: 8px;
+}
+.phone-slide-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.phone-thumb {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 10px;
+  background: rgb(var(--tint) / 0.05);
+  box-shadow: 0 0 0 1px var(--app-glass-line), 0 10px 24px -14px rgb(0 0 0 / calc(0.6 * var(--shade)));
+}
+.phone-slide:has(.phone-slide-hit:active) .phone-thumb {
+  transform: scale(0.985);
+}
+.phone-slide-hit:focus-visible {
+  outline: 0;
+}
+.phone-slide:has(.phone-slide-hit:focus-visible) .phone-thumb {
+  box-shadow: 0 0 0 2px var(--ui-primary);
+}
+.phone-slide-name {
+  display: flex;
+  gap: 8px;
+  overflow: hidden;
+  padding: 0 2px;
+  color: var(--ui-soft);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.phone-slide-name em {
+  min-width: 18px;
+  color: var(--ui-muted);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+/* =========================================================================
+   EDITOR · TABLETS (761–1099px; phones get PhoneDeck). The slide panel floats over the canvas and starts
+   closed; below 960px the deck rail is icons only and the gutters tighten. At every size the slide on the
+   canvas stays ≥ 720px wide, so it never switches to its phone layout while being edited (a very narrow
+   window scrolls the canvas instead).
+   ========================================================================= */
+@media (min-width: 761px) {
+  .stage-frame .stage {
+    width: max(720px, calc(min(100cqw - 48px, calc((100cqh - 94px) * 1.7778)) * var(--zoom, 1)));
+  }
+}
+@media (min-width: 761px) and (max-width: 960px) {
+  .editor .workspace {
+    gap: 6px;
+    padding: 6px;
+  }
+  .editor .deck-rail {
+    width: 48px;
+    padding: 4px;
+  }
+  .editor .deck-rail button {
+    justify-content: center;
+    gap: 0;
+    width: 100%;
+    height: 38px;
+    min-height: 38px;
+    padding: 0;
+  }
+  .editor .deck-rail button span {
+    display: none;
+  }
+  .stage-scroll {
+    padding: 24px 8px 12px 24px;
+  }
+  .stage-frame .stage {
+    width: max(720px, calc(min(100cqw - 32px, calc((100cqh - 94px) * 1.7778)) * var(--zoom, 1)));
+  }
+}
+/* 761–800px: the 720px slide is a little wider than the canvas: let it scroll sideways */
+@media (min-width: 761px) and (max-width: 800px) {
+  .editor .stage-frame:not(.is-zoomed) .stage-scroll {
+    overflow-x: auto;
+  }
+}
+
+/* the slide panel's close button: only where the panel floats over the canvas and covers the top bar's toggle */
+.panel-close {
+  display: none;
+}
+@media (max-width: 1099px) {
+  .inspector .panel-close {
+    display: inline-grid;
+    margin-left: 4px;
   }
 }
