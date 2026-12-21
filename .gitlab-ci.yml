@@ -1,0 +1,68 @@
+# Push to main → build the image (GitLab runner) → push it to this project's Container Registry →
+# SSH to the server → /www/COdeck: pull + restart. Nothing is built on the server.
+#
+# CI/CD variables (Settings → CI/CD → Variables):
+#   SSH_PRIVATE_KEY (type File), SSH_KNOWN_HOSTS, SSH_HOST, SSH_USER
+#   NEXT_PUBLIC_API_URL, NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY
+# Runs on the group runner (COBuilder, tags: docker, build).
+stages:
+  - build
+  - deploy
+
+variables:
+  IMAGE: $CI_REGISTRY_IMAGE
+  DEPLOY_DIR: /www/COdeck
+
+build:
+  stage: build
+  tags: [docker, build]
+  image: docker:28
+  services:
+    - docker:28-dind
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker pull "$IMAGE:latest" || true
+    - >
+      docker build
+      --cache-from "$IMAGE:latest"
+      --build-arg BUILDKIT_INLINE_CACHE=1
+      --build-arg NEXT_PUBLIC_API_URL
+      --build-arg NEXT_PUBLIC_SUPABASE_URL
+      --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY
+      -t "$IMAGE:$CI_COMMIT_SHORT_SHA"
+      -t "$IMAGE:latest"
+      .
+    - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
+    - docker push "$IMAGE:latest"
+
+deploy:
+  stage: deploy
+  tags: [docker]
+  image: alpine:3.21
+  needs: [build]
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+  environment:
+    name: production
+    url: https://presentations.co.design
+  before_script:
+    - apk add --no-cache openssh-client
+    - eval "$(ssh-agent -s)"
+    - chmod 600 "$SSH_PRIVATE_KEY" && ssh-add "$SSH_PRIVATE_KEY"
+    - mkdir -p ~/.ssh && echo "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
+  script:
+    - scp deploy/docker-compose.yml "$SSH_USER@$SSH_HOST:$DEPLOY_DIR/docker-compose.yml"
+    - >
+      ssh "$SSH_USER@$SSH_HOST"
+      "set -e; cd $DEPLOY_DIR;
+      test -f api.env || { echo 'Missing $DEPLOY_DIR/api.env'; exit 1; };
+      mkdir -p data;
+      echo TAG=$CI_COMMIT_SHORT_SHA > .env;
+      echo '$CI_REGISTRY_PASSWORD' | docker login -u '$CI_REGISTRY_USER' --password-stdin $CI_REGISTRY;
+      docker compose pull;
+      docker compose up -d --remove-orphans;
+      docker logout $CI_REGISTRY;
+      docker image prune -f;
+      docker compose ps"

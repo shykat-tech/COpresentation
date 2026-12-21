@@ -1,0 +1,44 @@
+# COpresentation on the server: /www/COdeck/docker-compose.yml (copied here by each GitLab deploy).
+#   /www/COdeck/.env      TAG=<image tag>, written by the deploy job (compose reads it for ${TAG})
+#   /www/COdeck/api.env   the API's secrets (see apps/api/.env.example); never in git
+#   /www/COdeck/data      the API's file store (only used without Supabase)
+# nginx on the host: presentations.co.design → 127.0.0.1:3030, /api/ → 127.0.0.1:3031 (deploy/nginx.conf).
+name: codeck
+
+x-app: &app
+  image: registry.gitlab.com/codesigntheory/codeck/deck-builder:${TAG:-latest}
+  restart: unless-stopped
+  init: true
+  environment:
+    NODE_ENV: production
+
+services:
+  web:
+    <<: *app
+    container_name: codeck_web
+    working_dir: /app/apps/web
+    command: ['node', '/app/node_modules/next/dist/bin/next', 'start', '-p', '3000']
+    ports:
+      - '127.0.0.1:3030:3000'
+    # The server is short of memory: cap ours so the other projects are never the ones squeezed.
+    mem_limit: 448m
+    depends_on:
+      - api
+
+  api:
+    <<: *app
+    container_name: codeck_api
+    working_dir: /app/apps/api
+    command: ['node', 'dist/main.js']
+    env_file:
+      - api.env
+    environment:
+      NODE_ENV: production
+      PORT: '4000'
+    ports:
+      - '127.0.0.1:3031:4000'
+    volumes:
+      - ./data:/app/apps/api/data
+    # Chromium (reference screenshots) needs room; with too little a capture fails, the API keeps running.
+    mem_limit: 640m
+    shm_size: 256m
