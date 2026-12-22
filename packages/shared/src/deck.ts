@@ -455,8 +455,27 @@ export interface EmbedElement extends BaseElement {
   loop?: boolean;
   /** Corner radius, % of slide width. */
   radius?: number;
-  /** Picture shown in the editor and before it plays (set for video files and unknown pages). */
+  /** Picture shown in the editor and before it plays (set for video files and unknown pages; a page's screenshot). */
   poster?: string;
+  /** An uploaded HTML design (`POST /sites`), served sandboxed by the API: shown instead of `url`. */
+  site?: UploadedSite;
+  /** Pages and prototypes (Figma, a web link, an upload): the device they show in; unset / 'none' = a plain box. */
+  frame?: MockupFrame;
+  /** The element's own copy of a library mockup it shows in (like `ImageElement.mockup`). */
+  mockup?: DeviceScene;
+  /** Pages: the width the page is laid out at, px; unset = from the device (desktop 1440, tablet 820, phone 390). */
+  viewport?: number;
+  /** Presenting a page or prototype: 'click' (default) = its picture with "Try it", 'live' = running from the start. */
+  start?: 'click' | 'live';
+}
+
+/** An HTML design uploaded as a zip or one .html file: its files live under `sites/<id>/` (API `sites`). */
+export interface UploadedSite {
+  id: string;
+  /** The page that opens first, relative to the site's root (e.g. "index.html"). */
+  entry: string;
+  /** The uploaded file's name, shown in the editor. */
+  name: string;
 }
 
 export type DeckElement =

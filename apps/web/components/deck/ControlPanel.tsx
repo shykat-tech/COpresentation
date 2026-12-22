@@ -412,7 +412,10 @@ export function SlidePanel({
   onSettings,
   onClose,
   art,
+  selSlot,
 }: {
+  /** Where the canvas's selection puts its settings ("Selected", drawn by EditBar through a portal). */
+  selSlot?: (el: HTMLElement | null) => void;
   /** Close the panel: shown where it floats over the canvas and the top bar (below 1100px). */
   onClose?: () => void;
   /** The line drawing selected on the canvas: its options show at the top. */
@@ -530,6 +533,8 @@ export function SlidePanel({
 
         </div>
       </section>
+
+      <div className="sel-slot" ref={selSlot} />
 
       {art && (
         <Section key="line-art" title="Line art" sub={art.el.art ? art.el.art.name : LINEART_LABELS[art.el.name]}>

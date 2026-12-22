@@ -1,4 +1,5 @@
 import { clientDeck, fontById, sceneOf, type Deck, type DeviceScene, type FontDef } from '@pm-deck/shared';
+import { apiBase } from './apiBase';
 
 const toDataUrl = (blob: Blob) =>
   new Promise<string>((resolve, reject) => {
@@ -16,7 +17,8 @@ async function inlineImages(deck: Deck): Promise<{ inlined: number; missed: stri
     else if (node && typeof node === 'object') {
       const o = node as Record<string, unknown>;
       for (const [k, v] of Object.entries(o)) {
-        if ((k === 'src' || k === 'logo') && typeof v === 'string' && /^https?:\/\//.test(v)) slots.push({ obj: o, key: k, url: v });
+        if ((k === 'src' || k === 'logo' || k === 'poster') && typeof v === 'string' && /^https?:\/\//.test(v))
+          slots.push({ obj: o, key: k, url: v });
         else walk(v);
       }
     }
@@ -176,6 +178,7 @@ export async function exportDeckHtml(deck: Deck): Promise<ExportResult> {
 <div id="root"></div>
 <noscript><p style="color:#fff;font-family:system-ui;padding:24px">This presentation needs JavaScript. Open it in Chrome, Edge, Safari or Firefox.</p></noscript>
 <script type="application/json" id="deck-data">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>
+<script>window.__API_URL=${JSON.stringify(new URL(apiBase(), location.href).href)}</script>
 ${Object.keys(scenes).length ? `<script>window.__MOCKUPS=${JSON.stringify(scenes).replace(/</g, '\\u003c')}</script>\n` : ''}<script>${scriptSafe(player.js)}</script>
 </body>
 </html>`;

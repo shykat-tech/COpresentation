@@ -17,6 +17,7 @@
     "@pm-deck/shared": "*",
     "@supabase/supabase-js": "^2.120.0",
     "dotenv": "^16.4.5",
+    "fflate": "^0.8.4",
     "pg": "^8.23.1",
     "playwright": "^1.66.0",
     "reflect-metadata": "^0.2.2",

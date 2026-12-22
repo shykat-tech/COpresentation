@@ -1,5 +1,6 @@
 import {
   blankSlide,
+  FREE_KEY,
   isElement,
   sampleDeck,
   type BlockType,
@@ -81,6 +82,7 @@ export const SLIDE_TEMPLATES: SlideTemplate[] = (() => {
   const out: SlideTemplate[] = [
     { block: 'blank', name: 'Blank', desc: 'An empty slide to build freely', group: 'Opening', slide: blankSlide() },
   ];
+  out.push({ block: 'blank', name: 'Prototype', desc: 'A Figma or HTML design to try, in a laptop', group: 'Client pitch', slide: prototypeSlide() });
   for (const slide of sampleDeck.slides) {
     const info = INFO[slide.block];
     if (!info || seen.has(slide.block)) continue;
@@ -112,5 +114,29 @@ export function slideFromTemplate(t: SlideTemplate, deck: Deck): Slide {
     label: t.name,
     hidden: false,
     content,
+  };
+}
+
+/**
+ * A slide for work already made for the client: a short intro and an empty page element in a laptop (the bar's
+ * page tools add the Figma link or HTML upload).
+ */
+function prototypeSlide(): Slide {
+  return {
+    ...blankSlide(),
+    label: 'Prototype',
+    content: {
+      [FREE_KEY]: [
+        { kind: 'text', role: 'eyebrow', value: 'Prototype', box: { x: 7, y: 16, w: 26 } },
+        { kind: 'text', role: 'title', value: 'See it working', box: { x: 7, y: 23, w: 28 } },
+        {
+          kind: 'text',
+          role: 'body',
+          value: 'An early version of the new site. Click Try it to use it, or open it full screen.',
+          box: { x: 7, y: 46, w: 26 },
+        },
+        { kind: 'embed', url: '', frame: 'laptop', box: { x: 38, y: 14, w: 56 } },
+      ],
+    },
   };
 }

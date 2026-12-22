@@ -45,9 +45,21 @@ e-commerce), with **design services** as optional add-ons.
     lists split by hairlines, transition tiles = slide A → B) (over the older "SELECTS"): plain and neutral, no gradients / glow / blur: flat
     bordered field + one chevron, a solid list with a plain check (`appearance: base-select` browsers); thin track,
     fill in the text color, small white handle; blue only for keyboard focus. The top bar sits over the canvas column only (inside `.stage-col`; labels drop by
-    container query). The edit bar stays on one line (up to the canvas column's width): `fit` in EditBar steps through
-    `is-tidy` (secondary labels go) → `is-compact` (icons only) → `is-folded` (the last tools get `data-over` and sit
-    behind the ≫ "More tools" button, which shows them on a second row; they stay in place so their pop-ups work).
+    container query). The edit bar (`EditBar.tsx`) draws in three places, one React tree (shared state, handlers):
+    the **top strip** over the canvas (`.editbar-top`: what's selected, Insert, Layers, rulers, undo / redo; `fit`
+    still folds it if ever too wide); the **floating bar** on the selection (`FloatBar.tsx`, `floatTools`: a portal
+    into `.stage-frame`, placed every frame above the `.xf-box`, below it when there's no room, clamped to the canvas,
+    hidden while dragging / resizing / rotating / drawing a selection box; pop-ups open upward when it sits low and
+    shift left to stay on the canvas; it is also `.editbar`, so the same ghost buttons): per kind only the most used
+    tools (text = `TextQuick`: font, size, color, bold, italic, align; while typing `RichControls`; picture = replace,
+    crop, remove bg, mockup; crop mode = `CropControls`; shape, table, chart, embed, icon, line art = their own;
+    card = item tools; several = `GroupControls`), then duplicate / delete and the panel button; and the right
+    panel's **"Selected"** section (`paneTools`, a portal into `SlidePanel`'s `.sel-slot`, slot node passed
+    DeckEditor → SlideView → EditBar): everything else (full text style, spacing, effects, flip, look, screens,
+    adjust, the card it sits in, position, opacity, animate, link / show on / lock; background placement), the same
+    controls drawn open by `PopInline` (`Pop` / `BoxControls` render as `.sel-group`s). The panel button calls
+    `onMoreSettings` → opens the inspector and `showSection` scrolls "Selected" to the top. CSS "FLOATING BAR"
+    (`48-float-bar.css`). A new tool: the bar if it's used all the time, otherwise `paneTools`.
     Backdrop: `StageAmbient.tsx` draws the current slide's background (scene still via `stillBackground`, else its page
     color) blurred behind the whole editor (fixed, z-index -1 in the isolated `.editor`), cross-faded on change; a
     theme veil (`--ambient-veil`) washes it pale in light / shades it deep in dark so the slide keeps its contrast
@@ -282,8 +294,8 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   compositions from helpers R / C / E / SPARK / GEAR; each part has a tone: line, soft, accent, dash, glass (a near-solid
   panel in the slide's color: `panel()` = glass + outline), tint (accent wash), dot (glowing accent dot); CSS "line art
   tones"; lines draw in on premium slides, the rest fade in; labels `LINEART_LABELS`; no orbit circle), art?: `CustomArt`}. Insert → Line art adds one. Selecting one opens its options in the
-  right panel (SlideView `onArtSelect` → DeckEditor `artSel` → SlidePanel section "Line art" = `LineArtPanel.tsx`; the edit bar
-  only has a button naming the drawing that reveals it): picture grid (built-ins + `deck.theme.arts`) + "Make your own…" (`LineArtDialog.tsx`: describe → `POST
+  right panel (SlideView `onArtSelect` → DeckEditor `artSel` → SlidePanel section "Line art" = `LineArtPanel.tsx`; the floating
+  bar only has a button naming the drawing that reveals it): picture grid (built-ins + `deck.theme.arts`) + "Make your own…" (`LineArtDialog.tsx`: describe → `POST
   /ai/lineart` (`AiService.lineArt`, system `LINEART_RULES`), paste / upload SVG, Copy prompt = `lineArtPrompt()`). Own
   drawings are stored as path data only (shared `lineart.ts`: `parseArtSvg` turns any SVG's path / line / polyline / polygon /
   rect / circle / ellipse into `{d, tone}` (class="soft|dash|glass|tint|dot|accent"; filled shapes → glass / tint), `cleanPathData` allows commands + numbers only; `artSvg` back to SVG); the element
@@ -333,6 +345,20 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   (`embedInfo()` in shared `embed.ts`: YouTube nocookie, Vimeo, Loom, Figma, video files, any page; poster in the
   editor, live iframe only when presenting), QR codes (`ImageElement.qr`, drawn by `lib/qr.ts` as SVG),
   photos from Unsplash (`StockPhotos.tsx`; API `/stock/*` holds the key, reports downloads, credit goes in `alt`).
+  **Prototypes** (work already made for the client, shown live): an `EmbedElement` that is a page (`isPageElement`:
+  Figma, any website, or `site` = an uploaded HTML design) is drawn by `PageEmbed.tsx`: the page laid out at
+  `viewport` px (default from the device: `pageViewport`) and scaled into a `Mockup` device (`frame` / photo scene
+  `mockup`, `Mockup content=`); the editor and thumbnails show `poster` (a still taken by `POST /sites/still`,
+  Playwright, public hosts only); presenting shows the still + "Try it" (`start` 'click', default when there is a
+  poster) or the live page (`'live'`), and a full-screen `PageOverlay` (Esc closes it only). Insert → Prototype =
+  `PageDialog.tsx`; floating bar = `PageControls.tsx` (source, device, picture, preview); "When presenting" in the
+  panel. Add slide → Client pitch → "Prototype" (`prototypeSlide()`). **Uploaded designs**: API `sites` module
+  (`POST /sites`, raw body + `X-File-Name`; a .zip (fflate, single top folder stripped, junk dropped) or one .html,
+  ≤ 28 MB / 120 MB unzipped / 3000 files) stored in the `assets` bucket under `sites/<id>/` or `data/sites/<id>`;
+  `GET /sites/:id/*` is public and served with `Content-Security-Policy: sandbox allow-scripts …` (an opaque origin
+  even opened in a tab) and the iframe has no `allow-same-origin`: an upload can't reach the app, the API or anyone's
+  sign-in. Keep both. `embedOf(el, apiBase())` resolves the URL; the client export sets `window.__API_URL`
+  (`lib/apiBase.ts`) so exported decks still load uploaded designs. CSS "PAGE EMBED" (`49-page-embed.css`).
   `sizedByBox(el)` = resized by w + h. Text effects: `TextStyle` shadow / outline / hollow / highlight (an outline a template draws in CSS, e.g. the
   divider's Outline number, is read off the page by `TextEffects` and taken over as the text's own on change).
   Background removal: `lib/bgRemove.ts` runs @imgly/background-removal in the browser (AGPL; model fetched from

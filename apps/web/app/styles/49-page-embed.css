@@ -1,0 +1,320 @@
+/* ==========================================================================
+   PAGES & PROTOTYPES (PageEmbed.tsx): a Figma prototype, a website or an uploaded HTML design on a slide, in
+   a device (Mockup with `content`) or a plain box; "Try it" / full screen while presenting; the full-screen
+   overlay; Insert → Prototype (PageDialog.tsx) and the bar's page tools (PageControls.tsx).
+   ========================================================================== */
+
+.el-embed.el-page {
+  position: relative;
+  overflow: visible;
+  border-radius: 0;
+  background: none;
+}
+/* in a device the height follows the device (the box's width decides) */
+.el-embed.el-page.has-device,
+.slide .el-embed.el-page.has-device.has-bh {
+  height: auto !important;
+  aspect-ratio: auto;
+}
+.el-page .mock-phone {
+  width: 100%;
+}
+.el-page .mock {
+  pointer-events: none;
+}
+.el-page.is-live .mock,
+.el-page.is-live .page-box {
+  pointer-events: auto;
+}
+.page-box {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--em-r, 0);
+  background: #0d0d12;
+}
+.page-screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #fff;
+}
+.mock-scene .page-screen {
+  background: #fff;
+}
+.page-poster {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  user-select: none;
+}
+.page-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+}
+.page-blank {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  padding: 1em;
+  background: repeating-linear-gradient(135deg, #f3f3f6 0 10px, #ececf1 10px 20px);
+  color: #6b6b78;
+  font: 500 clamp(10px, 1cqw, 16px) / 1.3 var(--font-ui);
+  text-align: center;
+}
+/* editor: what it is */
+.el-page .page-tag {
+  left: 0.6cqw;
+  top: 0.6cqw;
+  bottom: auto;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* presenting: Try it + full screen */
+.page-acts {
+  position: absolute;
+  left: 50%;
+  bottom: 4%;
+  z-index: 3;
+  display: flex;
+  gap: 0.5cqw;
+  translate: -50% 0;
+}
+.page-acts button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  height: max(30px, 2.6cqw);
+  padding: 0 1.1em;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 999px;
+  background: rgb(14 14 20 / 0.78);
+  color: #fff;
+  font: 600 clamp(11px, 1cqw, 16px) / 1 var(--font-ui);
+  box-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.5);
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.page-acts button:hover {
+  background: rgb(14 14 20 / 0.92);
+}
+.page-acts .page-full {
+  width: max(30px, 2.6cqw);
+  padding: 0;
+  justify-content: center;
+}
+/* once it runs: only the small full-screen button, in the corner */
+.el-page.is-live .page-acts {
+  left: auto;
+  right: 1%;
+  bottom: auto;
+  top: 1%;
+  translate: none;
+  opacity: 0.75;
+}
+.el-page.is-live .page-acts:hover {
+  opacity: 1;
+}
+
+/* narrow slides (phones): a page in a device keeps the device's shape */
+@container (max-width: 719.98px) {
+  .free-layer .el-embed.el-page.has-device {
+    aspect-ratio: auto;
+    height: auto !important;
+  }
+  .free-layer .el-page .mock-phone {
+    width: min(100%, 60cqw);
+    margin: 0 auto;
+  }
+}
+
+/* ---- full screen (any page: presenting, the player, Preview in the editor) ---- */
+.page-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  background: rgb(8 8 12 / 0.94);
+  color: #fff;
+  font-family: var(--font-app, system-ui, sans-serif);
+}
+.page-overlay-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 10px 0 18px;
+  flex: none;
+}
+.page-overlay-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+.page-overlay-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.06);
+  color: #fff;
+  font: 500 13px/1 inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.page-overlay-btn:hover {
+  background: rgb(255 255 255 / 0.14);
+}
+.page-overlay-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  padding: 0 12px 12px;
+}
+.page-overlay-frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 10px;
+  background: #fff;
+}
+.page-overlay-stage.is-narrow .page-overlay-frame {
+  width: min(var(--pw, 390px), 100%);
+  max-height: 900px;
+  align-self: center;
+  border-radius: 22px;
+}
+
+/* ---- Insert → Prototype ---- */
+.modal.page-dialog {
+  width: min(640px, calc(100vw - 32px));
+}
+.page-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.page-sources {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.page-source {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  background: rgb(var(--tint) / 0.03);
+  color: var(--ui-muted);
+  font-size: 12px;
+  text-align: left;
+}
+.page-source svg {
+  margin-bottom: 4px;
+  color: var(--ui-soft);
+}
+.page-source strong {
+  color: var(--ui-fg);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.page-source:hover {
+  background: rgb(var(--tint) / 0.07);
+}
+.page-source.on {
+  border-color: var(--ui-fg);
+  box-shadow: 0 0 0 1px var(--ui-fg);
+}
+.page-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 26px 18px;
+  border: 1.5px dashed var(--ui-line-strong, var(--ui-line));
+  border-radius: 12px;
+  color: var(--ui-muted);
+  font-size: 12.5px;
+  text-align: center;
+  cursor: pointer;
+}
+.page-drop strong {
+  color: var(--ui-fg);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.page-drop:hover,
+.page-drop.has-file {
+  border-color: var(--ui-fg);
+  background: rgb(var(--tint) / 0.04);
+}
+
+/* ---- the bar's page tools ---- */
+.page-source-pop .box-controls {
+  min-width: 340px;
+}
+.page-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ui-muted);
+}
+.page-link .field {
+  flex: 1;
+  min-width: 0;
+}
+.page-controls .fine-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--ui-muted);
+}
+.editor .float-bar .page-source-pop > summary {
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sel-pane .page-start {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.sel-pane .page-width {
+  grid-template-columns: 76px 1fr;
+}
+.ins-page::before {
+  content: '';
+  width: 22px;
+  height: 15px;
+  border: 1.6px solid currentColor;
+  border-radius: 3px 3px 1px 1px;
+  box-shadow: 0 3px 0 -1px currentColor;
+}

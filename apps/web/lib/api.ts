@@ -7,6 +7,7 @@ import type {
   ClientResearch,
   ResearchDepth,
   RegeneratePrefs,
+  UploadedSite,
   SiteInspection,
   Deck,
   DeckSummary,
@@ -143,6 +144,17 @@ export const api = {
 
   uploadImage: (dataUrl: string) =>
     request<{ url: string }>('/assets', { method: 'POST', body: JSON.stringify({ dataUrl }) }),
+
+  /** An HTML design (a .zip, or one .html file) for a page element: stored and served sandboxed by the API. */
+  uploadSite: (file: File) =>
+    request<UploadedSite & { files: number; bytes: number }>('/sites', {
+      method: 'POST',
+      body: file,
+      headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) },
+    }),
+  /** A still picture of a page, Figma prototype or uploaded design at a device's size (the slide's preview). */
+  pageStill: (body: { url?: string; site?: UploadedSite; width: number; height: number; settle?: number }) =>
+    request<{ url: string }>('/sites/still', { method: 'POST', body: JSON.stringify(body) }),
 
   suggestBudget: (deckId: string, opts: { dayRate?: number; note?: string } = {}) =>
     request<BudgetSuggestion>('/builder/budget', { method: 'POST', body: JSON.stringify({ deckId, ...opts }) }),

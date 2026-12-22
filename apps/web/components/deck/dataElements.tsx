@@ -2,7 +2,9 @@
 
 import { useRef, type CSSProperties, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Play } from 'lucide-react';
-import { embedInfo, type ChartElement, type EmbedElement, type TableElement } from '@pm-deck/shared';
+import { embedOf, isPageElement, type ChartElement, type EmbedElement, type TableElement } from '@pm-deck/shared';
+import { apiBase } from '@/lib/apiBase';
+import { PageEmbed } from './PageEmbed';
 import { useSlide } from './context';
 import { Selectable, cls, shapeColor } from './elements';
 
@@ -373,9 +375,14 @@ export function Embed({ p, className }: { p: string; className?: string }) {
   const el = ctx.get<EmbedElement>(p);
   const videoRef = useRef<HTMLVideoElement>(null);
   if (!el || el.kind !== 'embed') return null;
-  const info = embedInfo(el.url, { autoplay: el.autoplay, loop: el.loop });
+  const info = embedOf(el, apiBase());
   const style: Record<string, string> = {};
   if (el.radius !== undefined) style['--em-r'] = `${el.radius}cqw`;
+  // Pages, Figma prototypes and uploaded designs: in a device, a picture until the audience tries them.
+  if (isPageElement(el)) {
+    const page = info ?? { provider: 'web' as const, src: '', label: 'Add a page or prototype' };
+    return <PageEmbed p={p} el={el} info={page} className={className} style={style as CSSProperties} />;
+  }
   // The editor and thumbnails show a still (a live player would catch the clicks); presenting plays it.
   const live = !ctx.editable && !ctx.still && !!info;
   const poster = el.poster || info?.thumb;

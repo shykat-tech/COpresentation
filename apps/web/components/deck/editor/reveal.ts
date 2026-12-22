@@ -30,3 +30,25 @@ export function flashSetting(root: string, setting: string, focus: boolean) {
 /** Typing in a field or a text on the slide: the editor's own keys stand back. */
 export const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
+
+/**
+ * Scrolls a section (`selector` inside `root`) to the top of its panel and flashes its heading: for sections taller
+ * than the panel, where flashSetting's centring would land in the middle. Tries a few frames (the panel may open now).
+ */
+export function showSection(root: string, selector: string) {
+  let tries = 0;
+  const find = () => {
+    const el = document.querySelector(root)?.querySelector<HTMLElement>(selector);
+    if (!el) {
+      if (tries++ < 12) requestAnimationFrame(find);
+      return;
+    }
+    el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    const head = el.querySelector<HTMLElement>('.psec-head') ?? el;
+    head.classList.remove('is-found');
+    void head.offsetWidth;
+    head.classList.add('is-found');
+    window.setTimeout(() => head.classList.remove('is-found'), 1600);
+  };
+  requestAnimationFrame(find);
+}

@@ -1,0 +1,177 @@
+/* ==========================================================================
+   FLOATING BAR + "SELECTED" PANE
+   The selection's most used tools float over it on the canvas (FloatBar.tsx: a portal into .stage-frame,
+   placed every frame); everything else is the right panel's "Selected" section (EditBar paneTools, portaled
+   into .sel-slot, pop-ups drawn open by PopInline). The top strip keeps Insert, Layers, rulers, undo / redo.
+   ========================================================================== */
+
+/* ---- the floating bar (also .editbar: same ghost buttons, glass) ---- */
+.editor .editbar.float-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 30;
+  min-height: 0;
+  max-width: calc(100% - 12px);
+  padding: 4px;
+  gap: 2px;
+  /* one line when it fits; on a small canvas whole tool groups wrap */
+  flex-wrap: wrap;
+  border-radius: 12px;
+  background: var(--glass-sheen), var(--glass-strong, var(--ui-panel));
+  box-shadow:
+    var(--glass-hi, 0 0 0 transparent),
+    0 1px 2px rgb(0 0 0 / calc(0.25 * var(--shade))),
+    0 14px 34px -14px rgb(0 0 0 / calc(0.7 * var(--shade)));
+  transition: opacity 0.12s ease;
+  will-change: transform;
+}
+.editor .editbar.float-bar.is-away {
+  opacity: 0;
+  pointer-events: none;
+}
+.editor .float-bar .editbar-controls,
+.editor .float-bar .float-acts {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+/* hairlines between tool groups */
+.editor .float-bar > * + .editbar-controls,
+.editor .float-bar > * + .float-acts,
+.editor .float-bar > * + .float-more {
+  margin-left: 3px;
+  padding-left: 4px;
+  border-left: 1px solid var(--ui-line);
+}
+.editor .float-bar .float-more {
+  border-radius: 0;
+}
+.editor .float-bar .float-acts + .float-more {
+  border-left: 0;
+  margin-left: 0;
+  padding-left: 0;
+}
+.editor .float-bar .tool-btn,
+.editor .float-bar .tog,
+.editor .float-bar .box-pop > summary.tool-btn {
+  height: 30px;
+}
+.editor .float-bar .item-controls,
+.editor .float-bar .group-controls {
+  margin-left: 0;
+  padding-left: 0;
+  border-left: 0;
+}
+.editor .float-bar select.field.quick-font {
+  width: 118px;
+  height: 30px;
+}
+.editor .float-bar .stepper {
+  height: 30px;
+}
+.editor .float-bar .lock-note {
+  padding: 0 8px;
+  font-size: 12px;
+  color: var(--ui-soft);
+  white-space: nowrap;
+}
+.editor .float-bar .crop-hint {
+  display: none;
+}
+/* low on the canvas: pop-ups open upward */
+.editor .float-bar.pops-up .box-controls {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+.editor .float-bar .align-pop .box-controls {
+  min-width: 0;
+  padding: 4px;
+}
+
+/* ---- "Selected" in the right panel ---- */
+.editor .panel-blocks .sel-pane {
+  border-top: 1px solid var(--ui-line);
+}
+.editor .sel-pane .psec-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.editor .sel-pane .sel-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.editor .sel-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.editor .sel-group-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ui-soft);
+}
+.editor .sel-group-title svg {
+  color: var(--ui-muted);
+}
+/* pop-up bodies laid out in place: no float, no glass, full width */
+.editor .sel-pane .box-controls {
+  position: static;
+  z-index: auto;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  translate: none;
+}
+.editor .sel-pane .box-controls::before {
+  content: none;
+}
+.editor .sel-pane .editbar-controls {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.editor .sel-pane .tog,
+.editor .sel-pane .tool-btn {
+  height: 30px;
+}
+.editor .sel-pane .item-controls,
+.editor .sel-pane .group-controls {
+  margin-left: 0;
+  padding-left: 0;
+  border-left: 0;
+}
+.editor .sel-pane .flip-btns {
+  display: flex;
+  gap: 4px;
+}
+.editor .sel-pane .flip-btns .tog {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.editor .sel-pane .pop-range {
+  grid-template-columns: 76px 1fr 44px;
+}
+.editor .sel-pane .pos-group .box-controls {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.editor .sel-pane .pos-group .num-field {
+  width: 92px;
+}

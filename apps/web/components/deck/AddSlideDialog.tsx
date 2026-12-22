@@ -60,7 +60,7 @@ export function AddSlideDialog({
                   {items.map(({ t, slide }) => (
                     // A div, not a button: slides contain buttons of their own.
                     <div
-                      key={t.block}
+                      key={`${t.block}-${t.name}`}
                       role="button"
                       tabIndex={0}
                       className="tpl"

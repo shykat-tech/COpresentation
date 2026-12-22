@@ -250,6 +250,10 @@ export interface SlideViewProps {
   onShowArt?: () => void;
   /** The slide's background got selected on the canvas (the editor brings its settings forward). */
   onBackgroundSelect?: () => void;
+  /** The right panel's slot for the selection's settings (null while it is closed). */
+  panelSlot?: HTMLElement | null;
+  /** Show the selection's settings in the right panel (the floating bar's panel button). */
+  onMoreSettings?: () => void;
 }
 
 /** What the edit bar shows while the slide's background scene is selected. */
@@ -438,6 +442,8 @@ export function SlideView({
   onScene,
   onArtSelect,
   onShowArt,
+  panelSlot,
+  onMoreSettings,
   onBackgroundSelect,
 }: SlideViewProps) {
   // The editable slide keeps a local working copy (fast while dragging) that autosaves into the deck.
@@ -1818,7 +1824,7 @@ export function SlideView({
   // background's too. Editor chrome that works on the selection keeps it: edit bar, Ask AI, rulers, panels, dialogs.
   useEffect(() => {
     if (!editable) return;
-    const KEEP = '.editbar, .editbar-slot, .ask-ai-dock, .rulers, .panel, .modal-backdrop, .drawer-backdrop, [role="dialog"], [role="menu"], [role="listbox"]';
+    const KEEP = '.editbar, .editbar-slot, .float-bar, .ask-ai-dock, .rulers, .panel, .modal-backdrop, .drawer-backdrop, [role="dialog"], [role="menu"], [role="listbox"]';
     const onDown = (e: PointerEvent) => {
       const t = e.target as Element | null;
       const s = slideRef.current;
@@ -2281,6 +2287,9 @@ export function SlideView({
               rulers={rulers.on}
               onRulers={rulers.toggle}
               onShowArt={onShowArt}
+              slideRef={slideRef}
+              panelSlot={panelSlot}
+              onMore={onMoreSettings}
             />
           </div>
         )}

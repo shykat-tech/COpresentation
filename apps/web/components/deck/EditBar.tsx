@@ -1,6 +1,20 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from 'react';
+import { createPortal } from 'react-dom';
+import { FloatBar } from './FloatBar';
+import { PageControls, PageSettings } from './PageControls';
+import { PageDialog } from './PageDialog';
 import {
   AlignCenter,
   Droplet,
@@ -18,6 +32,8 @@ import {
   AlignEndVertical,
   AlignHorizontalSpaceAround,
   AlignLeft,
+  PanelRight,
+  Play,
   AlignRight,
   AlignStartHorizontal,
   AlignStartVertical,
@@ -113,6 +129,7 @@ import {
   type TextStyle,
   TEXT_SHADOWS,
   type QrCode,
+  isPageElement,
 } from '@pm-deck/shared';
 import { FontSelect } from '@/components/controls';
 import { cls } from './elements';
@@ -176,6 +193,7 @@ function ScreenPictures({ el, onChange }: { el: Extract<DeckElement, { kind: 'im
     <Pop
       icon={<MonitorSmartphone size={14} />}
       label={`Screens · ${more.length + 1}`}
+      name="Screens"
       title="This mockup has several screens: pick the picture for each"
       className="screens-pop"
     >
@@ -242,8 +260,28 @@ function ScreenPictures({ el, onChange }: { el: Extract<DeckElement, { kind: 'im
 }
 
 /** A button that opens a small panel under the edit bar; closes on a click elsewhere. */
+/**
+ * Pop-ups drawn open, as titled groups: the right panel's "Selected" section uses the same controls as the bar,
+ * laid out in place instead of behind buttons.
+ */
+export const PopInline = createContext(false);
+
+/** A tool group shown open in the right panel (PopInline). */
+function InlineGroup({ icon, name, className, children }: { icon: React.ReactNode; name: string; className?: string; children: React.ReactNode }) {
+  return (
+    <div className={cls('sel-group', className)}>
+      <div className="sel-group-title">
+        {icon}
+        <span>{name}</span>
+      </div>
+      <div className="box-controls pop-panel">{children}</div>
+    </div>
+  );
+}
+
 export function Pop({
   label,
+  name,
   icon,
   on,
   title,
@@ -251,12 +289,15 @@ export function Pop({
   className,
 }: {
   label?: string;
+  /** Heading when drawn open in the right panel (default: the label). */
+  name?: string;
   icon: React.ReactNode;
   on?: boolean;
   title: string;
   children: React.ReactNode;
   className?: string;
 }) {
+  const inline = useContext(PopInline);
   const ref = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
@@ -265,6 +306,13 @@ export function Pop({
     document.addEventListener('pointerdown', onDown);
     return () => document.removeEventListener('pointerdown', onDown);
   }, []);
+  if (inline) {
+    return (
+      <InlineGroup icon={icon} name={name ?? label ?? title} className={className}>
+        {children}
+      </InlineGroup>
+    );
+  }
   return (
     <details className={cls('box-pop', className)} ref={ref}>
       <summary className={cls('tool-btn', on && 'on')} title={title}>
@@ -416,7 +464,7 @@ function MockupLookControls({ el, onChange }: { el: ImageElement; onChange: (el:
   const fade = look.fade ?? 0;
   const moved = (look.zoom ?? 1) > 1.001 || look.ratio !== undefined;
   return (
-    <Pop icon={<Blend size={14} />} label="Look" title="How the mockup sits on the slide: fade its edges, crop, zoom" on={!!el.mockupLook} className="mlook-pop">
+    <Pop icon={<Blend size={14} />} label="Look" name="Mockup look" title="How the mockup sits on the slide: fade its edges, crop, zoom" on={!!el.mockupLook} className="mlook-pop">
       <div className="mlook-presets">
         {MOCKUP_LOOKS.map((p) => (
           <button key={p.id} type="button" className={cls('tog', same(look, p.look) && 'on')} onClick={() => set(p.id === 'plain' ? null : p.look, true)}>
@@ -480,14 +528,18 @@ function MockupLookControls({ el, onChange }: { el: ImageElement; onChange: (el:
  * Mockup: the picture shown inside a device photo. A button with a panel of tiles, each showing this picture in
  * that mockup (built-in ones and the shared library, by device). A library mockup is copied onto the picture.
  */
-function MockupPicker({
+export function MockupPicker({
   el,
   library,
-  onChange,
+  onPick,
+  what = 'picture',
 }: {
-  el: ImageElement;
+  /** What shows in the tiles and which mockup is on now (a picture, or a page's preview picture). */
+  el: { frame: MockupFrame; mockup?: DeviceScene; src: string; crop?: ImageElement['crop']; mockupLook?: MockupLook };
   library: MockupItem[] | null;
-  onChange: (el: DeckElement) => void;
+  /** The device chosen, with the scene copy to keep on the element (undefined = none). */
+  onPick: (frame: MockupFrame, mockup: DeviceScene | undefined) => void;
+  what?: string;
 }) {
   const ref = useRef<HTMLDetailsElement>(null);
   const [open, setOpen] = useState(false);
@@ -500,10 +552,7 @@ function MockupPicker({
   }, []);
   const choose = (frame: MockupFrame) => {
     const lib = library?.find((m) => `scene:${m.id}` === frame);
-    const next: ImageElement = { ...el, frame };
-    if (lib) next.mockup = sceneCopy(lib);
-    else if (!(el.mockup && frame === `scene:${el.mockup.id}`)) delete next.mockup;
-    onChange(next);
+    onPick(frame, lib ? sceneCopy(lib) : el.mockup && frame === `scene:${el.mockup.id}` ? el.mockup : undefined);
     if (ref.current) ref.current.open = false;
   };
   const all: DeviceScene[] = [...DEVICE_SCENES, ...(library ?? [])];
@@ -528,7 +577,7 @@ function MockupPicker({
   );
   return (
     <details className="box-pop mockup-pop" ref={ref} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className={cls('tool-btn', el.frame !== 'none' && 'on')} title="Show the picture in a device mockup">
+      <summary className={cls('tool-btn', el.frame !== 'none' && 'on')} title={`Show the ${what} in a device mockup`}>
         <MonitorSmartphone size={14} /> Mockup
         <span className="mockup-pop-current">{name}</span>
         <ChevronDown size={13} />
@@ -1324,6 +1373,7 @@ function AnimateControls({
     <Pop
       icon={<Film size={14} />}
       label={a ? (a.step ? `Click ${a.step}` : 'Animated') : 'Animate'}
+      name="Animate"
       title="Animation while presenting"
       on={!!a}
     >
@@ -1411,7 +1461,7 @@ function MoreControls({
   };
   const roleName = el.kind === 'text' ? el.role : '';
   return (
-    <Pop icon={<MoreHorizontal size={15} />} title="Link, show on, lock, copy style" on={!!el.link || !!el.show}>
+    <Pop icon={<MoreHorizontal size={15} />} name="Link, show on, lock" title="Link, show on, lock, copy style" on={!!el.link || !!el.show}>
       <div className="pop-row">
         <span>
           <Link2 size={13} /> Link
@@ -1812,6 +1862,8 @@ const INSERTS: { kind: InsertKind; label: string }[] = [
 
 function InsertMenu({ actions }: { actions: EditActions }) {
   const [photos, setPhotos] = useState(false);
+  /** Insert → Prototype: the dialog for a Figma prototype, a website or an HTML upload. */
+  const [page, setPage] = useState(false);
   // Image: straight to the file picker; the picture lands on the slide once chosen (no empty box first).
   const file = useRef<HTMLInputElement>(null);
   const addImage = async (f: File | undefined) => {
@@ -1841,6 +1893,7 @@ function InsertMenu({ actions }: { actions: EditActions }) {
         e.target.value = '';
       }}
     />
+    {page && <PageDialog onClose={() => setPage(false)} onInsert={(el) => actions.insert('embed', undefined, el)} />}
     {photos && (
       <StockPhotoDialog
         onClose={() => setPhotos(false)}
@@ -1879,6 +1932,18 @@ function InsertMenu({ actions }: { actions: EditActions }) {
         >
           <span className="insert-ico ins-photo" aria-hidden />
           Photo
+        </button>
+        <button
+          type="button"
+          className="insert-btn"
+          onClick={(e) => {
+            (e.currentTarget.closest('details') as HTMLDetailsElement | null)?.removeAttribute('open');
+            setPage(true);
+          }}
+          title="A Figma prototype, a website or an HTML design, live in a device"
+        >
+          <span className="insert-ico ins-page" aria-hidden />
+          Prototype
         </button>
       </div>
       <div className="insert-sub">Shapes · drop a picture on one to clip it</div>
@@ -1948,6 +2013,87 @@ function GroupControls({ actions, count }: { actions: EditActions; count: number
 }
 
 /** Font, size, weight, color, case, alignment and gradient for one text element. */
+/**
+ * The text tools on the floating bar: font, size, color, bold, italic, alignment. The rest (weight, case,
+ * gradient, spacing, effects) is in the right panel's "Selected" section.
+ */
+function TextQuick({ el, onChange }: { el: TextElement; onChange: (el: DeckElement) => void }) {
+  const st = el.style ?? {};
+  const set = (patch: Partial<TextStyle>) => {
+    const next: TextStyle = { ...st, ...patch };
+    (Object.keys(next) as (keyof TextStyle)[]).forEach((k) => next[k] === undefined && delete next[k]);
+    onChange({ ...el, style: Object.keys(next).length ? next : undefined });
+  };
+  const scale = st.scale ?? 1;
+  const step = (d: number) => set({ scale: Math.round(Math.min(3, Math.max(0.4, scale + d)) * 100) / 100 });
+  const bold = (st.weight ?? 0) >= 600;
+  const AlignIcon = st.align === 'center' ? AlignCenter : st.align === 'right' ? AlignRight : AlignLeft;
+  return (
+    <div className="editbar-controls text-quick">
+      <FontSelect
+        value={st.font}
+        onChange={(font) => set({ font })}
+        empty="Font"
+        className="field font-select quick-font"
+        extra={[
+          { value: 'display', label: 'Deck heading font' },
+          { value: 'body', label: 'Deck text font' },
+        ]}
+      />
+      <div className="stepper" title="Font size">
+        <button type="button" onClick={() => step(-0.1)} aria-label="Smaller">
+          <Minus size={13} />
+        </button>
+        <span>{Math.round(scale * 100)}%</span>
+        <button type="button" onClick={() => step(0.1)} aria-label="Bigger">
+          <Plus size={13} />
+        </button>
+      </div>
+      <label className={cls('swatch', st.color && 'on')} title="Text color">
+        <input type="color" value={st.color ?? '#ffffff'} onChange={(e) => set({ color: e.target.value })} />
+        <span style={{ background: st.color ?? 'conic-gradient(#f43f5e,#f59e0b,#22c55e,#3b82f6,#a855f7,#f43f5e)' }} />
+      </label>
+      <button
+        type="button"
+        className={cls('tog', bold && 'on')}
+        onClick={() => set({ weight: bold ? undefined : 700 })}
+        title="Bold (weight: right panel)"
+        aria-pressed={bold}
+      >
+        <Bold size={14} />
+      </button>
+      <button
+        type="button"
+        className={cls('tog', st.italic && 'on')}
+        onClick={() => set({ italic: st.italic ? undefined : true })}
+        title="Italic"
+        aria-pressed={!!st.italic}
+      >
+        <Italic size={14} />
+      </button>
+      <Pop icon={<AlignIcon size={14} />} title="Alignment" on={!!st.align} className="align-pop">
+        <div className="seg-mini" role="group" aria-label="Alignment">
+          {(['left', 'center', 'right'] as const).map((a) => {
+            const Icon = a === 'left' ? AlignLeft : a === 'center' ? AlignCenter : AlignRight;
+            return (
+              <button
+                key={a}
+                type="button"
+                className={cls(st.align === a && 'on')}
+                onClick={() => set({ align: st.align === a ? undefined : a })}
+                title={`Align ${a}`}
+                aria-label={`Align ${a}`}
+              >
+                <Icon size={14} />
+              </button>
+            );
+          })}
+        </div>
+      </Pop>
+    </div>
+  );
+}
+
 function TextControls({
   el,
   onChange,
@@ -2189,12 +2335,9 @@ function BoxControls({ el, onChange }: { el: DeckElement; onChange: (el: DeckEle
     document.addEventListener('pointerdown', onDown);
     return () => document.removeEventListener('pointerdown', onDown);
   }, []);
-  return (
-    <details className="box-pop" ref={ref}>
-      <summary className={cls('tool-btn', !!el.box && Object.keys(el.box).some((k) => k !== 'opacity') && 'on')} title="Layer and rotation">
-        <Move size={14} /> Position
-      </summary>
-      <div className="box-controls">
+  const inline = useContext(PopInline);
+  const body = (
+    <>
         <button type="button" className="tog" onClick={() => set({ z: Math.min(20, z + 1) })} title="Bring forward">
           <BringToFront size={14} />
         </button>
@@ -2229,7 +2372,21 @@ function BoxControls({ el, onChange }: { el: DeckElement; onChange: (el: DeckEle
             <RotateCcw size={14} /> Reset position
           </button>
         )}
-      </div>
+    </>
+  );
+  if (inline) {
+    return (
+      <InlineGroup icon={<Move size={14} />} name="Position" className="pos-group">
+        {body}
+      </InlineGroup>
+    );
+  }
+  return (
+    <details className="box-pop" ref={ref}>
+      <summary className={cls('tool-btn', !!el.box && Object.keys(el.box).some((k) => k !== 'opacity') && 'on')} title="Layer and rotation">
+        <Move size={14} /> Position
+      </summary>
+      <div className="box-controls">{body}</div>
     </details>
   );
 }
@@ -2245,6 +2402,7 @@ function OpacityControl({ value, count, actions }: { value: number; count: numbe
     <Pop
       icon={<Droplet size={14} />}
       label={`${pct}%`}
+      name="Opacity"
       title={count > 1 ? `Opacity of the ${count} selected (keys 1–9, 0 = 100%)` : 'Opacity (keys 1–9, 0 = 100%)'}
       on={pct < 100}
       className="opacity-pop"
@@ -2333,6 +2491,12 @@ export interface EditBarProps {
   /** Rulers and guides around the slide (Shift+R). */
   rulers?: boolean;
   onRulers?: () => void;
+  /** The slide: the floating bar sits over the selection on it. */
+  slideRef: RefObject<HTMLElement | null>;
+  /** The right panel's slot for the "Selected" section (null while the panel is closed). */
+  panelSlot?: HTMLElement | null;
+  /** Show the selection's settings in the right panel (opens it). */
+  onMore?: () => void;
 }
 
 export function EditBar({
@@ -2357,6 +2521,9 @@ export function EditBar({
   rulers,
   onRulers,
   onShowArt,
+  slideRef,
+  panelSlot,
+  onMore,
 }: EditBarProps) {
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -2444,7 +2611,7 @@ export function EditBar({
     return () => ro.disconnect();
   }, [fit]);
   // The shared mockup library, for the frame picker (loaded once a picture is selected).
-  const library = useMockupLibrary(element?.kind === 'image');
+  const library = useMockupLibrary(element?.kind === 'image' || (element?.kind === 'embed' && isPageElement(element)));
   const upload = (file: File | undefined) => {
     if (!file || (element?.kind !== 'image' && element?.kind !== 'icon')) return;
     const reader = new FileReader();
@@ -2465,49 +2632,100 @@ export function EditBar({
     reader.readAsDataURL(file);
   };
 
-  return (
-    <div className={cls('editbar', unfold && 'is-unfolded')} ref={barRef} onMouseDown={(e) => e.stopPropagation()}>
-      <div className="editbar-target">
-        {element ? (
-          <span className="chip" title={path ?? undefined}>
-            {KIND_LABEL[element.kind]}
-            {element.kind === 'text' && <em>{element.role}</em>}
-          </span>
-        ) : item ? (
-          <span className="chip">
-            Card
-          </span>
-        ) : background ? (
-          <span className="chip">Background</span>
-        ) : null}
-      </div>
+  const free = actions.free;
+  const multi = actions.multi.length > 0;
+  const shapeText = element?.kind === 'shape' && element.text?.value ? element.text : null;
+  const what = element
+    ? element.kind === 'embed' && isPageElement(element)
+      ? 'Prototype'
+      : `${KIND_LABEL[element.kind]}${element.kind === 'text' ? ` · ${element.role}` : ''}`
+    : item
+      ? 'Card'
+      : background
+        ? 'Background'
+        : null;
 
-      {!typing && !cropping && <InsertMenu actions={actions} />}
-      {!typing && !cropping && <LayersPop actions={actions} selected={path} />}
-
-      {!element && background && <BackgroundControls bg={background} brand={brandColor} />}
-
-      {!element && item && !typing && (
+  // ---------- floating bar: the few tools used most, on the selection ----------
+  const more = onMore && (
+    <button type="button" className="tog float-more" onClick={onMore} title="All settings for this (right panel)" aria-label="More settings">
+      <PanelRight size={14} />
+    </button>
+  );
+  const imageQuick = element?.kind === 'image' && !element.qr && !cropping && (
+    <div className="editbar-controls">
+      <Pop
+        icon={uploading ? <Loader2 size={14} className="spin" /> : <ImageUp size={14} />}
+        label={uploading ? 'Uploading…' : element.src ? 'Replace' : 'Add picture'}
+        title="Upload a picture, pick a free photo or paste a link"
+        className="replace-pop"
+      >
+        <button type="button" className="tool-btn" onClick={() => fileRef.current?.click()} disabled={uploading}>
+          <ImageUp size={14} /> Upload from computer
+        </button>
+        <button type="button" className="tool-btn" onClick={() => setPhotosOpen(true)}>
+          <Camera size={14} /> Free photos (Unsplash)
+        </button>
+        <input
+          className="field"
+          placeholder="…or paste an image link"
+          defaultValue={element.src.startsWith('data:') ? '' : element.src}
+          key={element.src.slice(0, 64)}
+          onBlur={(e) =>
+            e.target.value !== element.src && e.target.value && onChange({ ...element, src: e.target.value, crop: undefined })
+          }
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          aria-label="Image link"
+        />
+        {element.src && (
+          <button type="button" className="tool-btn" onClick={() => onChange({ ...element, src: '', crop: undefined })}>
+            <Trash2 size={14} /> Remove the picture (keep the frame)
+          </button>
+        )}
+      </Pop>
+      {element.src && onCrop && (
+        <button type="button" className="tool-btn" onClick={() => onCrop(true)} title="Crop: move and zoom the picture inside its frame">
+          <Crop size={14} /> Crop
+        </button>
+      )}
+      {element.src && (
+        <button
+          type="button"
+          className="tool-btn keep-label"
+          onClick={cutBg}
+          disabled={cutting !== null}
+          title={cutError ?? 'Remove the background (runs in your browser; the first time downloads the model)'}
+        >
+          {cutting !== null ? <Loader2 size={14} className="spin" /> : <Eraser size={14} />}{' '}
+          {cutting === 'download' ? 'Getting model…' : cutting ? 'Removing…' : cutError ? 'Retry' : 'Remove bg'}
+        </button>
+      )}
+      <MockupPicker
+        el={element}
+        library={library}
+        onPick={(frame, mockup) => {
+          const next: ImageElement = { ...element, frame, mockup };
+          if (!mockup) delete next.mockup;
+          onChange(next);
+        }}
+      />
+    </div>
+  );
+  const floatTools = (() => {
+    if (!element && item && !typing) {
+      return (
         <>
-          <span className="crop-hint">
-            <Move size={13} /> Drag the card · handles resize · click inside to edit its text
-          </span>
-          <BoxControls el={item.el} onChange={item.onChange} />
-          <OpacityControl value={item.el.box?.opacity ?? 1} count={1} actions={actions} />
           {actions.items.length > 0 && <ItemControls key={actions.items[0]?.path} actions={actions} />}
-          <button
-            type="button"
-            className="tog"
-            onClick={actions.copy}
-            title="Copy the card (Ctrl+C), paste on a slide with the same kind of cards"
-          >
+          <button type="button" className="tog" onClick={actions.copy} title="Copy the card (Ctrl+C), paste on a slide with the same kind of cards">
             <Copy size={14} />
           </button>
+          {more}
         </>
-      )}
-
-      {element && locked && (
-        <div className="editbar-controls">
+      );
+    }
+    if (!element) return null;
+    if (locked) {
+      return (
+        <>
           <span className="lock-note">
             <Lock size={13} /> {element.lock === 'admin' ? 'Brand lock: only admins can change this' : 'Locked'}
           </span>
@@ -2516,234 +2734,225 @@ export function EditBar({
               <Unlock size={14} /> Unlock
             </button>
           )}
-        </div>
-      )}
-
-      {!locked && element && actions.multi.length > 0 && !typing && (
-        <GroupControls actions={actions} count={actions.multi.length + 1} />
-      )}
-
-      {!locked &&
-        element?.kind === 'text' &&
-        (typing ? (
-          <RichControls brand={brand} />
-        ) : (
-          <>
-            <TextControls el={element} onChange={onChange} palette={palette} />
-            <SpacingControls el={element} onChange={onChange} />
-            <TextEffects el={element} path={path} onChange={onChange} />
-          </>
-        ))}
-
-      {!locked && element?.kind === 'image' && cropping && (
-        <CropControls el={element} onChange={onChange} onDone={() => onCrop?.(false)} />
-      )}
-
-      {!locked && element?.kind === 'image' && element.qr && !cropping && <QrControls el={element} onChange={onChange} />}
-      {!locked && element?.kind === 'table' && !typing && <TableControls el={element} onChange={onChange} />}
-      {!locked && element?.kind === 'chart' && <ChartControls el={element} onChange={onChange} />}
-      {!locked && element?.kind === 'embed' && <EmbedControls el={element} onChange={onChange} />}
-
-      {!locked && element?.kind === 'image' && !element.qr && !cropping && (
-        <div className="editbar-controls">
-          <Pop
-            icon={uploading ? <Loader2 size={14} className="spin" /> : <ImageUp size={14} />}
-            label={uploading ? 'Uploading…' : element.src ? 'Replace' : 'Add picture'}
-            title="Upload a picture, pick a free photo or paste a link"
-            className="replace-pop"
-          >
-            <button type="button" className="tool-btn" onClick={() => fileRef.current?.click()} disabled={uploading}>
-              <ImageUp size={14} /> Upload from computer
-            </button>
-            <button type="button" className="tool-btn" onClick={() => setPhotosOpen(true)}>
-              <Camera size={14} /> Free photos (Unsplash)
-            </button>
-            <input
-              className="field"
-              placeholder="…or paste an image link"
-              defaultValue={element.src.startsWith('data:') ? '' : element.src}
-              key={element.src.slice(0, 64)}
-              onBlur={(e) =>
-                e.target.value !== element.src && e.target.value && onChange({ ...element, src: e.target.value, crop: undefined })
-              }
-              onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-              aria-label="Image link"
-            />
-            {element.src && (
-              <button
-                type="button"
-                className="tool-btn"
-                onClick={() => onChange({ ...element, src: '', crop: undefined })}
-              >
-                <Trash2 size={14} /> Remove the picture (keep the frame)
-              </button>
-            )}
-          </Pop>
-          <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} />
-          {photosOpen && (
-            <StockPhotoDialog
-              onClose={() => setPhotosOpen(false)}
-              onPick={(p) => onChange({ ...element, src: p.src, alt: p.alt, crop: undefined })}
-            />
-          )}
-          {element.src && (
-            <button
-              type="button"
-              className="tool-btn keep-label"
-              onClick={cutBg}
-              disabled={cutting !== null}
-              title={cutError ?? 'Remove the background (runs in your browser; the first time downloads the model)'}
-            >
-              {cutting !== null ? <Loader2 size={14} className="spin" /> : <Eraser size={14} />}{' '}
-              {cutting === 'download' ? 'Getting model…' : cutting ? 'Removing…' : cutError ? 'Retry' : 'Remove bg'}
-            </button>
-          )}
-          <MockupPicker el={element} library={library} onChange={onChange} />
-          {sceneOf(element.frame, element.mockup) && <MockupLookControls el={element} onChange={onChange} />}
-          <ScreenPictures el={element} onChange={onChange} />
-          <span className="flip-btns" role="group" aria-label="Flip">
-            <button
-              type="button"
-              className={cls('tog', element.flipX && 'on')}
-              onClick={() => onChange(flipped(element, 'x'))}
-              title="Flip horizontal (Shift+H)"
-              aria-pressed={!!element.flipX}
-            >
-              <FlipHorizontal2 size={15} />
-            </button>
-            <button
-              type="button"
-              className={cls('tog', element.flipY && 'on')}
-              onClick={() => onChange(flipped(element, 'y'))}
-              title="Flip vertical (Shift+V)"
-              aria-pressed={!!element.flipY}
-            >
-              <FlipVertical2 size={15} />
-            </button>
-          </span>
-          {element.src && onCrop && (
-            <button type="button" className="tool-btn" onClick={() => onCrop(true)} title="Crop: move and zoom the picture inside its frame">
-              <Crop size={14} /> Crop
-            </button>
-          )}
-          {element.src && <ImageAdjust el={element} onChange={onChange} />}
-        </div>
-      )}
-
-      {!locked &&
-        element?.kind === 'shape' &&
-        (typing ? (
-          <RichControls brand={brand} />
-        ) : (
-          <ShapeControls el={element} onChange={onChange} onUnclip={actions.unclip} />
-        ))}
-      {!locked && element?.kind === 'shape' && element.text?.value && !typing && (
-        <TextControls el={element.text} onChange={(t) => t.kind === 'text' && onChange({ ...element, text: t })} palette={palette} />
-      )}
-
-      {!locked && element?.kind === 'button' && (
-        <div className="editbar-controls">
-          <input
-            className="field"
-            key={`l-${element.label}`}
-            defaultValue={element.label}
-            aria-label="Button label"
-            onBlur={(e) => e.target.value !== element.label && onChange({ ...element, label: e.target.value })}
+          {more}
+        </>
+      );
+    }
+    return (
+      <>
+        {multi && !typing && <GroupControls actions={actions} count={actions.multi.length + 1} />}
+        {element.kind === 'text' && (typing ? <RichControls brand={brand} /> : <TextQuick el={element} onChange={onChange} />)}
+        {element.kind === 'image' && cropping && <CropControls el={element} onChange={onChange} onDone={() => onCrop?.(false)} />}
+        {element.kind === 'image' && element.qr && !cropping && <QrControls el={element} onChange={onChange} />}
+        {imageQuick}
+        {element.kind === 'table' && !typing && <TableControls el={element} onChange={onChange} />}
+        {element.kind === 'chart' && <ChartControls el={element} onChange={onChange} />}
+        {element.kind === 'embed' &&
+          (isPageElement(element) ? (
+            <PageControls el={element} onChange={onChange} library={library} />
+          ) : (
+            <EmbedControls el={element} onChange={onChange} />
+          ))}
+        {element.kind === 'shape' &&
+          (typing ? <RichControls brand={brand} /> : <ShapeControls el={element} onChange={onChange} onUnclip={actions.unclip} />)}
+        {shapeText && !typing && (
+          <TextQuick
+            el={shapeText}
+            onChange={(t) => t.kind === 'text' && element.kind === 'shape' && onChange({ ...element, text: t })}
           />
-          <input
-            className="field"
-            key={`h-${element.href}`}
-            defaultValue={element.href}
-            aria-label="Button link"
-            onBlur={(e) => e.target.value !== element.href && onChange({ ...element, href: e.target.value })}
-          />
-        </div>
-      )}
-
-      {!locked && element?.kind === 'icon' && (
-        <div className="editbar-controls">
-          <button
-            type="button"
-            className="tool-btn"
-            onClick={() => fileRef.current?.click()}
-            title="Upload a logo or icon (SVG or PNG)"
-            disabled={uploading}
-          >
-            {uploading ? <Loader2 size={15} className="spin" /> : <ImageUp size={15} />}{' '}
-            {uploading ? 'Uploading…' : 'Upload logo'}
-          </button>
-          <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} />
-          {element.src ? (
+        )}
+        {element.kind === 'icon' && (
+          <div className="editbar-controls">
             <button
               type="button"
               className="tool-btn"
-              onClick={() => onChange({ ...element, src: undefined })}
-              title="Use a built-in icon instead"
+              onClick={() => fileRef.current?.click()}
+              title="Upload a logo or icon (SVG or PNG)"
+              disabled={uploading}
             >
-              <Trash2 size={14} /> Use icon
+              {uploading ? <Loader2 size={15} className="spin" /> : <ImageUp size={15} />} {uploading ? 'Uploading…' : 'Upload logo'}
             </button>
-          ) : null}
-          <select
-            disabled={!!element.src}
-            className="field"
-            value={element.name}
-            onChange={(e) => onChange({ ...element, name: e.target.value as IconName })}
-            aria-label="Icon"
-          >
-            {ICON_NAMES.map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
-        </div>
-      )}
-
-      {!locked && element?.kind === 'lineart' && (
-        <div className="editbar-controls">
+            {element.src ? (
+              <button type="button" className="tool-btn" onClick={() => onChange({ ...element, src: undefined })} title="Use a built-in icon instead">
+                <Trash2 size={14} /> Use icon
+              </button>
+            ) : (
+              <select
+                className="field"
+                value={element.name}
+                onChange={(e) => onChange({ ...element, name: e.target.value as IconName })}
+                aria-label="Icon"
+              >
+                {ICON_NAMES.map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
+        {element.kind === 'lineart' && (
           <button type="button" className="tool-btn" onClick={() => onShowArt?.()} title="Pick or make a drawing (right panel)">
-            <PenLine size={14} /> {element.art ? element.art.name : LINEART_LABELS[element.name] ?? element.name}
+            <PenLine size={14} /> {element.art ? element.art.name : (LINEART_LABELS[element.name] ?? element.name)}
           </button>
-        </div>
-      )}
+        )}
+        {!typing && !cropping && (
+          <span className="float-acts">
+            {free ? (
+              <>
+                <button type="button" className="tog" onClick={actions.duplicateFree} title="Duplicate (Ctrl+D)">
+                  <CopyPlus size={14} />
+                </button>
+                <button type="button" className="tog" onClick={actions.removeFree} title="Delete (Del)">
+                  <Trash2 size={14} />
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className={cls('tog', element.hidden && 'on')}
+                onClick={() => actions.setHidden(!element.hidden)}
+                title={element.hidden ? 'Show it again' : 'Delete (Del): bring it back from Layers or with Ctrl+Z'}
+              >
+                {element.hidden ? <Eye size={14} /> : <Trash2 size={14} />}
+              </button>
+            )}
+          </span>
+        )}
+        {!cropping && more}
+      </>
+    );
+  })();
 
-      {!locked && element && !typing && <BoxControls el={element} onChange={onChange} />}
-      {!locked && element && !typing && (
+  // ---------- right panel: everything else for the selection ----------
+  const paneTools = (() => {
+    if (!element && background) return <BackgroundControls bg={background} brand={brandColor} />;
+    if (!element && item) {
+      return (
+        <>
+          <p className="sel-hint">Drag the card · handles resize · click inside to edit its text</p>
+          <BoxControls el={item.el} onChange={item.onChange} />
+          <OpacityControl value={item.el.box?.opacity ?? 1} count={1} actions={actions} />
+        </>
+      );
+    }
+    if (!element) return null;
+    if (locked) return <MoreControls el={element} onChange={onChange} actions={actions} />;
+    const textEl = element.kind === 'text' ? element : shapeText;
+    const setText = (t: DeckElement) =>
+      element.kind === 'text' ? onChange(t) : t.kind === 'text' && element.kind === 'shape' && onChange({ ...element, text: t });
+    return (
+      <>
+        {textEl && (
+          <InlineGroup icon={<Type size={14} />} name="Text">
+            <TextControls el={textEl} onChange={setText} palette={palette} />
+          </InlineGroup>
+        )}
+        {element.kind === 'text' && <SpacingControls el={element} onChange={onChange} />}
+        {element.kind === 'text' && <TextEffects el={element} path={path} onChange={onChange} />}
+        {element.kind === 'image' && !element.qr && (
+          <>
+            <InlineGroup icon={<FlipHorizontal2 size={14} />} name="Flip">
+              <span className="flip-btns" role="group" aria-label="Flip">
+                <button
+                  type="button"
+                  className={cls('tog', element.flipX && 'on')}
+                  onClick={() => onChange(flipped(element, 'x'))}
+                  title="Flip horizontal (Shift+H)"
+                  aria-pressed={!!element.flipX}
+                >
+                  <FlipHorizontal2 size={15} /> Horizontal
+                </button>
+                <button
+                  type="button"
+                  className={cls('tog', element.flipY && 'on')}
+                  onClick={() => onChange(flipped(element, 'y'))}
+                  title="Flip vertical (Shift+V)"
+                  aria-pressed={!!element.flipY}
+                >
+                  <FlipVertical2 size={15} /> Vertical
+                </button>
+              </span>
+            </InlineGroup>
+            {sceneOf(element.frame, element.mockup) && <MockupLookControls el={element} onChange={onChange} />}
+            <ScreenPictures el={element} onChange={onChange} />
+            {element.src && <ImageAdjust el={element} onChange={onChange} />}
+          </>
+        )}
+        {element.kind === 'embed' && isPageElement(element) && (
+          <InlineGroup icon={<Play size={14} />} name="When presenting">
+            <PageSettings el={element} onChange={onChange} />
+          </InlineGroup>
+        )}
+        {element.kind === 'button' && (
+          <InlineGroup icon={<Link2 size={14} />} name="Button">
+            <input
+              className="field"
+              key={`l-${element.label}`}
+              defaultValue={element.label}
+              aria-label="Button label"
+              placeholder="Label"
+              onBlur={(e) => e.target.value !== element.label && onChange({ ...element, label: e.target.value })}
+            />
+            <input
+              className="field"
+              key={`h-${element.href}`}
+              defaultValue={element.href}
+              aria-label="Button link"
+              placeholder="https://…"
+              onBlur={(e) => e.target.value !== element.href && onChange({ ...element, href: e.target.value })}
+            />
+          </InlineGroup>
+        )}
+        {actions.items.length > 0 && !free && (
+          <InlineGroup icon={<Layers size={14} />} name="Card it sits in">
+            <ItemControls key={actions.items[0]?.path} actions={actions} />
+          </InlineGroup>
+        )}
+        <BoxControls el={element} onChange={onChange} />
         <OpacityControl value={element.box?.opacity ?? 1} count={actions.multi.length + 1} actions={actions} />
+        <AnimateControls el={element} onChange={onChange} nextStep={actions.nextStep} />
+        <MoreControls el={element} onChange={onChange} actions={actions} />
+      </>
+    );
+  })();
+
+  return (
+    <div className={cls('editbar editbar-top', unfold && 'is-unfolded')} ref={barRef} onMouseDown={(e) => e.stopPropagation()}>
+      <div className="editbar-target">{what && <span className="chip" title={path ?? undefined}>{what}</span>}</div>
+
+      {!typing && !cropping && <InsertMenu actions={actions} />}
+      {!typing && !cropping && <LayersPop actions={actions} selected={path} />}
+
+      {/* Shared by the floating bar and the panel: the file input and the photo picker. */}
+      <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} />
+      {photosOpen && element?.kind === 'image' && (
+        <StockPhotoDialog
+          onClose={() => setPhotosOpen(false)}
+          onPick={(p) => onChange({ ...element, src: p.src, alt: p.alt, crop: undefined })}
+        />
       )}
 
-      {!locked && element && !typing && !cropping && actions.items.length > 0 && !actions.free && (
-        <ItemControls key={actions.items[0]?.path} actions={actions} />
+      {floatTools && (
+        <FloatBar slideRef={slideRef} path={path}>
+          {floatTools}
+        </FloatBar>
       )}
-
-      {!locked && element && !typing && !cropping && (
-        <div className="editbar-controls">
-          {actions.free ? (
-            <>
-              <button type="button" className="tog" onClick={actions.duplicateFree} title="Duplicate (Ctrl+D)">
-                <CopyPlus size={14} />
-              </button>
-              <button type="button" className="tog" onClick={actions.removeFree} title="Delete (Del)">
-                <Trash2 size={14} />
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className={cls('tog', element.hidden && 'on')}
-              onClick={() => actions.setHidden(!element.hidden)}
-              title={element.hidden ? 'Show it again' : 'Delete (Del): bring it back from Layers or with Ctrl+Z'}
-            >
-              {element.hidden ? <Eye size={14} /> : <Trash2 size={14} />}
-            </button>
-          )}
-          <AnimateControls el={element} onChange={onChange} nextStep={actions.nextStep} />
-          <MoreControls el={element} onChange={onChange} actions={actions} />
-        </div>
-      )}
-      {locked && element && !typing && (
-        <div className="editbar-controls">
-          <MoreControls el={element} onChange={onChange} actions={actions} />
-        </div>
-      )}
+      {panelSlot &&
+        paneTools &&
+        createPortal(
+          <section className="psec is-static sel-pane" data-setting="selection" aria-label="Selected">
+            <header className="psec-head">
+              <span className="psec-title">
+                <b>Selected</b>
+                <small>{multi ? `${actions.multi.length + 1} items` : what}</small>
+              </span>
+            </header>
+            <div className="psec-body">
+              <PopInline.Provider value>{paneTools}</PopInline.Provider>
+            </div>
+          </section>,
+          panelSlot,
+        )}
 
       <button
         type="button"
@@ -2773,24 +2982,10 @@ export function EditBar({
             <Ruler size={14} />
           </button>
         )}
-        <button
-          type="button"
-          className="tog"
-          onClick={onUndo}
-          disabled={!canUndo}
-          title="Undo (Ctrl+Z)"
-          aria-label="Undo"
-        >
+        <button type="button" className="tog" onClick={onUndo} disabled={!canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">
           <Undo2 size={14} />
         </button>
-        <button
-          type="button"
-          className="tog"
-          onClick={onRedo}
-          disabled={!canRedo}
-          title="Redo (Ctrl+Shift+Z)"
-          aria-label="Redo"
-        >
+        <button type="button" className="tog" onClick={onRedo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
           <Redo2 size={14} />
         </button>
       </div>

@@ -224,6 +224,59 @@ export class ScreenshotService implements OnModuleDestroy {
     });
   }
 
+  /**
+   * A still of a page at a given size (a prototype's or page's preview on a slide). Every request is checked
+   * against private addresses, not only navigations. `own`: an origin answered by `serve` instead of the network
+   * (an uploaded design, read from storage); `settle`: extra time for pages that draw late (Figma).
+   */
+  still(
+    rawUrl: string,
+    size: { width: number; height: number },
+    opts: { own?: string; serve?: (file: string) => Promise<{ body: Buffer; type: string } | null>; settle?: number } = {},
+  ): Promise<Buffer> {
+    return this.slot(async () => {
+      const own = opts.own;
+      if (!own) await assertPublicUrl(rawUrl);
+      const browser = await this.getBrowser();
+      const context = await browser.newContext({
+        viewport: size,
+        deviceScaleFactor: size.width < 600 ? 2 : 1,
+        userAgent:
+          'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
+      });
+      const checked = new Map<string, Promise<boolean>>();
+      const allowed = (u: string) => {
+        const host = new URL(u).host;
+        if (!checked.has(host)) checked.set(host, assertPublicUrl(u).then(() => true, () => false));
+        return checked.get(host)!;
+      };
+      try {
+        const page = await context.newPage();
+        await page.route('**/*', async (route) => {
+          const u = route.request().url();
+          if (own && u.startsWith(own) && opts.serve) {
+            const f = await opts.serve(decodeURIComponent(u.slice(own.length).split(/[?#]/)[0])).catch(() => null);
+            return f ? route.fulfill({ status: 200, body: f.body, contentType: f.type }) : route.fulfill({ status: 404, body: '' });
+          }
+          if (/^(data|blob):/.test(u)) return route.continue();
+          if (!/^https?:/.test(u) || !(await allowed(u))) return route.abort('blockedbyclient');
+          return route.continue();
+        });
+        const url = own ? own + rawUrl : rawUrl;
+        try {
+          await page.goto(url, { waitUntil: 'load', timeout: 30000 });
+        } catch (err) {
+          if (!(err instanceof Error && err.name === 'TimeoutError')) throw friendlyNavError(err, new URL(url));
+        }
+        await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => undefined);
+        await page.waitForTimeout(opts.settle ?? 800);
+        return await page.screenshot({ type: 'jpeg', quality: 82 });
+      } finally {
+        await context.close().catch(() => undefined);
+      }
+    });
+  }
+
   /** Read a page for research: visible text, description, brand colour, logo and an "about" link. */
   read(rawUrl: string): Promise<PageRead> {
     return this.withPage(rawUrl, async (page) => {

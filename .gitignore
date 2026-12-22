@@ -5,6 +5,8 @@ dist
 .env.local
 apps/api/data/decks/*.json
 !apps/api/data/decks/.gitkeep
+apps/api/data/decks/versions/
+apps/api/data/sites/
 *.tsbuildinfo
 apps/api/.test-dist
 .next-test

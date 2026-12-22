@@ -11,6 +11,7 @@ import { WorksModule } from './works/works.module';
 import { MockupsModule } from './mockups/mockups.module';
 import { AuthModule } from './auth/auth.module';
 import { CollabModule } from './collab/collab.module';
+import { SitesModule } from './sites/sites.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { CollabModule } from './collab/collab.module';
     WorksModule,
     MockupsModule,
     CollabModule,
+    SitesModule,
   ],
 })
 export class AppModule {}

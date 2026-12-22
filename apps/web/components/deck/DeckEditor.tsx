@@ -26,7 +26,7 @@ import { usePresentMode } from './editor/usePresentMode';
 import { useDeckExport } from './editor/useDeckExport';
 import { useSlideOps } from './editor/useSlideOps';
 import { usePhone } from './editor/usePhone';
-import { flashSetting, isTyping } from './editor/reveal';
+import { flashSetting, isTyping, showSection } from './editor/reveal';
 import { editorSearchItems } from './editor/searchItems';
 import { SaveState } from './editor/SaveState';
 import { TopBar } from './editor/TopBar';
@@ -64,6 +64,8 @@ export function DeckEditor({ deckId }: { deckId: string }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [regenOpen, setRegenOpen] = useState(false);
+  /** The right panel's slot for the selection's settings (EditBar portals them there). */
+  const [selSlot, setSelSlot] = useState<HTMLElement | null>(null);
   const comments = useComments(deckId, commentsOn);
   const openComments = (comments.items ?? []).filter((c) => !c.parentId && !c.resolved).length;
   const [adding, setAdding] = useState(false);
@@ -302,6 +304,11 @@ export function DeckEditor({ deckId }: { deckId: string }) {
           onArtSelect={setArtSel}
           onShowArt={() => reveal({ slide: true, setting: 'line-art' }, false)}
           onBackgroundSelect={() => reveal({ slide: true, setting: 'scene' }, false)}
+          panelSlot={selSlot}
+          onMoreSettings={() => {
+            reveal({ slide: true }, false);
+            showSection('.inspector', '.sel-pane');
+          }}
         />
       )}
     </div>
@@ -426,6 +433,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
             onDelete={() => ops.deleteSlide(current.id)}
             onClose={() => setRightOpen(false)}
             art={artSel}
+            selSlot={setSelSlot}
           />
         )}
       </main>

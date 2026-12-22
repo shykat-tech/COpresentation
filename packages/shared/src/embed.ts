@@ -1,5 +1,8 @@
 /** What a pasted link becomes on a slide (Insert → Video / embed). */
-export type EmbedProvider = 'youtube' | 'vimeo' | 'loom' | 'figma' | 'video' | 'web';
+import type { EmbedElement } from './deck';
+import { sceneOf } from './mockups';
+
+export type EmbedProvider = 'youtube' | 'vimeo' | 'loom' | 'figma' | 'video' | 'web' | 'site';
 
 export interface EmbedInfo {
   provider: EmbedProvider;
@@ -17,10 +20,14 @@ const LABEL: Record<EmbedProvider, string> = {
   figma: 'Figma',
   video: 'Video',
   web: 'Web page',
+  site: 'HTML design',
 };
 
 /** Reads a link; null when it isn't an http(s) address. Autoplay is muted (browsers only allow that). */
-export function embedInfo(url: string, opts: { autoplay?: boolean; loop?: boolean } = {}): EmbedInfo | null {
+export function embedInfo(
+  url: string,
+  opts: { autoplay?: boolean; loop?: boolean; /** Figma prototypes without Figma's own toolbar (in a device). */ bare?: boolean } = {},
+): EmbedInfo | null {
   let u: URL;
   try {
     u = new URL(url.trim());
@@ -68,12 +75,52 @@ export function embedInfo(url: string, opts: { autoplay?: boolean; loop?: boolea
   }
 
   // Figma files, designs and prototypes
-  if (host.endsWith('figma.com') && /^\/(file|design|proto|board|slides)\//.test(u.pathname))
+  if (host.endsWith('figma.com') && /^\/(file|design|proto|board|slides)\//.test(u.pathname)) {
+    if (opts.bare && u.pathname.startsWith('/proto/')) {
+      if (!u.searchParams.has('hide-ui')) u.searchParams.set('hide-ui', '1');
+      if (!u.searchParams.has('scaling')) u.searchParams.set('scaling', 'scale-down-width');
+    }
     return out('figma', `https://www.figma.com/embed?embed_host=copresentation&url=${encodeURIComponent(u.href)}`);
+  }
 
   // A video file
   if (/\.(mp4|webm|mov|m4v|ogv)$/i.test(u.pathname)) return out('video', u.href);
 
   // Any other page (some sites refuse to be shown inside another page)
   return out('web', u.href);
+}
+
+// ---------- pages and prototypes ----------
+
+/** Pages, Figma and uploaded designs: shown in a device, as a picture until the audience tries them. */
+export const isPage = (provider: EmbedProvider | undefined): boolean =>
+  provider === 'figma' || provider === 'web' || provider === 'site';
+
+/** A page element (shown as a page, not a video): an upload, a page / Figma link, or one in a device waiting for its page. */
+export const isPageElement = (el: EmbedElement): boolean =>
+  !!el.site || (!!el.frame && el.frame !== 'none') || isPage(embedInfo(el.url)?.provider);
+
+/** Where an uploaded design's files are served (the API's base, e.g. https://…/api). */
+export const siteSrc = (apiBase: string, site: NonNullable<EmbedElement['site']>): string =>
+  `${apiBase.replace(/\/$/, '')}/sites/${encodeURIComponent(site.id)}/${site.entry.split('/').map(encodeURIComponent).join('/')}`;
+
+/** What an embed element shows: its uploaded design (served from `apiBase`) or its link. */
+export function embedOf(el: EmbedElement, apiBase: string): EmbedInfo | null {
+  if (el.site) return { provider: 'site', src: siteSrc(apiBase, el.site), label: LABEL.site };
+  return embedInfo(el.url, { autoplay: el.autoplay, loop: el.loop, bare: !!el.frame && el.frame !== 'none' });
+}
+
+/** Page width per device, px: a page is laid out this wide and scaled into its screen. */
+const VIEWPORT: Record<string, number> = { phone: 390, watch: 198, tablet: 820, laptop: 1440, desktop: 1440, browser: 1440, other: 1440, none: 1440 };
+
+/**
+ * The width a page is laid out at in this element's device, px; null = the screen's own size (Figma scales
+ * its prototypes to fit by itself).
+ */
+export function pageViewport(el: EmbedElement, provider: EmbedProvider | undefined): number | null {
+  if (el.viewport) return el.viewport;
+  if (provider === 'figma') return null;
+  const frame = el.frame ?? 'none';
+  const scene = sceneOf(frame, el.mockup);
+  return VIEWPORT[scene ? scene.device : frame] ?? 1440;
 }

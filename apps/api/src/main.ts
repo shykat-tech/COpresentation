@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import 'dotenv/config';
-import { json } from 'express';
+import { json, raw } from 'express';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ClaudeErrorFilter } from './ai/claude-errors';
@@ -9,6 +9,8 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   // Image uploads arrive as base64 data URLs (and older decks still embed them).
   app.use(json({ limit: '25mb' }));
+  // Uploaded HTML designs (a .zip or one .html) arrive as raw bytes (SitesController.upload).
+  app.use('/api/sites', raw({ type: 'application/octet-stream', limit: '28mb' }));
   app.enableCors({ origin: (process.env.WEB_ORIGIN ?? 'http://localhost:3000').split(',') });
   app.setGlobalPrefix('api');
   // Claude API failures (no credits, bad key, overloaded…) answer in plain words, not "Internal server error".

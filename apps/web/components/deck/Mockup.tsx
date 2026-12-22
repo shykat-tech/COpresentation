@@ -70,7 +70,10 @@ export function Mockup({
   flipX,
   flipY,
   screens: pictures,
+  content,
 }: {
+  /** What the (first) screen shows instead of the picture: a live page (PageEmbed). */
+  content?: React.ReactNode;
   frame: MockupFrame;
   src: string;
   alt: string;
@@ -88,7 +91,9 @@ export function Mockup({
   screens?: ScreenPicture[];
 }) {
   const look = fxProps(fx);
-  const screen = src ? (
+  const screen = content ? (
+    content
+  ) : src ? (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={src} alt={alt} className="mock-img" loading="lazy" style={cropStyle(crop)} />
@@ -117,7 +122,9 @@ export function Mockup({
   if (scene)
     return (
       <SceneMockup scene={scene} look={sceneLook} flipX={flipX} flipY={flipY} extra={extra} className={[ 'mock mock-scene', look.className].filter(Boolean).join(' ')} style={look.style}>
-        {src ? (
+        {content ? (
+          content
+        ) : src ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={src} alt={alt} className="mock-img" loading="lazy" style={cropStyle(crop)} />
@@ -130,7 +137,7 @@ export function Mockup({
     );
 
   // No picture yet, no device frame: a plain empty box, like an input waiting for a picture.
-  if (frame === 'none' && !src)
+  if (frame === 'none' && !src && !content)
     return (
       <div className={['mock mock-none mock-empty', flip].filter(Boolean).join(' ')}>
         <span className="img-empty">
