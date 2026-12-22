@@ -42,6 +42,7 @@ export const FONTS: FontDef[] = [
   { id: 'fraunces', label: 'Fraunces', family: "'Fraunces Variable', Georgia, serif", group: 'Serif' },
   { id: 'lora', label: 'Lora', family: "'Lora Variable', Georgia, serif", group: 'Serif' },
   { id: 'instrument-serif', label: 'Instrument Serif', family: "'Instrument Serif', Georgia, serif", group: 'Serif' },
+  { id: 'archivo', label: 'Archivo', family: "'Archivo Variable', system-ui, sans-serif", group: 'Display' },
   { id: 'syne', label: 'Syne', family: "'Syne Variable', system-ui, sans-serif", group: 'Display' },
   { id: 'unbounded', label: 'Unbounded', family: "'Unbounded Variable', system-ui, sans-serif", group: 'Display' },
   { id: 'bebas-neue', label: 'Bebas Neue', family: "'Bebas Neue', Impact, sans-serif", group: 'Display' },

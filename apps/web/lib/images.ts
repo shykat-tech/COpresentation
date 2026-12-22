@@ -17,7 +17,7 @@ function readDataUrl(file: Blob): Promise<string> {
  */
 export async function prepareImage(file: File): Promise<string> {
   const original = await readDataUrl(file);
-  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return original;
+  if (!/^image\/(png|jpeg|webp|avif)$/.test(file.type)) return original;
   const img = new Image();
   img.src = original;
   await img.decode();

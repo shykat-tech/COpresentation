@@ -318,6 +318,8 @@ export function deckSummary(input: Deck): DeckSummary {
     ...(deck.createdById ? { createdById: deck.createdById } : {}),
     createdVia: deck.createdVia,
     updatedAt: deck.updatedAt,
+    ...(deck.template ? { template: deck.template } : {}),
+    ...(deck.templateId ? { templateId: deck.templateId } : {}),
     // Custom scene code stays out: dashboard cards draw scenes as CSS stills.
     theme: summaryTheme(deck.theme),
     settings: deck.settings,

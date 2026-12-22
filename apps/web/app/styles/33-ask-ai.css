@@ -446,3 +446,128 @@
   padding: 8px;
   opacity: 1;
 }
+
+/* ---- Ask AI at work on LIGHT slides: the near-white glows vanish on a pale page, so use the AI color, deeper ---- */
+.stage-frame:has(.slide.tone-light) .ask-ai-dock {
+  --ai-c: 112 80 245;
+}
+.stage-frame:has(.slide.tone-light) .ask-ai-glow {
+  filter: blur(8px);
+}
+.slide.tone-light .is-ai-working {
+  animation-name: ai-glow-light;
+}
+.slide.tone-light .is-ai-done {
+  animation-name: ai-afterglow-light;
+}
+@keyframes ai-glow-light {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1.5px rgb(112 80 245 / 0.55),
+      0 0 18px 2px rgb(112 80 245 / 0.22);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1.5px rgb(112 80 245 / 0.9),
+      0 0 30px 6px rgb(112 80 245 / 0.35);
+  }
+}
+@keyframes ai-afterglow-light {
+  from {
+    box-shadow:
+      0 0 0 1.5px rgb(112 80 245 / 0.9),
+      0 0 30px 8px rgb(112 80 245 / 0.4);
+  }
+  to {
+    box-shadow:
+      0 0 0 1.5px rgb(112 80 245 / 0),
+      0 0 30px 8px rgb(112 80 245 / 0);
+  }
+}
+/* the whole slide while Ask AI reworks it: a violet frame breathing, and a soft band of light crossing the page */
+.slide.tone-light.ai-slide-working::after {
+  animation: ai-slide-glow-light 1.8s ease-in-out infinite;
+}
+@keyframes ai-slide-glow-light {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 0 2px rgb(112 80 245 / 0.45),
+      inset 0 0 60px 6px rgb(112 80 245 / 0.12);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 2px rgb(112 80 245 / 0.85),
+      inset 0 0 90px 12px rgb(112 80 245 / 0.22);
+  }
+}
+.slide.ai-slide-working::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 29;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 30%,
+    rgb(var(--ai-sweep, 225 230 240) / 0.16) 45%,
+    rgb(var(--ai-sweep, 225 230 240) / 0.26) 50%,
+    rgb(var(--ai-sweep, 225 230 240) / 0.16) 55%,
+    transparent 70%
+  );
+  background-size: 250% 100%;
+  animation: ai-sweep 2.2s linear infinite;
+}
+.slide.tone-light.ai-slide-working::before {
+  --ai-sweep: 112 80 245;
+}
+.slide.tone-light.ai-slide-working::before {
+  background: linear-gradient(
+    105deg,
+    transparent 30%,
+    rgb(112 80 245 / 0.07) 45%,
+    rgb(112 80 245 / 0.13) 50%,
+    rgb(112 80 245 / 0.07) 55%,
+    transparent 70%
+  );
+  background-size: 250% 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .slide.ai-slide-working::before {
+    display: none;
+  }
+  .slide.tone-light.ai-slide-working::after {
+    animation: none;
+    box-shadow: inset 0 0 0 2px rgb(112 80 245 / 0.8), inset 0 0 70px 8px rgb(112 80 245 / 0.18);
+  }
+}
+/* light slides: the whole ring faintly there, a longer and stronger head, a tighter glow under it */
+.stage-frame:has(.slide.tone-light) .ask-ai-dock .ask-ai::after {
+  background:
+    conic-gradient(
+      from var(--ai-angle),
+      rgb(var(--ai-c) / 0) 0deg,
+      rgb(var(--ai-c) / 0) 150deg,
+      rgb(var(--ai-c) / 0.5) 270deg,
+      rgb(var(--ai-c) / 1) 352deg,
+      rgb(var(--ai-c) / 0) 360deg
+    ),
+    linear-gradient(rgb(var(--ai-c) / 0.4), rgb(var(--ai-c) / 0.4));
+}
+.stage-frame:has(.slide.tone-light) .ask-ai-glow {
+  filter: blur(6px);
+}
+.stage-frame:has(.slide.tone-light) .ask-ai-glow > i {
+  inset: -3px;
+  padding: 6px;
+  background: conic-gradient(
+    from var(--ai-angle),
+    rgb(var(--ai-c) / 0) 0deg,
+    rgb(var(--ai-c) / 0) 170deg,
+    rgb(var(--ai-c) / 0.6) 280deg,
+    rgb(var(--ai-c) / 1) 352deg,
+    rgb(var(--ai-c) / 0) 360deg
+  );
+}

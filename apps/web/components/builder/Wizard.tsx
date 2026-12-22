@@ -4,15 +4,26 @@ import Link from 'next/link';
 import { Switch } from '@/components/controls';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, CircleAlert, ImageUp, Loader2, Search, Sparkles, Trash2, Wand2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CircleAlert, ImageUp, LayoutTemplate, Loader2, Search, Sparkles, Trash2, Wand2 } from 'lucide-react';
 import type { BuilderInput, ClientResearch, Relationship, ResearchDepth, ServiceLine } from '@pm-deck/shared';
 import { api, type ReferenceFacets } from '@/lib/api';
 import { merged, STARTER } from '@/components/library/parts';
 import { JobSteps, ResearchEditor } from './parts';
 import { useJob } from './useJob';
 import { RichText } from '../app/RichText';
+import { TemplatePicker } from '../templates/TemplatePreview';
+import { BriefFiles } from './BriefFiles';
+import { useTemplates } from '@/lib/templates';
 
 const STEPS = ['Client', 'Research', 'Brief', 'Generate'] as const;
+
+/** Quick starts for "Claude designs it". */
+const DESIGN_IDEAS = [
+  'Calm and premium: light pages, serif headings',
+  'Bold and young: big type, dark pages',
+  'Clean corporate: crisp, lots of white space',
+  'Warm and friendly: soft colors, rounded cards',
+];
 
 const DEPTHS: { id: ResearchDepth; name: string; time: string; desc: string }[] = [
   { id: 'quick', name: 'Quick', time: '~30 s', desc: 'Reads the client’s website (home and about pages).' },
@@ -30,6 +41,8 @@ interface State {
   step: number;
   input: BuilderInput;
   depth: ResearchDepth;
+  /** What the PM wants the research to look into (optional). */
+  researchContext: string;
   research: ClientResearch | null;
   researchJob: string | null;
   generateJob: string | null;
@@ -46,6 +59,7 @@ const EMPTY: State = {
     notes: '',
   },
   depth: 'focused',
+  researchContext: '',
   research: null,
   researchJob: null,
   generateJob: null,
@@ -69,7 +83,11 @@ export function Wizard() {
   useEffect(() => {
     try {
       const saved = sessionStorage.getItem(KEY);
-      if (saved) setS({ ...EMPTY, ...(JSON.parse(saved) as State) });
+      let next: State = saved ? { ...EMPTY, ...(JSON.parse(saved) as State) } : EMPTY;
+      // Templates → "New deck": that template's design.
+      const tpl = new URLSearchParams(window.location.search).get('template');
+      if (tpl) next = { ...next, input: { ...next.input, templateId: tpl } };
+      setS(next);
     } catch {
       /* ignore */
     }
@@ -85,6 +103,7 @@ export function Wizard() {
 
   const research = useJob(s.researchJob);
   const generate = useJob(s.generateJob);
+  const { templates } = useTemplates();
 
   useEffect(() => {
     if (research.job?.status === 'done' && research.job.research && !s.research) set({ research: research.job.research });
@@ -146,7 +165,7 @@ export function Wizard() {
     setError(null);
     set({ research: null, researchJob: null });
     try {
-      const job = await api.startResearch(s.input.client, s.depth);
+      const job = await api.startResearch(s.input.client, s.depth, s.researchContext.trim() || undefined);
       set({ researchJob: job.id });
     } catch (err) {
       setError((err as Error).message);
@@ -157,7 +176,14 @@ export function Wizard() {
     setError(null);
     try {
       const job = await api.startGenerate(
-        { ...s.input, brandColor: s.input.brandColor || undefined },
+        // Always a template: the house one may have been refined since the sample deck was written.
+        // "Claude designs it": the house template's slides, then Claude's look over them.
+        {
+          ...s.input,
+          brandColor: s.input.brandColor || undefined,
+          templateId: s.input.design === 'ai' ? 'codesign-template' : (s.input.templateId ?? 'codesign-template'),
+          designHint: s.input.design === 'ai' ? s.input.designHint?.trim() || undefined : undefined,
+        },
         s.research,
       );
       set({ generateJob: job.id });
@@ -181,6 +207,8 @@ export function Wizard() {
   if (!loaded) return <div className="loading">Loading…</div>;
 
   const researching = research.job?.status === 'running';
+  const templateId = s.input.templateId ?? 'codesign-template';
+  const templateName = templates?.find((t) => t.id === templateId)?.title ?? 'COdesign';
   const generating = generate.job?.status === 'running' || (s.generateJob && !generate.job && !generate.error);
   const industries = merged(facets?.industries, STARTER.industries);
 
@@ -290,18 +318,26 @@ export function Wizard() {
               </span>
               <div className="logo-pick">
                 {s.input.client.logo ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={s.input.client.logo} alt={`${s.input.client.name || 'Client'} logo`} className="logo-preview" />
+                  <div className="logo-stage">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={s.input.client.logo} alt={`${s.input.client.name || 'Client'} logo`} className="logo-preview" />
+                  </div>
                 ) : (
-                  <span className="logo-preview is-empty">No logo</span>
-                )}
-                <button type="button" className="tool-btn" onClick={() => logoRef.current?.click()} disabled={logoBusy}>
-                  {logoBusy ? <Loader2 size={14} className="spin" /> : <ImageUp size={14} />} {s.input.client.logo ? 'Replace' : 'Upload'}
-                </button>
-                {s.input.client.logo && (
-                  <button type="button" className="tool-btn" onClick={() => setClient({ logo: undefined })} aria-label="Remove logo">
-                    <Trash2 size={14} />
+                  <button type="button" className="logo-stage is-empty" onClick={() => logoRef.current?.click()} disabled={logoBusy}>
+                    {logoBusy ? <Loader2 size={18} className="spin" /> : <ImageUp size={18} />}
+                    <span>{logoBusy ? 'Uploading…' : 'Upload logo'}</span>
+                    <small>PNG, SVG or WebP, transparent works best</small>
                   </button>
+                )}
+                {s.input.client.logo && (
+                  <div className="logo-acts">
+                    <button type="button" className="tool-btn" onClick={() => logoRef.current?.click()} disabled={logoBusy}>
+                      {logoBusy ? <Loader2 size={14} className="spin" /> : <ImageUp size={14} />} Replace
+                    </button>
+                    <button type="button" className="tool-btn" onClick={() => setClient({ logo: undefined })} aria-label="Remove logo">
+                      <Trash2 size={14} /> Remove
+                    </button>
+                  </div>
                 )}
                 <input ref={logoRef} type="file" accept="image/*" hidden onChange={(e) => uploadLogo(e.target.files?.[0])} />
               </div>
@@ -357,6 +393,22 @@ export function Wizard() {
               </button>
             ))}
           </div>
+          <label className="research-context">
+            <span className="field-label">
+              What should Claude look into? <em>optional · used while researching, and kept with the research</em>
+            </span>
+            <textarea
+              className="field"
+              rows={3}
+              value={s.researchContext}
+              onChange={(e) => set({ researchContext: e.target.value })}
+              disabled={researching}
+              maxLength={2000}
+              placeholder={`e.g. “They plan an online store next year: look at local e-commerce rivals.” · “Focus on ${
+                s.input.client.name || 'their'
+              }’s real-estate business, not the rest.” · “We met their marketing head; they find the current site slow.”`}
+            />
+          </label>
           {!s.input.client.website && <p className="fine-note">No website given: research uses web search only.</p>}
           <div className="wizard-actions">
             <button type="button" className="save-btn" onClick={runResearch} disabled={researching || (!s.input.client.website && s.depth === 'quick')}>
@@ -393,6 +445,13 @@ export function Wizard() {
             The brief
           </h2>
           <div className="wizard-grid">
+            <div className="wide">
+              Files from the client <em>the forms they filled in and sent back, RFPs, requirement sheets (optional)</em>
+              <BriefFiles
+                files={s.input.files ?? []}
+                onChange={(fn) => setS((x) => ({ ...x, input: { ...x.input, files: fn(x.input.files ?? []) } }))}
+              />
+            </div>
             <div className="wide">
               From the client <em>paste their email, RFP or requirements (optional)</em>
               <RichText
@@ -453,7 +512,72 @@ export function Wizard() {
               <dt>Brief</dt>
               <dd>{s.input.brief ? `${s.input.brief.slice(0, 90)}${s.input.brief.length > 90 ? '…' : ''}` : 'None'}</dd>
             </div>
+            <div>
+              <dt>Files</dt>
+              <dd>
+                {s.input.files?.length
+                  ? s.input.files.map((f) => f.name).join(', ')
+                  : 'None'}
+              </dd>
+            </div>
           </dl>
+          <h3 className="wizard-sub">Design</h3>
+          <div className="choice-row two design-choice" role="radiogroup" aria-label="Design">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={s.input.design !== 'ai'}
+              className={s.input.design !== 'ai' ? 'choice on' : 'choice'}
+              onClick={() => setInput({ design: 'template' })}
+              disabled={Boolean(generating)}
+            >
+              <strong>
+                <LayoutTemplate size={15} /> From a template
+              </strong>
+              <span>
+                Every slide type takes the template’s design.{' '}
+                {s.input.design !== 'ai' && <b className="choice-pick">Using: {templateName}</b>}
+              </span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={s.input.design === 'ai'}
+              className={s.input.design === 'ai' ? 'choice on' : 'choice'}
+              onClick={() => setInput({ design: 'ai' })}
+              disabled={Boolean(generating)}
+            >
+              <strong>
+                <Sparkles size={15} /> No template: Claude designs it
+              </strong>
+              <span>A look of its own for this client: fonts, page colors, cards, rhythm, transitions. Their brand color stays.</span>
+            </button>
+          </div>
+          {s.input.design === 'ai' ? (
+            <label className="design-hint">
+              <span className="field-label">
+                Any wishes for the look? <em>optional · otherwise Claude picks what suits the client</em>
+              </span>
+              <textarea
+                className="field"
+                rows={2}
+                maxLength={1000}
+                value={s.input.designHint ?? ''}
+                onChange={(e) => setInput({ designHint: e.target.value })}
+                disabled={Boolean(generating)}
+                placeholder="e.g. “Calm and premium, light pages, serif headings.” · “Bold and young: big type, dark pages.”"
+              />
+              <span className="design-ideas">
+                {DESIGN_IDEAS.map((idea) => (
+                  <button key={idea} type="button" className="chip-btn" onClick={() => setInput({ designHint: idea })} disabled={Boolean(generating)}>
+                    {idea}
+                  </button>
+                ))}
+              </span>
+            </label>
+          ) : (
+            <TemplatePicker value={s.input.templateId ?? 'codesign-template'} onChange={(id) => setInput({ templateId: id })} />
+          )}
           <p className="fine-note">
             <Sparkles size={13} /> Claude writes the client-specific slides. COdesign’s own slides stay as they are, references come
             from the library, and budget amounts are left for you to fill in.

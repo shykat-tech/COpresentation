@@ -16,11 +16,12 @@ import {
   Trash2,
   LayoutGrid,
   Bookmark,
+  Paintbrush,
   X,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
-import { settingHiding, type Deck, type Slide } from '@pm-deck/shared';
+import { settingHiding, similarName, similarSlides, slideType, slideTypeLabel, type Deck, type Slide } from '@pm-deck/shared';
 import { cls } from './elements';
 import { Thumb } from './Thumb';
 
@@ -53,6 +54,8 @@ export interface SlideStripProps {
   onToggleGrid?: () => void;
   /** Start / rename (name) or end (undefined) a section at this slide. */
   onSection?: (id: string, name: string | undefined) => void;
+  /** Give the other slides of this slide's type (body: of its block) this slide's design. */
+  onApplySimilar?: (id: string) => void;
 }
 
 /** Filmstrip of real slide thumbnails: click to open, drag to reorder, ⋯ or right-click for actions. */
@@ -72,6 +75,7 @@ export function SlideStrip({
   grid = false,
   onToggleGrid,
   onSection,
+  onApplySimilar,
 }: SlideStripProps) {
   const thumbW = grid ? GRID_W : THUMB_W;
   /** The section whose name is being typed (slide id). */
@@ -309,6 +313,9 @@ export function SlideStrip({
                 title={shownAt < 0 ? `${s.label} · ${hiddenNote(s)}` : s.label}
               >
                 <Thumb deck={deck} slide={s} visible={visible} number={shownAt + 1 || i + 1} width={thumbW} />
+                <span className={`strip-type is-${slideType(s)}`} aria-hidden>
+                  {slideTypeLabel(slideType(s))}
+                </span>
                 {shownAt < 0 && (
                   <span className="strip-hidden" aria-hidden>
                     <EyeOff size={12} />
@@ -422,6 +429,16 @@ export function SlideStrip({
                 <ClipboardPaste size={14} /> Paste slide after
               </button>
             </>
+          )}
+          {onApplySimilar && similarSlides(deck, menuSlide).length > 0 && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => (onApplySimilar(menu.id), setMenu(null))}
+              title="Background, layout, positions, text styles and cards. Their words and pictures stay."
+            >
+              <Paintbrush size={14} /> Same design for the other {similarName(menuSlide, 2)}
+            </button>
           )}
           {onSection && (
             <button

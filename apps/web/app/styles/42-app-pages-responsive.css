@@ -120,7 +120,7 @@
   .page {
     padding: 22px 16px 48px;
   }
-  .page h1 {
+  .page h1:not(.slide *) {
     font-size: 24px;
   }
   .page-head {

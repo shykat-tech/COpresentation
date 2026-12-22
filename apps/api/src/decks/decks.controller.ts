@@ -29,8 +29,8 @@ export class DecksController {
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string, @Actor() actor: ActorRef) {
-    return this.decks.remove(id, actor);
+  remove(@Param('id') id: string, @Actor() actor: ActorRef, @CurrentUser() user: UserProfile) {
+    return this.decks.remove(id, actor, user.role === 'admin');
   }
 
   @Get(':id/versions')

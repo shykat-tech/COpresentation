@@ -15,6 +15,7 @@ export const SETTINGS: { label: string; place: SettingPlace; keywords?: string }
   { label: 'Brand kit', place: { deck: 'brand', setting: 'brand-kit' }, keywords: 'colors fonts logo' },
   { label: 'Brand colors', place: { deck: 'brand', setting: 'brand-colors' }, keywords: 'primary secondary neutral palette hex' },
   // Deck · Look
+  { label: 'Template', place: { deck: 'look', setting: 'template' }, keywords: 'switch design style save as template' },
   { label: 'Default page theme', place: { deck: 'look', setting: 'default-page-theme' }, keywords: 'dark light base deck' },
   { label: 'Style layers', place: { deck: 'look', setting: 'style-layers' }, keywords: 'regular premium immersive' },
   { label: 'Line art colors', place: { deck: 'look', setting: 'line-art-colors' }, keywords: 'drawing illustration stroke weight default' },
@@ -40,6 +41,7 @@ export const SETTINGS: { label: string; place: SettingPlace; keywords?: string }
   { label: 'Case studies', place: { deck: 'cases' }, keywords: 'works projects portfolio' },
   // This slide
   { label: 'Slide name', place: { slide: true, setting: 'slide-name' }, keywords: 'rename title label' },
+  { label: 'Slide type', place: { slide: true, setting: 'type' }, keywords: 'title section break body closing kind' },
   { label: 'Page theme', place: { slide: true, setting: 'theme' }, keywords: 'dark light surface color background' },
   { label: 'Accent', place: { slide: true, setting: 'accent' }, keywords: 'brand highlight neutral' },
   { label: 'Slide style', place: { slide: true, setting: 'style' }, keywords: 'regular premium immersive layer' },

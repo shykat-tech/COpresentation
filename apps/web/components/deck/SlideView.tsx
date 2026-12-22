@@ -13,6 +13,8 @@ import {
   getAt,
   isElement,
   walkElements,
+  slideType,
+  slideTypeLabel,
   itemLevels,
   keepMeta,
   flipped,
@@ -47,7 +49,7 @@ import {
 import { api } from '@/lib/api';
 import { BLOCKS } from './blocks';
 import { SlideContext, type SlideCtx } from './context';
-import { EditBar } from './EditBar';
+import { EditBar, lookOf } from './EditBar';
 import { AskAI } from './AskAI';
 import { cls, FreeLayer, T } from './elements';
 import { cardVars } from './cards';
@@ -664,6 +666,14 @@ export function SlideView({
         sel?.removeAllRanges();
         sel?.addRange(range);
       });
+      return;
+    }
+    // Interactive HTML: "typing" = trying it in place (the frame lets clicks through to it).
+    const own = path ? getAt(draftRef.current, path) : null;
+    if (path && isElement(own) && own.kind === 'widget') {
+      setSelected(path);
+      setBgSel(false);
+      setEditingPath(path);
       return;
     }
     // Typing into a shape: its text is made on the first double-click, the shape stays selected.
@@ -1771,6 +1781,15 @@ export function SlideView({
    * Ask AI about the whole slide: every visible, unlocked element goes along; the answer replaces elements by
    * path (layout, animation, links and locks stay), as one undo step. Changed elements get the afterglow.
    */
+  // "Building…" placeholders left behind by a build that never finished (page closed, reloaded): taken away.
+  useEffect(() => {
+    if (!editable) return;
+    const list = (getAt(draftRef.current, FREE_KEY) as DeckElement[] | undefined) ?? [];
+    const keep = list.filter((el) => !isStaleBuild(el));
+    if (keep.length !== list.length) replace(setAt(draftRef.current, FREE_KEY, keep));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per slide opened
+  }, [slide.id, editable]);
+
   const askSlide = async (instruction: string) => {
     const base = draftRef.current;
     const elements: Record<string, DeckElement> = {};
@@ -1778,6 +1797,8 @@ export function SlideView({
       if (el.hidden || (el.lock && !(el.lock === 'admin' && isAdmin))) return;
       // Automatic texts (slide number, item number, totals) aren't the AI's to rewrite.
       if (el.kind === 'text' && /^\{\w+\}$/.test(el.value.trim())) return;
+      // Something still being built isn't there yet.
+      if (el.kind === 'widget' && buildId(el)) return;
       elements[path] = el;
     });
     if (!Object.keys(elements).length) return;
@@ -1787,7 +1808,23 @@ export function SlideView({
     if (aiTimer.current) clearTimeout(aiTimer.current);
     setAi(null);
     try {
-      const res = await api.editSlide({ elements, instruction, context: aiContext(base) });
+      // Where each element sits (% of the slide), so new interactive elements land in free space or over what they replace.
+      const layout: Record<string, { x: number; y: number; w: number; h: number }> = {};
+      const node = slideRef.current;
+      const frame = node?.getBoundingClientRect();
+      if (node && frame?.width) {
+        for (const path of Object.keys(elements)) {
+          const r = findNode(node, path)?.getBoundingClientRect();
+          if (!r || !r.width) continue;
+          layout[path] = {
+            x: ((r.left - frame.left) / frame.width) * 100,
+            y: ((r.top - frame.top) / frame.height) * 100,
+            w: (r.width / frame.width) * 100,
+            h: (r.height / frame.height) * 100,
+          };
+        }
+      }
+      const res = await api.editSlide({ elements, instruction, context: aiContext(base), layout, look: lookOf(node) });
       // Apply onto the current draft: edits made meanwhile stay, unless the AI rewrote the same element.
       let next = draftRef.current;
       const changed: string[] = [];
@@ -1799,8 +1836,29 @@ export function SlideView({
         next = setAt(next, path, merged);
         changed.push(path);
       }
+      // What new interactive elements replace: switched off (a ghost in the editor, can be switched on again).
+      for (const path of res.hidden ?? []) {
+        const cur = getAt(next, path);
+        if (!isElement(cur) || cur.hidden) continue;
+        next = setAt(next, path, { ...cur, hidden: true });
+        changed.push(path);
+      }
+      // New interactive elements: a "building" placeholder where Claude placed each, filled in by its own request.
+      const look = lookOf(node);
+      const builds = (res.build ?? []).map((b) => ({ ...b, id: Math.random().toString(36).slice(2, 10) }));
+      builds.forEach((b) => BUILDING.add(b.id));
+      if (builds.length) {
+        const list = (getAt(next, FREE_KEY) as DeckElement[] | undefined) ?? [];
+        let z = 0;
+        walkElements(next, (e) => (z = Math.max(z, e.box?.z ?? 0)));
+        const fresh = builds.map(
+          (b, i) => ({ kind: 'widget', name: 'Building…', html: buildingDoc(b.id, look), box: { ...b.box, z: z + 1 + i } }) as DeckElement,
+        );
+        next = setAt(next, FREE_KEY, [...list, ...fresh]);
+        changed.push(...fresh.map((_, i) => `${FREE_KEY}.${list.length + i}`));
+      }
       // The AI says what it couldn't do (move things, change the background…) in a note.
-      if (!changed.length)
+      if (!changed.length && !res.rebuild?.length)
         void notify({
           title: 'Nothing changed',
           message: res.note || 'Ask AI found nothing to change on this slide. Try saying which text and how, e.g. “make the title shorter”.',
@@ -1812,6 +1870,54 @@ export function SlideView({
         aiTimer.current = setTimeout(() => setAi(null), 1400);
         if (res.note) void notify({ title: 'Done, with a note from Ask AI', message: res.note, tone: 'info' });
       }
+      // Build / change the interactive elements: one request each, the placeholder (or old version) stays until done.
+      const at = (find: (el: DeckElement) => boolean) => {
+        const list = (getAt(draftRef.current, FREE_KEY) as DeckElement[] | undefined) ?? [];
+        const i = list.findIndex(find);
+        return i < 0 ? null : `${FREE_KEY}.${i}`;
+      };
+      const failed: string[] = [];
+      await Promise.all([
+        ...builds.map(async (b) => {
+          const mark = (el: DeckElement) => el.kind === 'widget' && buildId(el) === b.id;
+          const size = { w: Math.round((b.box.w / 100) * 1280), h: Math.round((b.box.h / 100) * 720) };
+          try {
+            const w = await api.aiWidget({ prompt: b.prompt, look, size });
+            const path = at(mark);
+            const cur = path && getAt(draftRef.current, path);
+            if (path && isElement(cur) && cur.kind === 'widget') replace(setAt(draftRef.current, path, { ...cur, html: w.html, name: w.name }));
+          } catch (e) {
+            failed.push(aiError(e));
+            const path = at(mark);
+            if (path) {
+              const i = Number(path.split('.')[1]);
+              const list = (getAt(draftRef.current, FREE_KEY) as DeckElement[]).filter((_, j) => j !== i);
+              let n = setAt(draftRef.current, FREE_KEY, list);
+              // Nothing replaces what it would have: switch those back on.
+              for (const h of res.hidden ?? []) {
+                const cur = getAt(n, h);
+                if (isElement(cur) && cur.hidden) n = setAt(n, h, { ...cur, hidden: false });
+              }
+              replace(n);
+            }
+          }
+        }),
+        ...(res.rebuild ?? []).map(async (r) => {
+          const cur = getAt(draftRef.current, r.path);
+          if (!isElement(cur) || cur.kind !== 'widget') return;
+          if (!cur.html) return void failed.push(`${cur.name || 'A built-in element'} is changed in its panel (or with Code first)`);
+          const size = { w: Math.round(((cur.box?.w ?? 60) / 100) * 1280), h: Math.round(((cur.box?.h ?? 60) / 100) * 720) };
+          try {
+            const w = await api.aiWidget({ prompt: r.prompt, html: cur.html, look, size });
+            const now = getAt(draftRef.current, r.path);
+            if (isElement(now) && now.kind === 'widget') replace(setAt(draftRef.current, r.path, { ...now, html: w.html, name: w.name || now.name }));
+          } catch (e) {
+            failed.push(aiError(e));
+          }
+        }),
+      ]);
+      builds.forEach((b) => BUILDING.delete(b.id));
+      if (failed.length) void notify({ title: 'The interactive part didn’t work', message: failed[0] });
     } catch (e) {
       void notify({ title: 'Ask AI couldn’t change this slide', message: aiError(e) });
     } finally {
@@ -2290,6 +2396,7 @@ export function SlideView({
               slideRef={slideRef}
               panelSlot={panelSlot}
               onMore={onMoreSettings}
+              slideKind={{ type: slideType(slide), label: slideTypeLabel(slideType(slide)), block: slide.label }}
             />
           </div>
         )}
@@ -2306,6 +2413,7 @@ export function SlideView({
         <section
           className={cls(
             'slide',
+            deck.theme.skin && `skin-${deck.theme.skin}`,
             `lvl-${layer}`,
             `tone-${theme.tone}`,
             theme.accentBrand && 'accent-brand',
@@ -2467,4 +2575,25 @@ export function SlideView({
       </div>
     </SlideContext.Provider>
   );
+}
+
+/** Builds running in this tab (ids in the placeholders' first line). */
+const BUILDING = new Set<string>();
+/** A placeholder's build id: only from its own first line, so a finished widget never counts as one. */
+const buildId = (el: DeckElement) => (el.kind === 'widget' ? /^<!-- building:(\w+) -->/.exec(el.html)?.[1] : undefined);
+const isStaleBuild = (el: DeckElement) => {
+  const id = buildId(el);
+  return !!id && !BUILDING.has(id);
+};
+
+/** What a new interactive element shows while Claude builds it (in the slide's colors); `id` finds it again. */
+function buildingDoc(id: string, look: { bg: string; fg: string; accent: string; body: string }): string {
+  return `<!-- building:${id} --><!doctype html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;height:100%;background:transparent;color:${look.fg};font:500 15px ${look.body}}
+body{display:grid;place-items:center}
+.b{display:grid;justify-items:center;gap:14px;padding:24px 28px;border-radius:16px;border:1px dashed color-mix(in srgb,${look.fg} 30%,transparent)}
+i{width:26px;height:26px;border-radius:50%;border:2.5px solid color-mix(in srgb,${look.accent} 30%,transparent);border-top-color:${look.accent};animation:s .9s linear infinite}
+small{opacity:.6;font-size:12px}
+@keyframes s{to{transform:rotate(360deg)}}
+</style></head><body><div class="b"><i></i>Claude is building it…<small>about a minute</small></div></body></html>`;
 }

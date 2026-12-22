@@ -9,6 +9,8 @@ export type { DeckSummary };
 /** Raw storage only: validation, migration and activity live in DecksService. */
 export interface DeckStore {
   list(): Promise<DeckSummary[]>;
+  /** Every template, whole (the library shows a slide of each type). */
+  templates(): Promise<Deck[]>;
   /** Returns null when the deck does not exist. */
   get(id: string): Promise<Deck | null>;
   put(deck: Deck): Promise<Deck>;
@@ -29,6 +31,13 @@ export class FileDeckStore implements DeckStore {
     const names = (await fs.readdir(DECKS_DIR)).filter((n) => n.endsWith('.json'));
     const decks = await Promise.all(names.map((n) => this.get(n.replace(/\.json$/, ''))));
     return decks.filter((d): d is Deck => d !== null).map(deckSummary);
+  }
+
+  async templates() {
+    await fs.mkdir(DECKS_DIR, { recursive: true });
+    const names = (await fs.readdir(DECKS_DIR)).filter((n) => n.endsWith('.json'));
+    const decks = await Promise.all(names.map((n) => this.get(n.replace(/\.json$/, ''))));
+    return decks.filter((d): d is Deck => !!d?.template);
   }
 
   async get(id: string) {
@@ -66,6 +75,8 @@ interface DeckRow {
   slides: Deck['slides'];
   research: Deck['research'] | null;
   brief: string | null;
+  template: Deck['template'] | null;
+  template_id: string | null;
   updated_at: string;
 }
 
@@ -82,6 +93,8 @@ const fromRow = (r: DeckRow): Deck => ({
   slides: r.slides,
   ...(r.research ? { research: r.research } : {}),
   ...(r.brief ? { brief: r.brief } : {}),
+  ...(r.template ? { template: r.template } : {}),
+  ...(r.template_id ? { templateId: r.template_id } : {}),
 });
 
 export class SupabaseDeckStore implements DeckStore {
@@ -95,10 +108,16 @@ export class SupabaseDeckStore implements DeckStore {
     // Settings and slides too: the dashboard card shows the deck's cover slide.
     const { data, error } = await this.supabase.db
       .from('decks')
-      .select('id, title, client, created_by, created_by_id, created_via, updated_at, theme, settings, slides')
+      .select('id, title, client, created_by, created_by_id, created_via, updated_at, theme, settings, slides, template, template_id')
       .order('updated_at', { ascending: false });
     if (error) this.fail('list decks', error.message || error.code || 'unknown error');
     return (data as DeckRow[]).map((r) => deckSummary(fromRow({ ...r, research: null, brief: null })));
+  }
+
+  async templates() {
+    const { data, error } = await this.supabase.db.from('decks').select('*').not('template', 'is', null);
+    if (error) this.fail('list templates', error.message || error.code || 'unknown error');
+    return (data as DeckRow[]).map(fromRow);
   }
 
   async get(id: string) {
@@ -122,6 +141,8 @@ export class SupabaseDeckStore implements DeckStore {
         slides: deck.slides,
         research: deck.research ?? null,
         brief: deck.brief ?? null,
+        template: deck.template ?? null,
+        template_id: deck.templateId ?? null,
         updated_at: deck.updatedAt,
       })
       .select('*')

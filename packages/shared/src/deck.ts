@@ -255,6 +255,11 @@ export interface ImageElement extends BaseElement {
   flipY?: boolean;
   /** How a photo mockup sits on the slide (edge fade, crop, zoom, photo brightness). Only for 'scene:' frames. */
   mockupLook?: MockupLook;
+  /**
+   * Linked to a logo in the logo library: a copy of its light / dark versions (the slide shows the one for its tone).
+   * The API refreshes it from the library when it serves the deck. Another picture put in its place drops the link.
+   */
+  logo?: import('./logos').LogoLink;
 }
 
 /** The picture on one more screen of a photo mockup. */
@@ -469,6 +474,30 @@ export interface EmbedElement extends BaseElement {
   start?: 'click' | 'live';
 }
 
+/**
+ * Interactive HTML on a slide (a stepper, a price calculator, a live drawing…): one self-contained HTML document
+ * run in a sandboxed iframe (scripts only, an opaque origin: it can't reach the app, the deck or anyone's sign-in).
+ * It is laid out at `width` × (its box's height in proportion) px and scaled into its box, so it looks the same at any
+ * size. The app hands it the deck's fonts (it loads none itself) and it passes the presenter's arrow keys back.
+ */
+export interface WidgetElement extends BaseElement {
+  kind: 'widget';
+  /** The whole document: markup, styles and scripts in one. At most WIDGET_HTML_MAX characters. */
+  html: string;
+  /** Shown in the editor (layers, the floating bar). */
+  name?: string;
+  /** The width it is laid out at, px (its height follows the box). Unset = its box's width on a 1280 px slide. */
+  width?: number;
+  /**
+   * A built-in widget (pricing calculator, stepper, compare toggle, option switcher): its data, edited in the panel.
+   * The document is made from it at render time in the slide's colors and fonts (`presetHtml`); `html` stays empty.
+   */
+  preset?: import('./widgets').WidgetPreset;
+}
+
+/** Largest interactive HTML accepted, in characters. */
+export const WIDGET_HTML_MAX = 400 * 1024;
+
 /** An HTML design uploaded as a zip or one .html file: its files live under `sites/<id>/` (API `sites`). */
 export interface UploadedSite {
   id: string;
@@ -487,11 +516,12 @@ export type DeckElement =
   | ShapeElement
   | TableElement
   | ChartElement
-  | EmbedElement;
+  | EmbedElement
+  | WidgetElement;
 
 /** Elements sized by their box's width and height (shapes, tables, charts, embeds), not by scale or text. */
 export const sizedByBox = (el: { kind: string }): boolean =>
-  el.kind === 'shape' || el.kind === 'table' || el.kind === 'chart' || el.kind === 'embed';
+  el.kind === 'shape' || el.kind === 'table' || el.kind === 'chart' || el.kind === 'embed' || el.kind === 'widget';
 
 export const ICON_NAMES = [
   'clock',
@@ -554,6 +584,13 @@ export const LINEART_NAMES = [
 export type LineArtName = (typeof LINEART_NAMES)[number];
 
 // ---------- Blocks ----------
+
+/**
+ * What a slide does in the deck: opens it (title), starts a part (section break), carries content (body) or ends it
+ * (closing). Templates style each type, and "Apply to similar slides" copies a design between slides of one type.
+ * Unset on a slide = from its block (`blockSlideType` in templates.ts).
+ */
+export type SlideType = 'title' | 'section' | 'body' | 'closing';
 
 export type BlockType =
   | 'cover'
@@ -628,6 +665,8 @@ export interface Slide {
   service?: ServiceLine | 'core';
   /** Name shown in the slide rail. */
   label: string;
+  /** Its role in the deck; unset = the block's own (cover = title, divider = section, contact = closing). */
+  type?: SlideType;
   hidden?: boolean;
   style: SlideStyle;
   surface: SurfaceMode;
@@ -701,6 +740,11 @@ export interface DeckTheme {
   arts?: import('./lineart').CustomArt[];
   /** Deck-wide line art look (Look tab); a drawing's own `colors` / `weight` win. */
   artColors?: { line?: string; accent?: string; weight?: number };
+  /**
+   * A template's skin (`SKINS` in skins.ts): its own page colors and a stylesheet for every slide
+   * (class `skin-<id>`), so a template can carry a whole look (type, rules, backgrounds). Unset = the house look.
+   */
+  skin?: string;
   /** The brand kit last applied (brand kits library); its colors show as swatches in the color pickers. */
   brandKit?: { id: string; name: string; colors: string[] };
 }
@@ -739,6 +783,20 @@ export interface Deck {
   research?: import('./builder').ClientResearch;
   /** The client's brief and the PM's notes the deck was generated from. */
   brief?: string;
+  /** Set when this deck is a template (Templates library), not a client deck. Its title is the template's name. */
+  template?: TemplateInfo;
+  /** The template whose design this deck took last (new deck, Switch template); "Also save to template" updates it. */
+  templateId?: string;
+}
+
+/** What makes a deck a template. `official` is set by admins only (the API keeps it as stored for everyone else). */
+export interface TemplateInfo {
+  /** A COdesign template: only admins change it; everyone uses it. Unset = a PM's own draft. */
+  official?: boolean;
+  /** One line on the look ("Quiet, black and white, thin line drawings"). */
+  description?: string;
+  /** Starter templates: the version of the API's seed it was written from (API-owned; a newer seed refreshes it). */
+  seed?: number;
 }
 
 // ---------- Reference repo (used by the references block) ----------
@@ -846,7 +904,10 @@ export interface DeckVersion {
 }
 
 /** One deck in the dashboard list: its details plus what the card needs to show its cover slide. */
-export type DeckSummary = Pick<Deck, 'id' | 'title' | 'client' | 'createdBy' | 'createdById' | 'createdVia' | 'updatedAt'> & {
+export type DeckSummary = Pick<
+  Deck,
+  'id' | 'title' | 'client' | 'createdBy' | 'createdById' | 'createdVia' | 'updatedAt' | 'template' | 'templateId'
+> & {
   theme?: Deck['theme'];
   settings?: Deck['settings'];
   /** The first slide shown when presenting. */

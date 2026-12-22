@@ -1,0 +1,278 @@
+/* =========================================================================
+   SKIN · LINE  (template skin `line`, from the Make Your Room proposal)
+   Black, deep navy or white pages; wide Archivo headlines (font-stretch 112%, tight tracking, weight 400);
+   Inter Tight text at reduced opacity; hairlines instead of boxes; outlined pills; the COdesign mark top left
+   and the product name top right on every page. Sizes follow the original (vw = cqw on a full-screen slide).
+   Selectors stay at two classes so a PM's own text / card style still wins.
+   ========================================================================= */
+
+.skin-line {
+  --l-hair: color-mix(in srgb, currentColor 14%, transparent);
+  --muted: color-mix(in srgb, var(--fg) 58%, transparent);
+  --line: var(--l-hair);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- page frame: mark top left, name top right ---------- */
+
+.skin-line .slide-inner {
+  padding: 15cqh 5cqw 13cqh 7.4cqw;
+}
+.skin-line .slide-foot {
+  top: 3.75cqw;
+  bottom: auto;
+  left: 4.7cqw;
+  right: 4.7cqw;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1.2cqw;
+  --fs: clamp(9px, 0.81cqw, 15px);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--fg);
+}
+.skin-line .slide-foot::before {
+  content: '';
+  margin-right: auto;
+  width: 3.1cqw;
+  height: 1.62cqw;
+  background: var(--fg);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 73 37'%3E%3Cpath d='M54.7502 0C51.7052 0 48.8339 0.746159 46.3093 2.06564C44.8476 2.82946 43.5021 3.78562 42.3062 4.90068L42.1213 5.07537L42.1259 5.07072L35.2442 11.5854L22.999 23.1765L22.9181 23.2536C21.8886 24.2153 20.5617 24.8621 19.0898 25.0423C18.8147 25.0758 18.5341 25.0934 18.2498 25.0934C14.4697 25.0934 11.4061 22.0298 11.4061 18.2498C11.4061 14.4697 14.4697 11.4061 18.2498 11.4061C21.0393 11.4061 23.4385 13.075 24.5043 15.4696L32.9676 7.45787C29.6466 2.93539 24.2915 0 18.2498 0C8.17058 0 0 8.17058 0 18.2498C0 28.329 8.17058 36.4995 18.2498 36.4995C21.2948 36.4995 24.1661 35.7534 26.6908 34.4339C28.1515 33.6701 29.496 32.7158 30.691 31.6016L30.8787 31.4242L37.7549 24.9141C40.4171 31.6974 47.022 36.4995 54.7493 36.4995C64.8285 36.4995 72.9991 28.329 72.9991 18.2498C72.9991 8.17058 64.8294 0 54.7502 0ZM61.5939 18.2498C61.5939 22.0298 58.5303 25.0934 54.7502 25.0934C50.9702 25.0934 47.9066 22.0298 47.9066 18.2498C47.9066 16.3133 48.7113 14.5654 50.0038 13.3203C50.028 13.2971 50.0521 13.2748 50.0763 13.2525C51.3001 12.1077 52.9429 11.4061 54.7512 11.4061C58.5312 11.4061 61.5948 14.4697 61.5948 18.2498H61.5939Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 73 37'%3E%3Cpath d='M54.7502 0C51.7052 0 48.8339 0.746159 46.3093 2.06564C44.8476 2.82946 43.5021 3.78562 42.3062 4.90068L42.1213 5.07537L42.1259 5.07072L35.2442 11.5854L22.999 23.1765L22.9181 23.2536C21.8886 24.2153 20.5617 24.8621 19.0898 25.0423C18.8147 25.0758 18.5341 25.0934 18.2498 25.0934C14.4697 25.0934 11.4061 22.0298 11.4061 18.2498C11.4061 14.4697 14.4697 11.4061 18.2498 11.4061C21.0393 11.4061 23.4385 13.075 24.5043 15.4696L32.9676 7.45787C29.6466 2.93539 24.2915 0 18.2498 0C8.17058 0 0 8.17058 0 18.2498C0 28.329 8.17058 36.4995 18.2498 36.4995C21.2948 36.4995 24.1661 35.7534 26.6908 34.4339C28.1515 33.6701 29.496 32.7158 30.691 31.6016L30.8787 31.4242L37.7549 24.9141C40.4171 31.6974 47.022 36.4995 54.7493 36.4995C64.8285 36.4995 72.9991 28.329 72.9991 18.2498C72.9991 8.17058 64.8294 0 54.7502 0ZM61.5939 18.2498C61.5939 22.0298 58.5303 25.0934 54.7502 25.0934C50.9702 25.0934 47.9066 22.0298 47.9066 18.2498C47.9066 16.3133 48.7113 14.5654 50.0038 13.3203C50.028 13.2971 50.0521 13.2748 50.0763 13.2525C51.3001 12.1077 52.9429 11.4061 54.7512 11.4061C58.5312 11.4061 61.5948 14.4697 61.5948 18.2498H61.5939Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.skin-line .slide-foot > * {
+  opacity: 0.55;
+}
+.skin-line.block-cover .slide-foot::before,
+.skin-line.block-contact .slide-foot::before {
+  opacity: 1;
+}
+
+/* ---------- type ---------- */
+
+.skin-line :is(.display, .cover-title, .divider-title, .contact-title, .about-title, .card-title, .toc-title, .stat-value, .feature-value) {
+  font-family: var(--font-display);
+  font-stretch: 112%;
+  font-weight: 400;
+  text-transform: none;
+  text-wrap: balance;
+}
+.skin-line .display,
+.skin-line .about-title {
+  --fs: clamp(28px, 4.3cqw, 96px);
+  line-height: 1;
+  letter-spacing: -0.055em;
+  color: var(--fg);
+  margin: 0 0 3cqh !important;
+}
+.skin-line .eyebrow {
+  --fs: clamp(9px, 0.81cqw, 16px);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--fg);
+  opacity: 0.55;
+  margin-bottom: 2cqh !important;
+}
+.skin-line .lead,
+.skin-line .about-body {
+  --fs: clamp(13px, 1.25cqw, 26px);
+  line-height: 1.4;
+  color: var(--fg);
+  opacity: 0.62;
+  max-width: 38ch;
+}
+.skin-line .card-title,
+.slide.skin-line .t-subtitle.card-title {
+  --fs: clamp(14px, 1.45cqw, 30px);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: var(--fg);
+}
+.skin-line .t-body,
+.skin-line .card .t-body {
+  --fs: clamp(11px, 0.95cqw, 20px);
+  line-height: 1.45;
+  color: var(--fg);
+  opacity: 0.55;
+  max-width: 30ch;
+}
+.skin-line .card .eyebrow {
+  --fs: clamp(9px, 0.81cqw, 16px);
+  opacity: 0.45;
+  margin-bottom: 0 !important;
+  font-variant-numeric: tabular-nums;
+}
+.skin-line .rule {
+  width: min(32cqw, 520px);
+  height: 1px;
+  background: currentColor;
+  opacity: 0.35;
+  margin: 4cqh 0 0;
+}
+
+/* ---------- columns split by hairlines, no boxes ---------- */
+
+.skin-line .card {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--l-hair);
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  padding: 3cqh 1.5cqw 0;
+  gap: 0.9cqh;
+}
+.skin-line .card + .card {
+  border-left: 1px solid var(--l-hair);
+}
+.skin-line .card:first-child {
+  padding-left: 0;
+}
+.skin-line.lvl-premium .card:hover,
+.skin-line.lvl-immersive .card:hover {
+  transform: none;
+}
+.skin-line .cards-3,
+.skin-line .cards-2 {
+  gap: 0;
+  margin-top: 5cqh;
+}
+.skin-line .badge {
+  background: transparent;
+  color: var(--fg);
+  border: 1px solid currentColor;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0.7;
+}
+.skin-line :is(.ghost-btn, .mini-btn, .deck-btn) {
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg);
+  font-family: var(--font-display);
+  font-stretch: 112%;
+  letter-spacing: -0.02em;
+}
+
+/* ---------- title (cover): one wide headline, a hairline under it ---------- */
+
+.skin-line .b-cover {
+  grid-template-columns: 1fr;
+  align-content: center;
+}
+.skin-line .cover-art {
+  display: none;
+}
+.skin-line .cover-title {
+  --fs: clamp(40px, 6.4cqw, 150px);
+  line-height: 1;
+  letter-spacing: -0.06em;
+  color: var(--fg);
+  max-width: 12ch;
+  margin: 3cqh 0 0 !important;
+}
+.skin-line .cover-sub {
+  --fs: clamp(13px, 1.25cqw, 26px);
+  color: var(--fg);
+  opacity: 0.62;
+  margin-top: 3cqh !important;
+}
+
+/* ---------- section break ---------- */
+
+.skin-line .b-divider,
+.skin-line.lvl-regular .b-divider {
+  align-items: flex-start;
+  text-align: left;
+}
+.skin-line .divider-num {
+  --fs: clamp(10px, 0.81cqw, 16px);
+  font-family: var(--font-ui);
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--fg);
+  opacity: 0.55;
+  -webkit-text-stroke: 0;
+  -webkit-text-fill-color: currentColor;
+  font-variant-numeric: tabular-nums;
+}
+.skin-line .divider-title,
+.skin-line.lvl-regular .divider-title {
+  --fs: clamp(40px, 6.4cqw, 150px);
+  line-height: 1;
+  letter-spacing: -0.06em;
+  color: var(--fg);
+  margin-top: 2cqh !important;
+}
+.skin-line .divider-desc {
+  --fs: clamp(13px, 1.25cqw, 26px);
+  color: var(--fg);
+  opacity: 0.62;
+  max-width: 38ch;
+  margin-top: 3cqh !important;
+}
+
+/* ---------- contents, lists, tables: hairline rows ---------- */
+
+.skin-line .toc-row {
+  border-top: 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  padding: 1.6cqh 0;
+}
+.skin-line .toc-num {
+  opacity: 0.45;
+}
+.skin-line .toc-title {
+  --fs: clamp(14px, 1.45cqw, 30px);
+  letter-spacing: -0.03em;
+}
+.skin-line .toc-desc {
+  opacity: 0.55;
+}
+.skin-line .budget {
+  color: var(--fg);
+}
+.skin-line .budget th {
+  font-weight: 400;
+  opacity: 0.55;
+}
+.skin-line .budget th,
+.skin-line .budget td {
+  border-bottom-color: color-mix(in srgb, currentColor 12%, transparent);
+}
+.skin-line .budget tfoot .total td {
+  font-family: var(--font-display);
+  font-stretch: 112%;
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  color: var(--fg);
+}
+.skin-line .stats {
+  border-top-color: var(--l-hair);
+}
+.skin-line .stat-value,
+.skin-line .feature-value {
+  letter-spacing: -0.05em;
+  color: var(--fg);
+}
+
+/* ---------- line art: thin strokes in the text color ---------- */
+
+.skin-line .lineart {
+  --la-w: 0.7;
+}
+
+/* ---------- closing ---------- */
+
+.skin-line .contact-title {
+  --fs: clamp(36px, 4.6cqw, 110px);
+  line-height: 1;
+  letter-spacing: -0.055em;
+  color: var(--fg);
+}
+.skin-line .contact-list {
+  opacity: 0.62;
+}

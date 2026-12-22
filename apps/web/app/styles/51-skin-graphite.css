@@ -1,0 +1,322 @@
+/* =========================================================================
+   SKIN · GRAPHITE  (template skin `graphite`, from the Doreen Group proposal)
+   Graphite pages with a soft light and film grain, thin Poppins headings in grey,
+   letter-spaced labels, flat #141518 cards with a hairline, the middle card lifted.
+   Sizes follow the original 1920 × 1080 design: px / 19.2 = cqw.
+   Selectors stay at two classes so a PM's own text / card style still wins.
+   ========================================================================= */
+
+.skin-graphite {
+  --g-title: #c4c6ca;
+  --g-text: #b4b6ba;
+  --g-strong: #f0eee9;
+  --g-label: #7a7c80;
+  --g-card: #141518;
+  --g-card-line: #212227;
+  --g-lift: #26282c;
+  --g-lift-line: #3a3d42;
+  --g-rule: #2a2c31;
+  --muted: var(--g-label);
+  --line: var(--g-rule);
+}
+.skin-graphite.tone-light {
+  --g-title: #2a2b2f;
+  --g-text: #4a4c51;
+  --g-strong: #111214;
+  --g-label: #7a7c80;
+  --g-card: #ffffff;
+  --g-card-line: #dcdad5;
+  --g-lift: #f6f5f2;
+  --g-lift-line: #cfcdc8;
+  --g-rule: #d6d4cf;
+}
+
+/* ---------- page: soft light + grain (pictures from the proposal) ---------- */
+
+.skin-graphite.tone-dark:not(.lvl-immersive)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: url('./skins/graphite/grain.webp') center / cover, url('./skins/graphite/page.webp') center / cover;
+}
+.skin-graphite.tone-dark:not(.lvl-immersive):is(.block-contents, .block-sitemap, .block-workflow, .block-references)::before {
+  background: url('./skins/graphite/grain.webp') center / cover, url('./skins/graphite/page-2.webp') center / cover;
+}
+.skin-graphite.tone-dark:not(.lvl-immersive):is(.block-techStack, .block-terms, .block-brief)::before {
+  background: url('./skins/graphite/grain.webp') center / cover, url('./skins/graphite/page-3.webp') center / cover;
+}
+.skin-graphite.tone-dark:not(.lvl-immersive):is(.block-budget)::before {
+  background: url('./skins/graphite/grain.webp') center / cover, url('./skins/graphite/page-4.webp') center / cover;
+}
+.skin-graphite.tone-dark:not(.lvl-immersive):is(.block-cover, .block-divider)::before {
+  background: url('./skins/graphite/wave.webp') center / cover;
+}
+.skin-graphite.tone-dark:not(.lvl-immersive).block-contact::before {
+  background: url('./skins/graphite/grain.webp') center / cover, url('./skins/graphite/grain.webp') center / cover,
+    url('./skins/graphite/page-3.webp') center / cover;
+}
+
+/* ---------- page frame ---------- */
+
+.skin-graphite .slide-inner {
+  padding: 11.65cqh 6.67cqw 8cqh;
+}
+.skin-graphite .slide-foot {
+  left: 6.67cqw;
+  right: 6.67cqw;
+  color: var(--g-label);
+}
+
+/* ---------- type ---------- */
+
+.skin-graphite .eyebrow {
+  --fs: clamp(9px, 1.25cqw, 26px);
+  font-weight: 400;
+  letter-spacing: 0.21em;
+  line-height: 1.2;
+  color: var(--g-label);
+}
+.skin-graphite .display,
+.skin-graphite .about-title {
+  font-family: var(--font-display);
+  --fs: clamp(28px, 5cqw, 112px);
+  font-weight: 200;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--g-title);
+  margin: 3.4cqh 0 2.3cqh !important;
+}
+.skin-graphite .eyebrow + .display {
+  margin-top: 3.4cqh !important;
+}
+.skin-graphite .display:first-child {
+  margin-top: 0 !important;
+}
+.skin-graphite .lead,
+.skin-graphite .about-body {
+  --fs: clamp(13px, 1.46cqw, 30px);
+  line-height: 1.6;
+  color: var(--g-text);
+  max-width: 88ch;
+}
+.skin-graphite .card-title,
+.slide.skin-graphite .t-subtitle.card-title {
+  --fs: clamp(14px, 1.77cqw, 36px);
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--g-strong);
+}
+.skin-graphite .t-body,
+.skin-graphite .card .t-body {
+  --fs: clamp(11px, 1.25cqw, 26px);
+  line-height: 1.55;
+  color: var(--g-text);
+}
+.skin-graphite .card .eyebrow {
+  --fs: clamp(9px, 1.15cqw, 24px);
+  letter-spacing: 0.12em;
+  color: var(--g-label);
+}
+.skin-graphite .rule {
+  background: var(--g-rule);
+  opacity: 1;
+}
+
+/* ---------- cards: flat graphite, hairline, the middle one lifted ---------- */
+
+.skin-graphite .card {
+  background: var(--g-card);
+  border: 1px solid var(--g-card-line);
+  border-radius: 0.2cqw;
+  box-shadow: none;
+  backdrop-filter: none;
+  padding: 1.95cqw 1.95cqw 2.2cqw;
+}
+.skin-graphite :is(.cards-3, .cards-2, .phases, .tone-cards, .brief-cards) > .card:nth-child(2),
+.skin-graphite .card:nth-child(2):nth-last-child(2) {
+  background: var(--g-lift);
+  border-color: var(--g-lift-line);
+}
+.skin-graphite .cards-3,
+.skin-graphite .cards-2 {
+  gap: 1.45cqw;
+  margin-top: 1.4cqh;
+}
+
+/* ---------- title (cover): bottom-left, thin and wide ---------- */
+
+.skin-graphite .b-cover {
+  align-items: end;
+  padding-bottom: 6cqh;
+}
+.skin-graphite .cover-title {
+  --fs: clamp(36px, 6.67cqw, 150px);
+  font-weight: 200;
+  line-height: 1.12;
+  letter-spacing: 0.03em;
+  color: var(--g-title);
+}
+.skin-graphite .cover-copy .eyebrow {
+  letter-spacing: 0.13em;
+}
+.skin-graphite .cover-sub {
+  --fs: clamp(10px, 1.25cqw, 26px);
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--g-label);
+  margin-top: 3cqh !important;
+}
+.skin-graphite .b-cover .rule {
+  display: none;
+}
+
+/* ---------- section break: big thin words on the wave ---------- */
+
+.skin-graphite .b-divider,
+.skin-graphite.lvl-regular .b-divider {
+  align-items: flex-start;
+  text-align: left;
+  justify-content: center;
+}
+.skin-graphite .divider-num {
+  --fs: clamp(10px, 1.25cqw, 26px);
+  font-family: var(--font-ui);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: 0.21em;
+  color: var(--g-label);
+  -webkit-text-stroke: 0;
+  -webkit-text-fill-color: currentColor;
+}
+.skin-graphite .divider-title,
+.skin-graphite.lvl-regular .divider-title {
+  --fs: clamp(36px, 7.8cqw, 170px);
+  font-weight: 200;
+  line-height: 1.15;
+  letter-spacing: 0.013em;
+  text-transform: none;
+  color: var(--g-title);
+  margin-top: 2.4cqh !important;
+}
+.skin-graphite .divider-desc {
+  --fs: clamp(12px, 1.46cqw, 30px);
+  color: var(--g-text);
+  max-width: 60ch;
+  margin-top: 2.6cqh !important;
+}
+.skin-graphite .b-divider .rule {
+  display: none;
+}
+
+/* ---------- contents ---------- */
+
+.skin-graphite .toc-row {
+  grid-template-columns: 5.2cqw 1.25fr 2fr;
+  padding: 2.1cqh 0;
+  border-top: 1px solid var(--g-rule);
+}
+.skin-graphite .toc-row:last-child {
+  border-bottom: 1px solid var(--g-rule);
+}
+.skin-graphite .toc-num {
+  --fs: clamp(10px, 1.25cqw, 26px);
+  color: var(--g-label);
+}
+.skin-graphite .toc-title {
+  --fs: clamp(13px, 1.56cqw, 32px);
+  font-weight: 400;
+  color: var(--g-strong);
+}
+.skin-graphite .toc-desc {
+  --fs: clamp(11px, 1.3cqw, 27px);
+  color: var(--g-text);
+}
+
+/* ---------- lists, tables ---------- */
+
+.skin-graphite .tree-col ul,
+.skin-graphite .phases ol,
+.skin-graphite .terms {
+  color: var(--g-text);
+}
+.skin-graphite .budget {
+  --fs: clamp(11px, 1.2cqw, 25px);
+  color: var(--g-text);
+  background: var(--g-card);
+  border: 1px solid var(--g-card-line);
+}
+.skin-graphite .budget th {
+  font-weight: 400;
+  color: var(--g-label);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.82em;
+}
+.skin-graphite .budget th,
+.skin-graphite .budget td {
+  border-bottom-color: var(--g-card-line);
+}
+.skin-graphite .budget tfoot td {
+  font-weight: 600;
+  color: var(--g-strong);
+}
+.skin-graphite .budget tfoot .total td {
+  background: var(--g-lift);
+  color: var(--g-strong);
+}
+
+/* ---------- numbers ---------- */
+
+.skin-graphite .stat-value,
+.skin-graphite .feature-value,
+.skin-graphite .phase-num {
+  font-weight: 200;
+  color: var(--g-title);
+}
+.skin-graphite .stats {
+  border-top-color: var(--g-rule);
+}
+
+/* ---------- closing ---------- */
+
+.skin-graphite .contact-title {
+  --fs: clamp(32px, 5cqw, 112px);
+  font-weight: 200;
+  letter-spacing: 0.01em;
+  color: var(--g-title);
+}
+.skin-graphite .contact-list {
+  color: var(--g-text);
+}
+
+/* the COdesign mark top left, as on the proposal's title page */
+.skin-graphite .cover-mark {
+  left: 6.67cqw;
+  right: auto;
+  top: 7.4cqh;
+}
+
+/* ---------- free text (the live pages' words): the same label / title / lead as the blocks ---------- */
+
+.skin-graphite .free-layer .t-eyebrow {
+  --fs: clamp(9px, 1.25cqw, 26px);
+  font-weight: 400;
+  letter-spacing: 0.21em;
+  line-height: 1.2;
+  color: var(--g-label);
+}
+.skin-graphite .free-layer .t-title {
+  --fs: clamp(24px, 5cqw, 112px);
+  font-weight: 200;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+  color: var(--g-title);
+}
+.skin-graphite .free-layer .t-body {
+  --fs: clamp(11px, 1.46cqw, 30px);
+  line-height: 1.7;
+  color: var(--g-text);
+}

@@ -15,6 +15,8 @@ import { createPortal } from 'react-dom';
 import { FloatBar } from './FloatBar';
 import { PageControls, PageSettings } from './PageControls';
 import { PageDialog } from './PageDialog';
+import { WidgetDialog } from './WidgetDialog';
+import { PresetEditor, presetLabel } from './WidgetData';
 import {
   AlignCenter,
   Droplet,
@@ -42,6 +44,7 @@ import {
   ArrowUp,
   Bold,
   ClipboardPaste,
+  Code2,
   Copy,
   CopyPlus,
   Eye,
@@ -94,6 +97,12 @@ import {
   ZoomIn,
   ZoomOut,
   Crosshair,
+  Shapes,
+  Calculator,
+  ListOrdered,
+  ToggleRight,
+  SwatchBook,
+  Sparkles,
 } from 'lucide-react';
 import {
   ANIM_KINDS,
@@ -122,6 +131,7 @@ import {
   type ElementBox,
   LINEART_NAMES,
   type DeckElement,
+  type WidgetElement,
   type IconName,
   type LineArtName,
   type MockupFrame,
@@ -130,6 +140,13 @@ import {
   TEXT_SHADOWS,
   type QrCode,
   isPageElement,
+  logoImage,
+  luminance,
+  presetHtml,
+  presetWidget,
+  WIDGET_PRESETS,
+  type WidgetLook,
+  type WidgetPresetKind,
 } from '@pm-deck/shared';
 import { FontSelect } from '@/components/controls';
 import { cls } from './elements';
@@ -144,6 +161,7 @@ import { prepareImage } from '@/lib/images';
 import { useMockupLibrary } from '@/lib/mockups';
 import { Mockup } from './Mockup';
 import { StockPhotoDialog } from './StockPhotos';
+import { LogoPicker } from '@/components/logos/LogoPicker';
 import { removeBackgroundOf, type CutProgress as CutPhaseInfo } from '@/lib/bgRemove';
 import { REVEAL_MS } from './CutProgress';
 import { notify } from '@/lib/dialog';
@@ -1860,10 +1878,20 @@ const INSERTS: { kind: InsertKind; label: string }[] = [
   { kind: 'embed', label: 'Video' },
 ];
 
-function InsertMenu({ actions }: { actions: EditActions }) {
+/** The px a widget is laid out at (its width, and its box's height at that scale): what Claude designs for. */
+function widgetSize(el: Pick<WidgetElement, 'width' | 'box'>): { w: number; h: number } {
+  const bw = el.box?.w ?? 60;
+  const bh = el.box?.h ?? 68;
+  const w = el.width || Math.round((1280 * bw) / 100);
+  return { w, h: Math.round((w * bh * 720) / (bw * 1280)) };
+}
+
+function InsertMenu({ actions, slideRef }: { actions: EditActions; slideRef?: React.RefObject<HTMLElement | null> }) {
   const [photos, setPhotos] = useState(false);
   /** Insert → Prototype: the dialog for a Figma prototype, a website or an HTML upload. */
   const [page, setPage] = useState(false);
+  /** Insert → Interactive: own HTML (a calculator, a stepper…) running on the slide; 'ai' = describe it to Claude. */
+  const [widget, setWidget] = useState<false | 'code' | 'ai'>(false);
   // Image: straight to the file picker; the picture lands on the slide once chosen (no empty box first).
   const file = useRef<HTMLInputElement>(null);
   const addImage = async (f: File | undefined) => {
@@ -1894,6 +1922,15 @@ function InsertMenu({ actions }: { actions: EditActions }) {
       }}
     />
     {page && <PageDialog onClose={() => setPage(false)} onInsert={(el) => actions.insert('embed', undefined, el)} />}
+    {widget && (
+      <WidgetDialog
+        ai={widget === 'ai'}
+        look={lookOf(slideRef?.current ?? null)}
+        size={widgetSize({})}
+        onClose={() => setWidget(false)}
+        onSave={(patch) => actions.insert('widget', undefined, patch)}
+      />
+    )}
     {photos && (
       <StockPhotoDialog
         onClose={() => setPhotos(false)}
@@ -1945,6 +1982,46 @@ function InsertMenu({ actions }: { actions: EditActions }) {
           <span className="insert-ico ins-page" aria-hidden />
           Prototype
         </button>
+        <button
+          type="button"
+          className="insert-btn"
+          onClick={(e) => {
+            (e.currentTarget.closest('details') as HTMLDetailsElement | null)?.removeAttribute('open');
+            setWidget('code');
+          }}
+          title="Your own HTML that runs on the slide: a calculator, a stepper, a live drawing"
+        >
+          <span className="insert-ico ins-widget" aria-hidden />
+          Own HTML
+        </button>
+      </div>
+      <div className="insert-sub">Interactive · runs when presenting</div>
+      <div className="insert-widgets">
+        {WIDGET_PRESETS.map((w) => (
+          <button
+            key={w.kind}
+            type="button"
+            className="tool-btn"
+            title={w.hint}
+            onClick={(e) => {
+              (e.currentTarget.closest('details') as HTMLDetailsElement | null)?.removeAttribute('open');
+              actions.insert('widget', undefined, presetWidget(w.kind));
+            }}
+          >
+            {PRESET_ICONS[w.kind]} {w.label}
+          </button>
+        ))}
+        <button
+          type="button"
+          className="tool-btn insert-ai"
+          title="Describe any interactive element; Claude builds it in this slide's colors and fonts"
+          onClick={(e) => {
+            (e.currentTarget.closest('details') as HTMLDetailsElement | null)?.removeAttribute('open');
+            setWidget('ai');
+          }}
+        >
+          <Sparkles size={14} /> Describe it to Claude…
+        </button>
       </div>
       <div className="insert-sub">Shapes · drop a picture on one to clip it</div>
       <ShapeGrid onPick={(k) => actions.insert(k)} />
@@ -1963,6 +2040,81 @@ function InsertMenu({ actions }: { actions: EditActions }) {
       )}
     </Pop>
     </>
+  );
+}
+
+const PRESET_ICONS: Record<WidgetPresetKind, React.ReactNode> = {
+  pricing: <Calculator size={14} />,
+  stepper: <ListOrdered size={14} />,
+  compare: <ToggleRight size={14} />,
+  options: <SwatchBook size={14} />,
+};
+
+/** The slide's colors and fonts read off the slide node (its theme variables), for a built-in widget's code. */
+export function lookOf(node: HTMLElement | null): WidgetLook {
+  const cs = node ? getComputedStyle(node) : null;
+  const v = (name: string, d: string) => cs?.getPropertyValue(name).trim() || d;
+  const bg = v('--bg', '#0a0a0b');
+  return {
+    bg,
+    fg: v('--fg', '#f2f2f3'),
+    card: v('--card', '#141417'),
+    accent: v('--accent', '#d4d4d8'),
+    brand: v('--brand', '#000000'),
+    tone: /^#[0-9a-f]{6}$/i.test(bg) && luminance(bg) >= 0.36 ? 'light' : 'dark',
+    display: v('--font-display', "'Poppins', system-ui, sans-serif"),
+    body: v('--font-ui', "'Inter Tight Variable', system-ui, sans-serif"),
+  };
+}
+
+/** Interactive: its name, how to try it, its data (built-in kinds, in the panel) or its code. */
+function WidgetControls({
+  el,
+  onChange,
+  onMore,
+  slideRef,
+}: {
+  el: WidgetElement;
+  onChange: (el: DeckElement) => void;
+  onMore?: () => void;
+  slideRef?: React.RefObject<HTMLElement | null>;
+}) {
+  const [open, setOpen] = useState(false);
+  // A built-in widget opens in the code dialog as its generated document; saving makes it plain HTML.
+  const asCode: WidgetElement = el.preset ? { ...el, html: presetHtml(el.preset, lookOf(slideRef?.current ?? null)) } : el;
+  return (
+    <div className="editbar-controls">
+      <span className="item-label" title="Double-click it to try it here; it runs by itself when presenting">
+        {el.name || (el.preset ? presetLabel(el.preset) : 'Interactive')}
+      </span>
+      {el.preset && onMore && (
+        <button type="button" className="tool-btn" onClick={onMore} title="Its steps, prices, options… in the right panel">
+          <SlidersHorizontal size={14} /> Edit
+        </button>
+      )}
+      <button
+        type="button"
+        className="tool-btn"
+        onClick={() => setOpen(true)}
+        title={el.preset ? 'Its code, to change it freely (it then no longer follows the panel or the slide colors)' : 'Change its HTML, name or layout width'}
+      >
+        <Code2 size={14} /> {el.preset ? 'Code' : 'Edit code'}
+      </button>
+      {open && (
+        <WidgetDialog
+          el={asCode}
+          look={lookOf(slideRef?.current ?? null)}
+          size={widgetSize(el)}
+          onClose={() => setOpen(false)}
+          onSave={(patch) => {
+            const next: WidgetElement = { ...el, ...patch };
+            // Its code was saved: it is plain HTML from now on.
+            if (el.preset && patch.html !== undefined) delete next.preset;
+            onChange(next);
+          }}
+        />
+      )}
+    </div>
   );
 }
 
@@ -2457,6 +2609,7 @@ const KIND_LABEL: Record<DeckElement['kind'], string> = {
   table: 'Table',
   chart: 'Chart',
   embed: 'Video',
+  widget: 'Interactive',
 };
 
 
@@ -2497,6 +2650,8 @@ export interface EditBarProps {
   panelSlot?: HTMLElement | null;
   /** Show the selection's settings in the right panel (opens it). */
   onMore?: () => void;
+  /** The slide's type (title, section, body, closing) and name, shown at the start of the bar. */
+  slideKind?: { type: string; label: string; block?: string };
 }
 
 export function EditBar({
@@ -2524,11 +2679,13 @@ export function EditBar({
   slideRef,
   panelSlot,
   onMore,
+  slideKind,
 }: EditBarProps) {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [uploading, setUploading] = useState(false);
   const [photosOpen, setPhotosOpen] = useState(false);
+  const [logosOpen, setLogosOpen] = useState(false);
   /** Background removal running (its phase), or null. */
   const [cutting, setCutting] = useState<CutPhase | null>(null);
   const [cutError, setCutError] = useState<string | null>(null);
@@ -2665,6 +2822,9 @@ export function EditBar({
         <button type="button" className="tool-btn" onClick={() => setPhotosOpen(true)}>
           <Camera size={14} /> Free photos (Unsplash)
         </button>
+        <button type="button" className="tool-btn" onClick={() => setLogosOpen(true)}>
+          <Shapes size={14} /> Client logo (logo library)
+        </button>
         <input
           className="field"
           placeholder="…or paste an image link"
@@ -2747,6 +2907,7 @@ export function EditBar({
         {imageQuick}
         {element.kind === 'table' && !typing && <TableControls el={element} onChange={onChange} />}
         {element.kind === 'chart' && <ChartControls el={element} onChange={onChange} />}
+        {element.kind === 'widget' && <WidgetControls el={element} onChange={onChange} onMore={onMore} slideRef={slideRef} />}
         {element.kind === 'embed' &&
           (isPageElement(element) ? (
             <PageControls el={element} onChange={onChange} library={library} />
@@ -2878,6 +3039,11 @@ export function EditBar({
             {element.src && <ImageAdjust el={element} onChange={onChange} />}
           </>
         )}
+        {element.kind === 'widget' && element.preset && (
+          <InlineGroup icon={<SlidersHorizontal size={14} />} name={presetLabel(element.preset)}>
+            <PresetEditor preset={element.preset} onChange={(preset) => onChange({ ...element, preset })} />
+          </InlineGroup>
+        )}
         {element.kind === 'embed' && isPageElement(element) && (
           <InlineGroup icon={<Play size={14} />} name="When presenting">
             <PageSettings el={element} onChange={onChange} />
@@ -2918,9 +3084,17 @@ export function EditBar({
 
   return (
     <div className={cls('editbar editbar-top', unfold && 'is-unfolded')} ref={barRef} onMouseDown={(e) => e.stopPropagation()}>
-      <div className="editbar-target">{what && <span className="chip" title={path ?? undefined}>{what}</span>}</div>
+      <div className="editbar-target">
+        {slideKind && (
+          <span className={`chip slide-type-chip is-${slideKind.type}`} title="This slide’s type: templates style each type. Change it in the slide panel → Type.">
+            {slideKind.label}
+            {slideKind.block && <em>{slideKind.block}</em>}
+          </span>
+        )}
+        {what && <span className="chip" title={path ?? undefined}>{what}</span>}
+      </div>
 
-      {!typing && !cropping && <InsertMenu actions={actions} />}
+      {!typing && !cropping && <InsertMenu actions={actions} slideRef={slideRef} />}
       {!typing && !cropping && <LayersPop actions={actions} selected={path} />}
 
       {/* Shared by the floating bar and the panel: the file input and the photo picker. */}
@@ -2929,6 +3103,15 @@ export function EditBar({
         <StockPhotoDialog
           onClose={() => setPhotosOpen(false)}
           onPick={(p) => onChange({ ...element, src: p.src, alt: p.alt, crop: undefined })}
+        />
+      )}
+      {logosOpen && element?.kind === 'image' && (
+        <LogoPicker
+          onClose={() => setLogosOpen(false)}
+          onPick={([l]) => {
+            setLogosOpen(false);
+            if (l) onChange(logoImage(l, element));
+          }}
         />
       )}
 

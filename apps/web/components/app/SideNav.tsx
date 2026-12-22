@@ -3,14 +3,16 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ThemeSwitch } from './ThemeToggle';
-import { BriefcaseBusiness, History, Library, LogOut, MonitorSmartphone, Settings, Sparkles, UserRound, Palette } from 'lucide-react';
+import { BriefcaseBusiness, History, LayoutTemplate, Library, LogOut, MonitorSmartphone, Settings, Sparkles, UserRound, Palette, Shapes } from 'lucide-react';
 import { ROLES } from '@pm-deck/shared';
 import { useAuth } from '@/lib/auth';
 import { CodesignMark } from './CodesignMark';
 
 const LINKS = [
   { href: '/', label: 'Decks', icon: Sparkles },
+  { href: '/templates', label: 'Templates', icon: LayoutTemplate },
   { href: '/works', label: 'Works', icon: BriefcaseBusiness },
+  { href: '/logos', label: 'Logos', icon: Shapes },
   { href: '/library', label: 'Reference library', icon: Library },
   { href: '/mockups', label: 'Mockups', icon: MonitorSmartphone },
   { href: '/brand-kits', label: 'Brand kits', icon: Palette },

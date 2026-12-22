@@ -35,6 +35,10 @@ import {
   type ServiceLine,
   type Slide,
   type SlideStyle,
+  type SlideType,
+  SLIDE_TYPES,
+  blockSlideType,
+  slideType,
   type StyleLayer,
   type TransitionKind,
   type SurfaceMode,
@@ -46,6 +50,7 @@ import {
 import { cls } from './elements';
 import { LAYOUTS, layoutOf } from './layouts';
 import { WorksPicker } from './WorksPicker';
+import { TemplateRow } from '@/components/templates/TemplateRow';
 import { SCENES, stillBackground } from './scenes';
 import { SceneCodeDialog } from './SceneCodeDialog';
 import { TRANSITIONS } from './transitions';
@@ -154,12 +159,18 @@ export function DeckPanel({
   deck,
   tab,
   onDeck,
+  onDeckChange,
+  beforeChange,
   onGoTo,
   onPreview,
 }: {
   tab: DeckTab;
   deck: Deck;
   onDeck: (next: Deck) => void;
+  /** Change the deck from its latest state (Switch template, after async work). */
+  onDeckChange?: (change: (d: Deck) => Deck) => void;
+  /** Save pending edits first (before a version is kept or the deck is copied). */
+  beforeChange?: () => Promise<void>;
   onGoTo?: (slideId: string) => void;
   /** Play the transition into the current slide on the canvas. */
   onPreview?: () => void;
@@ -210,7 +221,7 @@ export function DeckPanel({
     ),
     look: (
       <>
-
+        {onDeckChange && <TemplateRow deck={deck} onDeck={onDeckChange} beforeChange={beforeChange} />}
         <Row label="Default page theme" hint="Slides set to “Deck” follow this.">
           <Seg
             value={deck.theme.base}
@@ -523,6 +534,22 @@ export function SlidePanel({
           }}
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
         />
+        <InlineRow label="Type" hint="Title, section break, body or closing. Templates style each type; design changes can go to every slide of a type.">
+          <select
+            className="field select"
+            value={slideType(slide)}
+            onChange={(e) => {
+              const type = e.target.value as SlideType;
+              onSlide({ type: type === blockSlideType(slide.block) ? undefined : type });
+            }}
+          >
+            {SLIDE_TYPES.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        </InlineRow>
         {!shown && (
           <p className="panel-hidden-note">
             {gate && !slide.hidden

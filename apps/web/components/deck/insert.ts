@@ -1,7 +1,7 @@
 import type { DeckElement, ShapeKind } from '@pm-deck/shared';
 import { qrDataUrl } from '@/lib/qr';
 
-export type InsertKind = 'heading' | 'text' | 'image' | 'icon' | 'lineart' | 'qr' | 'table' | 'chart' | 'embed' | ShapeKind;
+export type InsertKind = 'heading' | 'text' | 'image' | 'icon' | 'lineart' | 'qr' | 'table' | 'chart' | 'embed' | 'widget' | ShapeKind;
 
 /**
  * A new free element, roughly centred (each next one a little lower-right so they don't stack exactly).
@@ -44,6 +44,8 @@ export function newFreeElement(kind: InsertKind, n: number): DeckElement {
       };
     case 'embed':
       return { kind: 'embed', url: '', radius: 1, box: { x: 25 + k, y: 22 + k, w: 50, h: 50 } };
+    case 'widget':
+      return { kind: 'widget', name: 'Interactive', html: '', box: { x: 20 + k, y: 16 + k, w: 60, h: 68 } };
     case 'icon':
       return { kind: 'icon', name: 'sparkles', box: { x: 48 + k, y: 45 + k } };
     case 'lineart':

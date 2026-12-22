@@ -1,0 +1,389 @@
+/* ==========================================================================
+   TEMPLATES · SLIDE TYPES
+   "Apply to similar slides" bar over the canvas; the Templates library page; template picker (Look tab,
+   new-deck wizard); the template badge in the editor's top bar.
+   ========================================================================== */
+
+/* ---------- similar slides bar (over the canvas, bottom left) ---------- */
+.similar-bar {
+  position: absolute;
+  left: 24px;
+  bottom: 12px;
+  z-index: 26;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 160px);
+  padding: 5px 5px 5px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--glass-line, var(--ui-line));
+  background: var(--glass-strong, var(--ui-panel));
+  box-shadow: 0 14px 34px -14px rgb(0 0 0 / calc(0.8 * var(--shade)));
+  font-size: 13px;
+  color: var(--ui-fg);
+  animation: similar-in 0.22s ease both;
+}
+@keyframes similar-in {
+  from {
+    transform: translateY(8px);
+  }
+}
+.similar-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.similar-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ui-muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.similar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-raise);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.similar-btn:hover {
+  background: var(--ui-hover);
+}
+.similar-btn.is-primary {
+  border-color: transparent;
+  background: var(--ui-primary);
+  color: var(--ui-primary-ink);
+}
+.similar-btn.is-primary:hover {
+  filter: brightness(1.08);
+}
+.similar-btn:disabled {
+  opacity: 0.6;
+}
+
+/* ---------- badge ("COdesign" / "Template") ---------- */
+.tpl-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgb(var(--tint) / 0.1);
+  color: var(--ui-soft);
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  vertical-align: 2px;
+}
+.topbar-title .tpl-badge {
+  margin: 0 6px 0 0;
+}
+
+/* ---------- preview: title slide large, the other types small ---------- */
+.tpl-preview {
+  display: grid;
+  gap: 6px;
+  min-height: 60px;
+}
+.tpl-preview .thumb {
+  border-radius: 7px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px rgb(var(--tint) / 0.08);
+}
+.tpl-preview-row {
+  display: flex;
+  gap: 6px;
+}
+.tpl-preview-small {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.tpl-preview-small > span {
+  font-size: 11px;
+  color: var(--ui-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Templates page ---------- */
+.tlib-sec + .tlib-sec {
+  margin-top: 32px;
+}
+.tlib-sec > h2 {
+  margin: 0 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ui-muted);
+}
+.tlib-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 18px;
+}
+.tlib-card {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 14px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-panel);
+}
+.tlib-card.skeleton {
+  min-height: 320px;
+}
+.tlib-card-main {
+  display: grid;
+  gap: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+.tlib-card-info {
+  display: grid;
+  gap: 3px;
+  padding: 2px 6px 0;
+}
+.tlib-card-info strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.tlib-card-info span {
+  font-size: 13px;
+  color: var(--ui-soft);
+}
+.tlib-card-info small {
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.tlib-card-acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 2px;
+}
+.tlib-card-acts .save-btn,
+.tlib-card-acts .tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+.tlib-card-gap {
+  flex: 1;
+}
+.tlib-card-acts .icon-btn[aria-pressed='true'] {
+  color: var(--ui-fg);
+  background: var(--sel-fill, rgb(var(--tint) / 0.1));
+}
+
+/* ---------- picker (wizard, Switch template, New template) ---------- */
+.tpl-pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 12px;
+  margin: 8px 0 14px;
+}
+.tpl-pick-card {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 7px;
+  border-radius: 12px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-panel);
+  text-align: left;
+}
+.tpl-pick-card.skeleton {
+  min-height: 200px;
+}
+.tpl-pick-card:hover {
+  border-color: var(--ui-line-strong);
+}
+.tpl-pick-card.on {
+  border-color: var(--ui-primary);
+  box-shadow: 0 0 0 1px var(--ui-primary);
+}
+.tpl-pick-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+  font-size: 13.5px;
+}
+.tpl-pick-name b {
+  font-weight: 600;
+}
+.tpl-pick-check {
+  margin-left: auto;
+  color: var(--ui-primary);
+}
+.tpl-pick-card > small {
+  padding: 0 4px 2px;
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.modal.new-template {
+  width: min(960px, calc(100vw - 32px));
+}
+.modal.new-template .modal-body {
+  max-height: min(70vh, 720px);
+  overflow: auto;
+}
+.new-tpl-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.new-tpl-fields label {
+  display: grid;
+  gap: 6px;
+}
+@media (max-width: 640px) {
+  .new-tpl-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Look tab → Template ---------- */
+.tpl-row-now {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--ui-well);
+  font-size: 13px;
+}
+.tpl-row-now b {
+  font-weight: 500;
+}
+.tpl-row-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.tpl-row-acts .tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tlib-card-main {
+  cursor: pointer;
+  border-radius: 10px;
+}
+.tlib-card-main:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 2px;
+}
+.tpl-pick-card {
+  cursor: pointer;
+}
+.tpl-pick-card:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 2px;
+}
+
+/* ---------- AI-built templates (New template → Describe it) ---------- */
+.page-head-acts {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.new-tpl-mode {
+  align-self: flex-start;
+  margin-bottom: 14px;
+}
+.new-tpl-mode button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.new-tpl-ai {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.new-tpl-ai label {
+  display: grid;
+  gap: 6px;
+}
+.new-tpl-ai textarea {
+  resize: vertical;
+  min-height: 92px;
+}
+.new-tpl-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip-btn {
+  max-width: 100%;
+  padding: 5px 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: 99px;
+  background: rgb(var(--tint) / 0.04);
+  color: var(--ui-muted);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.chip-btn:hover:not(:disabled) {
+  color: var(--ui-text);
+  background: rgb(var(--tint) / 0.08);
+}
+
+/* ---------- picker: the selected template stands out ---------- */
+.tpl-pick-card {
+  position: relative;
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+}
+.tpl-pick-card .tpl-preview {
+  transition: opacity 0.15s;
+}
+.tpl-pick-card.on {
+  border-color: var(--ui-primary);
+  box-shadow: 0 0 0 2px var(--ui-primary), 0 8px 24px rgb(0 0 0 / calc(0.18 * var(--shade, 1)));
+  background: color-mix(in srgb, var(--ui-primary) 9%, var(--ui-panel));
+}
+.tpl-pick-card.on .tpl-pick-name b {
+  color: var(--ui-fg);
+}
+/* The others step back once one is picked (back to full on hover / focus). */
+.tpl-pick:has(.tpl-pick-card.on) .tpl-pick-card:not(.on):not(:hover):not(:focus-visible) .tpl-preview {
+  opacity: 0.55;
+}
+.tpl-pick-flag {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px 3px 7px;
+  border-radius: 99px;
+  background: var(--ui-primary);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+  pointer-events: none;
+}

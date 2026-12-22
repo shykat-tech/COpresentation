@@ -2,6 +2,13 @@ import { BadRequestException, Injectable, Logger, NotFoundException } from '@nes
 import { randomUUID } from 'crypto';
 import {
   BudgetSuggestion,
+  BRIEF_FILE_BYTES,
+  BRIEF_FILE_TEXT_MAX,
+  BRIEF_FILES_MAX,
+  BriefFile,
+  briefFilesText,
+  applyTemplateDesign,
+  TemplateDesign,
   BuilderInput,
   BuildJob,
   ClientResearch,
@@ -19,17 +26,21 @@ import {
   refContent,
   ResearchDepth,
   sampleDeck,
+  applyTemplate,
+  withLibraryClients,
   ServiceLine,
   SiteInspection,
   Slide,
 } from '@pm-deck/shared';
 import { AiService } from '../ai/ai.service';
 import { DecksService, newDeckId } from '../decks/decks.service';
+import { LogosService } from '../logos/logos.module';
 import { ReferencesService } from '../references/references.service';
 import { PageRead, ScreenshotService } from '../references/screenshot.service';
 import { FillRules, mergeView, toView } from './fill';
 import type { ActorRef } from '../common/actor';
 import { claudeError } from '../ai/claude-errors';
+import { briefSource } from './brief-files';
 
 const DEPTH: Record<ResearchDepth, { searches: number; label: string; effort: 'medium' | 'high' }> = {
   quick: { searches: 0, label: 'Quick', effort: 'medium' },
@@ -170,6 +181,7 @@ export class BuilderService {
     private readonly shots: ScreenshotService,
     private readonly decks: DecksService,
     private readonly refs: ReferencesService,
+    private readonly logos: LogosService,
   ) {}
 
   // ---------- jobs ----------
@@ -233,9 +245,14 @@ export class BuilderService {
 
   // ---------- research ----------
 
-  startResearch(input: { client: BuilderInput['client']; depth: ResearchDepth }): BuildJob {
+  startResearch(input: { client: BuilderInput['client']; depth: ResearchDepth; context?: unknown }): BuildJob {
     this.requireAi();
     const client = cleanClient(input?.client);
+    // The PM's own notes: what to look into, what they already know. Guides the search and the summary.
+    const context = typeof input?.context === 'string' ? input.context.replace(/\r/g, '').trim().slice(0, 2000) : '';
+    const asked = context
+      ? `\n\n## From the project manager (follow it: what to look into, what they already know)\n${context}`
+      : '';
     const depth: ResearchDepth = DEPTH[input?.depth] ? input.depth : 'quick';
     const steps = [
       { key: 'site', label: client.website ? 'Reading the client’s website' : 'No website given' },
@@ -268,7 +285,7 @@ Search the web for the company: what it does, its businesses, size and history, 
                 : ''
             }
 Write plain research notes. Only state what your sources support; say when something is uncertain.`,
-            content: `Client: ${client.name}\nIndustry: ${client.industry || 'unknown'}\nWebsite: ${client.website || 'unknown'}\n\n${
+            content: `Client: ${client.name}\nIndustry: ${client.industry || 'unknown'}\nWebsite: ${client.website || 'unknown'}${asked}\n\n${
               siteText ? `Text from their website:\n${siteText}` : ''
             }`,
             maxSearches: DEPTH[depth].searches,
@@ -284,14 +301,20 @@ Write plain research notes. Only state what your sources support; say when somet
           system: `${VOICE}
 Turn the material below into a structured research summary for the PM. Be factual and specific; leave a list empty rather than guess.
 websiteIssues and opportunities are about the client's current website and digital presence. competitors.website may be "".`,
-          content: `Client: ${client.name}\nIndustry: ${client.industry || 'unknown'}\nWebsite: ${client.website || 'none'}\n\n${
+          content: `Client: ${client.name}\nIndustry: ${client.industry || 'unknown'}\nWebsite: ${client.website || 'none'}${asked}\n\n${
             siteText ? `## Their website\n${siteText}\n\n` : ''
           }${notes ? `## Research notes\n${notes}` : ''}${!siteText && !notes ? 'No website text or research is available; use only the name and industry.' : ''}`,
           schema: RESEARCH_SCHEMA,
           effort: 'medium',
         }),
       );
-      job.research = { ...research, depth, sources: sources.slice(0, 30), createdAt: new Date().toISOString() };
+      job.research = {
+        ...research,
+        depth,
+        ...(context ? { context } : {}),
+        sources: sources.slice(0, 30),
+        createdAt: new Date().toISOString(),
+      };
     });
   }
 
@@ -394,14 +417,55 @@ ${rateRows.join('\n')}`,
     return { rows, note: out.note ?? '' };
   }
 
+  /** Read one file from the client (wizard → Brief) into what it tells us; the wizard keeps the answer with the brief. */
+  async readBriefFile(buf: Buffer, name: string): Promise<BriefFile> {
+    this.requireAi();
+    if (buf.length > BRIEF_FILE_BYTES) throw new BadRequestException(`${name} is over ${BRIEF_FILE_BYTES / 1024 / 1024} MB`);
+    const src = await briefSource(buf, name);
+    const content: import('@anthropic-ai/sdk').default.Beta.BetaContentBlockParam[] =
+      'block' in src
+        ? [src.block]
+        : [{ type: 'text', text: `<file name="${name.replace(/[<>"]/g, '')}">\n${src.text}\n</file>` }];
+    content.push({ type: 'text', text: `The file is "${name}". Read it.` });
+    const out = await this.ai.json<{ summary: string; text: string }>({
+      system: `You read a file that a prospective client of COdesign (a digital agency: websites, apps, e-commerce, branding) sent us: often a requirements form or questionnaire we gave them and they filled in, or an RFP, brief, spreadsheet, slide deck or a photo of a paper form.
+Write out everything it tells us about the client and the project, so a pitch deck can be written from it without the file:
+- A filled-in form: each question with the client's answer, in their own words ("**Question** — answer"). Ticked boxes = their choices; say which. Leave out questions they left blank, unless the blank itself matters (e.g. no budget given).
+- Anything else: its requirements, goals, audiences, pages and features asked for, content, integrations, deadlines, budget, competitors or sites they like, constraints and contacts' roles, as short markdown sections.
+Keep facts, numbers, dates and names exactly as written. Don't add advice, sums or anything the file doesn't say, and don't list what it leaves out. If parts can't be read, say so.
+summary = what the file is, at most 10 words, e.g. "Website requirements form, filled in by marketing".`,
+      content,
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['summary', 'text'],
+        properties: { summary: { type: 'string' }, text: { type: 'string' } },
+      },
+      effort: 'low',
+      maxTokens: 12000,
+    });
+    const text = String(out?.text ?? '').trim();
+    if (!text) throw new BadRequestException(`Claude found nothing to use in ${name}`);
+    return {
+      id: randomUUID(),
+      name,
+      kind: src.kind,
+      size: buf.length,
+      summary: String(out.summary ?? '').trim().slice(0, 200),
+      text: text.slice(0, BRIEF_FILE_TEXT_MAX),
+    };
+  }
+
   startGenerate(body: { input: BuilderInput; research?: ClientResearch | null }, actor: ActorRef): BuildJob {
     this.requireAi();
     const input = cleanInput(body?.input);
+    const aiDesign = input.design === 'ai';
     const research = body?.research ?? undefined;
     const template = templateDeck(input, actor);
     const specs = SLIDE_SPECS.filter((s) => template.slides.some((sl) => sl.id === s.id));
     const steps = [
       { key: 'strategy', label: 'Planning the pitch' },
+      ...(aiDesign ? [{ key: 'design', label: 'Designing the look' }] : []),
       ...specs.map((s) => ({ key: s.id, label: template.slides.find((sl) => sl.id === s.id)!.label })),
       { key: 'refs', label: 'Picking references from the library' },
       { key: 'save', label: 'Saving the deck' },
@@ -423,6 +487,15 @@ Use the brief first, then the research. Don't invent facts about the client. Nev
         }),
       );
       const strategyText = `## Pitch plan\n${JSON.stringify(strategy, null, 2)}`;
+
+      // No template: Claude designs the look for this client, while the slides are written.
+      const design: Promise<TemplateDesign | null> = aiDesign
+        ? this.step(job, 'design', () => this.ai.templateDesign({ prompt: designPrompt(input, strategy, research) })).catch(() => {
+            const s = job.steps.find((x) => x.key === 'design')!;
+            s.detail = `The house look is used instead: ${s.detail ?? 'the design failed'}`;
+            return null;
+          })
+        : Promise.resolve(null);
 
       const slides = new Map(template.slides.map((s) => [s.id, s]));
       await runLimited(specs, PARALLEL_SLIDES, (spec) =>
@@ -453,19 +526,32 @@ Use the brief first, then the research. Don't invent facts about the client. Nev
         }
       });
 
-      const deck = await this.step(job, 'save', () =>
-        this.decks.create(
-          {
-            ...template,
-            title: strategy.title?.trim() || `${input.client.name} · ${strategy.projectType || 'Proposal'}`,
-            slides: template.slides.map((s) => slides.get(s.id) ?? s),
-            research,
-            brief: [input.brief, input.notes && `PM notes: ${input.notes}`].filter(Boolean).join('\n\n') || undefined,
-          },
-          actor,
-          'builder',
-        ),
-      );
+      const deck = await this.step(job, 'save', async () => {
+        let draft: Deck = {
+          ...template,
+          title: strategy.title?.trim() || `${input.client.name} · ${strategy.projectType || 'Proposal'}`,
+          slides: template.slides.map((s) => slides.get(s.id) ?? s),
+          research,
+          brief:
+            [
+              input.brief,
+              input.notes && `PM notes: ${input.notes}`,
+              input.files?.length && `Files from the client:\n${briefFilesText(input.files, 20000)}`,
+            ]
+              .filter(Boolean)
+              .join('\n\n') || undefined,
+        };
+        // The chosen template's design (the words above stay); the client's brand color stays the deck's.
+        // A template deleted meanwhile: the house look, rather than losing the generated deck.
+        const tpl = input.templateId ? await this.decks.getTemplate(input.templateId).catch(() => null) : null;
+        if (tpl) draft = applyTemplate(draft, tpl);
+        const look = await design;
+        if (look) draft = applyTemplateDesign(draft, look);
+        // Our clients from the logo library, the prospect's industry first (none in the library: the template's list).
+        const library = await this.logos.list().catch(() => []);
+        draft = withLibraryClients(draft, library, input.client.industry ?? '');
+        return this.decks.create(draft, actor, 'builder');
+      });
       job.deckId = deck.id;
     });
   }
@@ -693,7 +779,42 @@ function cleanInput(raw: unknown): BuilderInput {
     brandColor,
     brief: str(i.brief, 20000),
     notes: str(i.notes, 5000),
+    templateId: typeof i.templateId === 'string' && /^[a-z0-9-]{1,80}$/i.test(i.templateId) ? i.templateId : undefined,
+    design: i.design === 'ai' ? 'ai' : 'template',
+    designHint: str(i.designHint, 1000) || undefined,
+    files: cleanFiles(i.files),
   };
+}
+
+function cleanFiles(raw: unknown): BriefFile[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const files = raw
+    .filter((f): f is Record<string, unknown> => !!f && typeof f === 'object' && typeof f.text === 'string' && !!f.text.trim())
+    .slice(0, BRIEF_FILES_MAX)
+    .map((f) => ({
+      id: str(f.id, 80) || randomUUID(),
+      name: str(f.name, 200) || 'file',
+      kind: str(f.kind, 20),
+      size: Math.max(0, Number(f.size) || 0),
+      summary: str(f.summary, 200),
+      text: str(f.text, BRIEF_FILE_TEXT_MAX),
+    }));
+  return files.length ? files : undefined;
+}
+
+/** What Claude designs from when the PM picked "no template": the client, the pitch and the PM's wishes. */
+function designPrompt(input: BuilderInput, strategy: Strategy, research?: ClientResearch): string {
+  return [
+    `A pitch deck by COdesign (a digital agency) for ${input.client.name}${input.client.industry ? `, ${input.client.industry}` : ''}.`,
+    strategy.projectType && `The project: ${strategy.projectType}. ${strategy.positioning ?? ''}`,
+    research?.summary && `About the client: ${research.summary.slice(0, 600)}`,
+    input.brandColor && `Their brand color is ${input.brandColor} (it stays the deck's brand color: design around it).`,
+    input.designHint
+      ? `What the project manager wants: ${input.designHint}`
+      : 'Design a look that suits this client, their industry and their audience: distinctive and confident, never generic.',
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 function templateDeck(input: BuilderInput, actor: ActorRef): Deck {
@@ -724,6 +845,8 @@ function buildContext(input: BuilderInput, research?: ClientResearch): string {
   ];
   if (input.brief) parts.push(`## Brief from the client\n${input.brief}`);
   if (input.notes) parts.push(`## PM notes\n${input.notes}`);
+  // Filled-in forms and requirement files: the client's own answers, as important as the brief.
+  if (input.files?.length) parts.push(`## Files from the client (their own answers: use them like the brief)\n${briefFilesText(input.files)}`);
   if (research) {
     const { sources, createdAt, ...rest } = research;
     void sources;

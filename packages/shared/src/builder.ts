@@ -22,6 +22,8 @@ export interface ClientResearch {
   websiteIssues: string[];
   opportunities: string[];
   keyFacts: string[];
+  /** What the PM asked the research to focus on or already knew (wizard → Research), as given. */
+  context?: string;
   sources: ResearchSource[];
   createdAt: string;
 }
@@ -42,6 +44,48 @@ export interface BuilderInput {
   brief: string;
   /** PM notes: deadline, budget range, anything else. */
   notes: string;
+  /** The template whose design the new deck takes (unset = the house template's, i.e. the sample deck as is). */
+  templateId?: string;
+  /** 'ai' = no template: Claude designs the look for this client (`designHint` = the PM's wishes, optional). */
+  design?: 'template' | 'ai';
+  designHint?: string;
+  /** Files from the client (filled-in forms, RFPs, requirement sheets), as Claude read them. */
+  files?: BriefFile[];
+}
+
+/** One file the client sent back, read by Claude once on upload (`POST /builder/files`). */
+export interface BriefFile {
+  id: string;
+  name: string;
+  /** What kind of file it was: pdf, image, word, sheet, slides, text. */
+  kind: string;
+  size: number;
+  /** One line: what the file is. */
+  summary: string;
+  /** Everything it says the client wants, as markdown (questions with the client's answers). */
+  text: string;
+}
+
+export const BRIEF_FILES_MAX = 10;
+export const BRIEF_FILE_BYTES = 20 * 1024 * 1024;
+export const BRIEF_FILE_TEXT_MAX = 16000;
+/** What the Brief step's file picker takes. */
+export const BRIEF_FILE_ACCEPT =
+  '.pdf,.docx,.xlsx,.pptx,.odt,.ods,.txt,.md,.csv,.json,.rtf,.html,.htm,.png,.jpg,.jpeg,.webp,.gif';
+
+/** Files from the client as one block of context for the AI (and for the deck's saved brief). */
+export function briefFilesText(files: BriefFile[] | undefined, max = 40000): string {
+  if (!files?.length) return '';
+  let out = '';
+  for (const f of files) {
+    const part = `### ${f.name}${f.summary ? ` · ${f.summary}` : ''}\n${f.text}\n\n`;
+    if (out.length + part.length > max) {
+      out += `### ${f.name}\n(left out: too long)\n\n`;
+      continue;
+    }
+    out += part;
+  }
+  return out.trim();
 }
 
 export type JobStepStatus = 'waiting' | 'running' | 'done' | 'failed' | 'skipped';

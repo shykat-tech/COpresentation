@@ -1,6 +1,8 @@
 'use client';
 
-import type { Content, ContentNode, ImageElement, TextElement } from '@pm-deck/shared';
+import { linkedLogo, logoClient, type Content, type ContentNode, type ImageElement, type LogoItem, type TextElement } from '@pm-deck/shared';
+import { LogoPicker } from '@/components/logos/LogoPicker';
+import { slideTheme } from '../theme';
 import { cardProps } from '../cards';
 import { useSlide } from '../context';
 import { X } from 'lucide-react';
@@ -167,8 +169,10 @@ type Client = { name: TextElement; logo: ImageElement };
 const LOGO_SIZES = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2];
 
 export function Clientele() {
-  const { deck, get, update, editable } = useSlide();
+  const { deck, slide, get, update, editable } = useSlide();
   const mode = deck.settings.clientele;
+  // "+ From library": the wall it was opened from (null = closed).
+  const [picking, setPicking] = useState<{ addTo: 'local' | 'international'; byScope: boolean } | null>(null);
   const logoStyle = (get<string>('logoStyle') as string | undefined) ?? 'mono';
   const rawSize = Number(get<number>('logoSize') ?? 1);
   const logoSize = Number.isFinite(rawSize) ? Math.min(2, Math.max(0.5, rawSize)) : 1;
@@ -279,10 +283,41 @@ export function Clientele() {
                   + Add client
                 </button>
               )}
+              {editable && (
+                <button
+                  type="button"
+                  className="logo-tile add-tile"
+                  title="Add clients from the logo library (linked: fixing a logo there fixes it here)"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setPicking({ addTo: w.addTo, byScope: together });
+                  }}
+                >
+                  + From library
+                </button>
+              )}
             </div>
           </section>
         );
       })}
+      {picking && (
+        <LogoPicker
+          multiple
+          industry={deck.client.industry}
+          tone={slideTheme(deck, slide).tone}
+          have={groups.flatMap((g) => listOf(g.key).map((c) => (c.logo && linkedLogo(c.logo) ? c.logo.logo!.id : ''))).filter(Boolean)}
+          onClose={() => setPicking(null)}
+          onPick={(picked: LogoItem[]) => {
+            const shown = groups.map((g) => g.key);
+            const into = (l: LogoItem) => (picking.byScope && shown.includes(l.scope) ? l.scope : picking.addTo);
+            for (const key of shown) {
+              const add = picked.filter((l) => into(l) === key);
+              if (add.length) update(key, [...listOf(key), ...add.map(logoClient)] as unknown as ContentNode);
+            }
+            setPicking(null);
+          }}
+        />
+      )}
     </div>
   );
 }

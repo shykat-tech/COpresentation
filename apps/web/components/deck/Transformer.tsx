@@ -621,6 +621,8 @@ export function Transformer({
             onTypeAt(`${path}.text`, { x: e.clientX, y: e.clientY });
           // A table: double-click types into the cell under the pointer.
           else if (element.kind === 'table') onTypeAt(path, { x: e.clientX, y: e.clientY });
+          // Interactive HTML: double-click = try it here.
+          else if (element.kind === 'widget') onTypeAt(path, { x: e.clientX, y: e.clientY });
         }}
       >
         {wide && !typing && (

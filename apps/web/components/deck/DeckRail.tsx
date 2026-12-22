@@ -23,13 +23,16 @@ export function DeckRail({
   tab,
   onTab,
   onDeck,
+  beforeChange,
   onGoTo,
   onPreview,
 }: {
   deck: Deck;
   tab: DeckTab | null;
   onTab: (tab: DeckTab | null) => void;
-  onDeck: (next: Deck) => void;
+  /** The editor's persist: a deck, or a change to its latest state. */
+  onDeck: (next: Deck | ((d: Deck) => Deck)) => void;
+  beforeChange?: () => Promise<void>;
   onGoTo?: (slideId: string) => void;
   onPreview?: () => void;
 }) {
@@ -63,7 +66,15 @@ export function DeckRail({
             </button>
           </header>
           <div className="deck-drawer-body">
-            <DeckPanel tab={cur.id} deck={deck} onDeck={onDeck} onGoTo={onGoTo} onPreview={onPreview} />
+            <DeckPanel
+              tab={cur.id}
+              deck={deck}
+              onDeck={onDeck}
+              onDeckChange={onDeck}
+              beforeChange={beforeChange}
+              onGoTo={onGoTo}
+              onPreview={onPreview}
+            />
           </div>
         </aside>
       )}

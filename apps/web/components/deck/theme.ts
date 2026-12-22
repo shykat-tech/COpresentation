@@ -7,6 +7,7 @@ import {
   resolveLayer,
   luminance,
   readableAccent,
+  skinById,
   shade,
   textOn,
   type Deck,
@@ -106,10 +107,11 @@ export function slideTheme(deck: Deck, slide: Slide): SlideTheme {
   let neutralAccent: string;
   const colored = surface === 'brand' || surface === 'custom';
 
+  const skin = skinById(deck.theme.skin);
   if (surface === 'dark') {
-    ({ bg, fg, card, accent: neutralAccent } = DARK);
+    ({ bg, fg, card, accent: neutralAccent } = skin?.dark ?? DARK);
   } else if (surface === 'light') {
-    ({ bg, fg, card, accent: neutralAccent } = LIGHT);
+    ({ bg, fg, card, accent: neutralAccent } = skin?.light ?? LIGHT);
   } else {
     bg = surface === 'brand' ? brand : surfaceColor || brand;
     fg = textOn(bg);

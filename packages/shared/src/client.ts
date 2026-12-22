@@ -10,6 +10,8 @@ export function clientDeck(deck: Deck): Deck {
   const copy = structuredClone(deck) as Deck & Record<string, unknown>;
   delete copy.research;
   delete copy.brief;
+  delete copy.template;
+  delete copy.templateId;
   delete (copy.settings as { review?: unknown }).review;
   delete (copy.theme as { brandKit?: unknown }).brandKit;
   copy.createdBy = 'COdesign';

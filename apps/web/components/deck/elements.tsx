@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { Chart, Embed, Table } from './dataElements';
+import { Widget } from './Widget';
 import type {
   ClipboardEvent,
   CSSProperties,
@@ -34,7 +35,7 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react';
-import { FREE_KEY, SHAPE_POINTS, fillTokens, fontFamily, hasFormatting, richFor, richText, sanitizeRich, textOn } from '@pm-deck/shared';
+import { FREE_KEY, SHAPE_POINTS, linkedLogo, logoSrc, fillTokens, fontFamily, hasFormatting, richFor, richText, sanitizeRich, textOn } from '@pm-deck/shared';
 import type {
   ButtonElement,
   DeckElement,
@@ -51,6 +52,7 @@ import type {
 import { useSlide } from './context';
 import { LineArt } from './LineArt';
 import { Mockup, cropStyle } from './Mockup';
+import { slideTheme } from './theme';
 import { imageSrc, pickImage } from '@/lib/images';
 
 export const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ');
@@ -459,9 +461,15 @@ export function Img({
   if (!el || el.kind !== 'image') return null;
   // An empty, frameless picture is only a placeholder for the editor: the audience never sees it.
   if (!ctx.editable && !el.src && (frame ?? el.frame) === 'none') return null;
+  // A logo from the library: the version made for this page's tone (none for dark pages: the light one, in white).
+  const logo = linkedLogo(el);
+  const tone = logo ? slideTheme(ctx.deck, ctx.slide).tone : 'light';
+  const src = logo ? logoSrc(el, tone) : el.src;
+  const whiten = !!logo && tone === 'dark' && !logo.onDark;
+  const blacken = !!logo && tone === 'light' && !logo.onLight;
   return (
-    <Selectable p={p} el={el} className={cls('el-image', className, el.fx && 'has-fx', !el.src && 'is-empty')}>
-      <Mockup frame={frame ?? el.frame} scene={el.mockup} screens={el.screens} look={el.mockupLook} flipX={el.flipX} flipY={el.flipY} src={el.src} alt={el.alt} label={label ?? el.alt} crop={el.crop} fx={el.fx} />
+    <Selectable p={p} el={el} className={cls('el-image', className, el.fx && 'has-fx', !el.src && 'is-empty', logo && 'is-logo', whiten && 'is-logo-white', blacken && 'is-logo-black')}>
+      <Mockup frame={frame ?? el.frame} scene={el.mockup} screens={el.screens} look={el.mockupLook} flipX={el.flipX} flipY={el.flipY} src={src} alt={el.alt} label={label ?? el.alt} crop={el.crop} fx={el.fx} />
     </Selectable>
   );
 }
@@ -704,6 +712,8 @@ export function FreeLayer() {
             return <Chart key={i} p={p} className="free-el" />;
           case 'embed':
             return <Embed key={i} p={p} className="free-el" />;
+          case 'widget':
+            return <Widget key={i} p={p} className="free-el" />;
           default:
             return null;
         }

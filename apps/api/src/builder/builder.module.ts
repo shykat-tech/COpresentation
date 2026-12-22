@@ -1,10 +1,14 @@
-import { BadRequestException, Body, Controller, Get, Module, Param, Post } from '@nestjs/common';
-import { cleanRegenPrefs, type BuilderInput, type ClientResearch, type ResearchDepth, type UserProfile } from '@pm-deck/shared';
+import { BadRequestException, Body, Controller, Get, Headers, Module, Param, Post, Req } from '@nestjs/common';
+import type { Request } from 'express';
+import { applyTemplateDesign, cleanRegenPrefs, type BuilderInput, type ClientResearch, type ResearchDepth, type UserProfile } from '@pm-deck/shared';
 import { CurrentUser } from '../auth/auth.module';
 import { Actor, type ActorRef } from '../common/actor';
 import { AiModule } from '../ai/ai.module';
 import { DecksModule } from '../decks/decks.module';
+import { DecksService } from '../decks/decks.service';
+import { AiService } from '../ai/ai.service';
 import { ReferencesModule } from '../references/references.module';
+import { LogosModule } from '../logos/logos.module';
 import { BuilderService } from './builder.service';
 
 @Controller('builder')
@@ -19,8 +23,22 @@ export class BuilderController {
   }
 
   @Post('research')
-  research(@Body() body: { client: BuilderInput['client']; depth: ResearchDepth }) {
+  research(@Body() body: { client: BuilderInput['client']; depth: ResearchDepth; context?: unknown }) {
     return this.builder.startResearch(body);
+  }
+
+  /** One file from the client (a filled-in form, RFP…): raw bytes, its name in X-File-Name. Claude reads it once. */
+  @Post('files')
+  readFile(@Req() req: Request, @Headers('x-file-name') name?: string) {
+    const body = req.body as unknown;
+    if (!Buffer.isBuffer(body) || !body.length) throw new BadRequestException('Send the file as application/octet-stream');
+    let file = 'file';
+    try {
+      file = decodeURIComponent(name ?? '').slice(0, 200) || file;
+    } catch {
+      /* keep the default */
+    }
+    return this.builder.readBriefFile(body, file);
   }
 
   @Post('generate')
@@ -52,9 +70,28 @@ export class BuilderController {
   }
 }
 
+/** AI-built templates: a new template from a description (its look from Claude on a copy of a base template). */
+@Controller('templates')
+export class TemplateAiController {
+  constructor(
+    private readonly ai: AiService,
+    private readonly decks: DecksService,
+  ) {}
+
+  @Post('ai')
+  async create(@Body() body: { prompt?: unknown; from?: unknown; title?: unknown }, @Actor() actor: ActorRef) {
+    if (!this.ai.configured) throw new BadRequestException('Claude is not connected (ANTHROPIC_API_KEY)');
+    const prompt = typeof body?.prompt === 'string' ? body.prompt : '';
+    const from = typeof body?.from === 'string' && /^[a-z0-9-]{1,80}$/i.test(body.from) ? body.from : undefined;
+    const design = await this.ai.templateDesign({ prompt });
+    const title = typeof body?.title === 'string' && body.title.trim() ? body.title : design.name;
+    return this.decks.createTemplate({ from, title, description: design.description }, actor, (d) => applyTemplateDesign(d, design));
+  }
+}
+
 @Module({
-  imports: [AiModule, DecksModule, ReferencesModule],
-  controllers: [BuilderController],
+  imports: [AiModule, DecksModule, ReferencesModule, LogosModule],
+  controllers: [BuilderController, TemplateAiController],
   providers: [BuilderService],
 })
 export class BuilderModule {}

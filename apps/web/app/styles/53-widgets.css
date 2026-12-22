@@ -1,0 +1,187 @@
+/* =========================================================================
+   INTERACTIVE HTML  (WidgetElement, Widget.tsx)
+   A sandboxed frame laid out at its own width and scaled into the element's box.
+   In the editor a shield keeps it selectable; double-click lets the PM try it.
+   ========================================================================= */
+
+.el-widget {
+  display: block;
+  width: 50cqw;
+  height: 40cqh;
+  overflow: hidden;
+}
+.widget-screen {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+}
+.widget-frame {
+  display: block;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+.el-widget.is-live .widget-frame {
+  pointer-events: auto;
+}
+.widget-shield {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 12px;
+}
+.widget-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.72);
+  color: #fff;
+  font: 500 12px/1 var(--font-app, system-ui), sans-serif;
+  pointer-events: none;
+}
+/* trying it in the editor: a quiet ring says clicks now go into the widget */
+.slide.is-editing .el-widget.is-live {
+  outline: 1px dashed rgb(120 160 255 / 0.8);
+  outline-offset: 2px;
+}
+@container (max-width: 719.98px) {
+  .free-layer .el-widget {
+    position: relative;
+    width: 100% !important;
+    height: auto !important;
+    aspect-ratio: var(--wg-ar, 16 / 9);
+  }
+}
+
+/* Insert menu icon: a code bracket pair */
+.ins-widget::before {
+  content: '</>';
+  font: 600 12px/1 ui-monospace, monospace;
+  letter-spacing: -0.04em;
+}
+
+/* the code dialog: name, width and upload in one row; the preview a 16:9 page */
+.widget-code .widget-width {
+  width: 96px;
+  flex: none;
+}
+.widget-preview iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+}
+.widget-preview {
+  background: #0b0c0e;
+}
+
+/* ---------- built-in widgets: Insert menu row, data editor in the panel ---------- */
+.insert-widgets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.insert-widgets .tool-btn {
+  justify-content: flex-start;
+  font-size: 12px;
+}
+.wd {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+}
+.wd .field {
+  width: 100%;
+  min-width: 0;
+}
+.wd textarea.field {
+  resize: vertical;
+  min-height: 52px;
+}
+.wd-sub {
+  margin-top: 4px;
+  color: var(--ui-muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.wd-row2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.wd-row3 {
+  display: grid;
+  grid-template-columns: 0.7fr 0.7fr 1.4fr;
+  gap: 6px;
+}
+.wd-inline {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  align-items: center;
+  font-size: 12.5px;
+  color: var(--ui-muted);
+}
+.wd-list {
+  display: grid;
+  gap: 6px;
+}
+.wd-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+}
+.wd-item-body {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.wd-item-acts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wd-item-acts .icon-btn {
+  width: 22px;
+  height: 22px;
+}
+.wd-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.wd-checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.wd-pic {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.wd-pic input[type='color'] {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+  background: none;
+}
+.insert-widgets .insert-ai {
+  grid-column: 1 / -1;
+}

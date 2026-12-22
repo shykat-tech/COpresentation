@@ -15,3 +15,8 @@ export * from './embed';
 export * from './collab';
 export * from './client';
 export * from './lineart';
+export * from './templates';
+export * from './skins';
+export * from './logos';
+export * from './templateDesign';
+export * from './widgets';

@@ -6,6 +6,7 @@ const TYPES: Record<string, string> = {
   'image/png': 'png',
   'image/jpeg': 'jpg',
   'image/webp': 'webp',
+  'image/avif': 'avif',
   'image/gif': 'gif',
   'image/svg+xml': 'svg',
   // Short clips for video elements (the JSON body limit keeps them under ~18 MB).

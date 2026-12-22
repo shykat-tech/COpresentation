@@ -115,7 +115,7 @@
   align-items: flex-end;
   margin-bottom: 28px;
 }
-.page h1 {
+.page h1:not(.slide *) {
   font-family: var(--font-app);
   font-weight: 600;
   font-size: 26px;

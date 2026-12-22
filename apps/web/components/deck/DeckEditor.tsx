@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { DEFAULT_TRANSITION, blankSlide, slideSteps, stripDecor, visibleSlides, withDecor, type Slide } from '@pm-deck/shared';
+import { DEFAULT_TRANSITION, blankSlide, canEditTemplate, slideSteps, stripDecor, visibleSlides, withDecor, type Slide } from '@pm-deck/shared';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme';
 import { AddSlideDialog } from './AddSlideDialog';
@@ -34,6 +34,8 @@ import { RegenerateDialog } from './editor/RegenerateDialog';
 import { PresentScreen } from './editor/PresentScreen';
 import { SpeakerNotes } from './editor/SpeakerNotes';
 import { StageNav, ZoomControl } from './editor/CanvasControls';
+import { useSimilarOffer } from './editor/useSimilarOffer';
+import { SimilarBar } from './editor/SimilarBar';
 
 /**
  * The deck editor: deck rail + drawer, top bar, canvas (the open slide), filmstrip, slide inspector, and the dialogs
@@ -42,10 +44,13 @@ import { StageNav, ZoomControl } from './editor/CanvasControls';
 export function DeckEditor({ deckId }: { deckId: string }) {
   /** Viewers open, present and download decks; they don't change them. */
   const auth = useAuth();
-  const canEdit = auth.can('pm');
+  const roleEdit = auth.can('pm');
   const isAdmin = auth.can('admin');
-  const store = useDeckStore(deckId, canEdit);
+  const store = useDeckStore(deckId, roleEdit);
   const { deck, deckRef, flushSlide, persist, flushAll } = store;
+  const meRef = useMemo(() => ({ id: auth.me.id, admin: isAdmin }), [auth.me.id, isAdmin]);
+  /** A template opens read-only for anyone but its creator and admins (COdesign ones: admins only). */
+  const canEdit = roleEdit && (!deck?.template || canEditTemplate(deck, meRef));
   const exp = useDeckExport(deckRef, flushAll);
   const pres = usePresentMode(exp.setNote);
   const { mode } = pres;
@@ -133,6 +138,8 @@ export function DeckEditor({ deckId }: { deckId: string }) {
   const visibleNumber = current ? visible.indexOf(current) + 1 : 0;
   const goTo = useCallback((id: string) => setCurrentId(id), []);
   const ops = useSlideOps({ persist, deckRef, flushSlide, currentId: current?.id, open: setCurrentId });
+  /** "Same design for the other section breaks?" after a design change on the open slide. */
+  const similar = useSimilarOffer({ deck, current: mode === 'edit' ? current : undefined, deckRef, flushSlide, persist, me: meRef, canEdit });
 
   // ---------- live editing ----------
   const live = useDeckLive({
@@ -336,7 +343,15 @@ export function DeckEditor({ deckId }: { deckId: string }) {
 
       <main className="workspace">
         {canEdit && (
-          <DeckRail deck={deck} tab={deckTab} onTab={setDeckTab} onDeck={persist} onGoTo={goTo} onPreview={previewTransition} />
+          <DeckRail
+            deck={deck}
+            tab={deckTab}
+            onTab={setDeckTab}
+            onDeck={persist}
+            beforeChange={flushAll}
+            onGoTo={goTo}
+            onPreview={previewTransition}
+          />
         )}
         <div className="stage-col">
           <TopBar
@@ -371,6 +386,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
               {stage}
             </div>
             <SamePlaceNote peers={live.peers} slideId={current.id} />
+            {!preview && <SimilarBar key={current.id} offer={similar.offer} slide={current} />}
             <ZoomControl zoom={zoom} zoomTo={zoomTo} onFit={() => setZoom(1)} />
           </div>
           <SpeakerNotes
@@ -393,6 +409,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
             grid={gridOpen}
             onToggleGrid={() => setGridOpen((g) => !g)}
             onSection={(id, name) => ops.patchSlide(id, { section: name })}
+            onApplySimilar={canEdit ? similar.applyNow : undefined}
             onMove={ops.moveSlide}
             onDuplicate={ops.duplicateSlide}
             onSetShown={ops.setShown}

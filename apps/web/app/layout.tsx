@@ -16,6 +16,7 @@ import '@fontsource-variable/sora';
 import '@fontsource-variable/plus-jakarta-sans';
 import '@fontsource-variable/montserrat';
 import '@fontsource-variable/syne';
+import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/unbounded';
 import '@fontsource-variable/playfair-display';
 import '@fontsource-variable/fraunces';

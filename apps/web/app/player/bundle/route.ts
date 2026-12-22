@@ -73,7 +73,7 @@ export async function GET() {
       format: 'iife',
       target: ['es2020'],
       jsx: 'automatic',
-      loader: { '.woff2': 'dataurl', '.woff': 'dataurl' },
+      loader: { '.woff2': 'dataurl', '.woff': 'dataurl', '.webp': 'dataurl' },
       alias: { '@pm-deck/shared': shared, '@': webRoot },
       nodePaths: [path.resolve(webRoot, '../../node_modules'), path.join(webRoot, 'node_modules')],
       define: {

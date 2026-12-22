@@ -1,5 +1,6 @@
 import type {
   MockupDevice,
+  BriefFile,
   BudgetSuggestion,
   ActivityItem,
   BuilderInput,
@@ -21,6 +22,10 @@ import type {
   SectionBox,
   WorkInput,
   WorkItem,
+  LogoInput,
+  LogoItem,
+  TemplateDesign,
+  WidgetLook,
   MockupInput,
   MockupItem,
   BrandKit,
@@ -29,6 +34,7 @@ import type {
   DeckComment,
   LinkStats,
   ShareLink,
+  TemplateSummary,
 } from '@pm-deck/shared';
 import { accessToken, SESSION_ENDED } from './session';
 
@@ -118,6 +124,19 @@ export const api = {
   duplicateDeck: (id: string) => request<Deck>(`/decks/${id}/duplicate`, { method: 'POST' }),
   deleteDeck: (id: string) => request<{ ok: true }>(`/decks/${id}`, { method: 'DELETE' }),
   resetDeck: (id: string) => request<Deck>(`/decks/${id}/reset`, { method: 'POST' }),
+  /** Templates: listed and made here; opened, saved and deleted as decks (/decks/:id). */
+  listTemplates: () => request<TemplateSummary[]>('/templates'),
+  getTemplate: (id: string) => request<Deck>(`/templates/${encodeURIComponent(id)}`),
+  createTemplate: (body: { from?: string; title?: string; description?: string }) =>
+    request<Deck>('/templates', { method: 'POST', body: JSON.stringify(body) }),
+  /** A new template whose look Claude designs from the description (on a copy of `from`). */
+  aiTemplate: (body: { prompt: string; from?: string; title?: string }) =>
+    request<Deck>('/templates/ai', { method: 'POST', body: JSON.stringify(body) }),
+  /** A look from a description, to apply in the browser (Restyle with AI). */
+  templateDesign: (body: { prompt: string; current?: string }) =>
+    request<TemplateDesign>('/ai/template-design', { method: 'POST', body: JSON.stringify(body) }),
+  setTemplateOfficial: (id: string, official: boolean) =>
+    request<Deck>(`/templates/${encodeURIComponent(id)}/official`, { method: 'POST', body: JSON.stringify({ official }) }),
   listVersions: (id: string) => request<DeckVersion[]>(`/decks/${id}/versions`),
   getVersion: (id: string, versionId: string) =>
     request<{ version: DeckVersion; deck: Deck }>(`/decks/${id}/versions/${versionId}`),
@@ -127,8 +146,23 @@ export const api = {
     request<Deck>(`/decks/${id}/versions/${versionId}/restore`, { method: 'POST' }),
   editElement: (body: { element: DeckElement; instruction: string; context?: Record<string, string | undefined> }) =>
     request<{ element: DeckElement }>('/ai/edit-element', { method: 'POST', body: JSON.stringify(body) }),
-  editSlide: (body: { elements: Record<string, DeckElement>; instruction: string; context?: Record<string, string | undefined> }) =>
-    request<{ elements: Record<string, DeckElement>; note?: string }>('/ai/edit-slide', { method: 'POST', body: JSON.stringify(body) }),
+  editSlide: (body: {
+    elements: Record<string, DeckElement>;
+    instruction: string;
+    context?: Record<string, string | undefined>;
+    layout?: Record<string, { x: number; y: number; w: number; h: number }>;
+    look?: WidgetLook;
+  }) =>
+    request<{
+      elements: Record<string, DeckElement>;
+      /** Interactive elements to build for the slide (`aiWidget` each; free elements, box in %). */
+      build?: { prompt: string; box: { x: number; y: number; w: number; h: number } }[];
+      /** Interactive elements on the slide to change, by path. */
+      rebuild?: { path: string; prompt: string }[];
+      /** Elements the new ones replace: switched off once they are in. */
+      hidden?: string[];
+      note?: string;
+    }>('/ai/edit-slide', { method: 'POST', body: JSON.stringify(body) }),
   /** Mockup library: Claude finds every screen in a photo whose screens aren't see-through (largest first). */
   findScreen: (body: { image: string; width: number; height: number }) =>
     request<{ found: boolean; screens: { device: MockupDevice; quad: [number, number][] }[]; note?: string }>('/ai/find-screen', {
@@ -137,6 +171,8 @@ export const api = {
     }),
   aiScene: (body: { prompt: string; html?: string; colors?: { colorA?: string; colorB?: string; background?: string } }) =>
     request<{ html: string; name: string }>('/ai/scene', { method: 'POST', body: JSON.stringify(body) }),
+  aiWidget: (body: { prompt: string; html?: string; look?: WidgetLook; size?: { w: number; h: number } }) =>
+    request<{ html: string; name: string }>('/ai/widget', { method: 'POST', body: JSON.stringify(body) }),
   aiLineArt: (body: { prompt: string; svg?: string }) =>
     request<{ svg: string; name: string }>('/ai/lineart', { method: 'POST', body: JSON.stringify(body) }),
   aiSettings: () => request<AiSettings>('/settings/ai'),
@@ -160,8 +196,15 @@ export const api = {
     request<BudgetSuggestion>('/builder/budget', { method: 'POST', body: JSON.stringify({ deckId, ...opts }) }),
   inspectSite: (website: string) =>
     request<SiteInspection>('/builder/inspect', { method: 'POST', body: JSON.stringify({ website }) }),
-  startResearch: (client: BuilderInput['client'], depth: ResearchDepth) =>
-    request<BuildJob>('/builder/research', { method: 'POST', body: JSON.stringify({ client, depth }) }),
+  startResearch: (client: BuilderInput['client'], depth: ResearchDepth, context?: string) =>
+    request<BuildJob>('/builder/research', { method: 'POST', body: JSON.stringify({ client, depth, context }) }),
+  /** One file from the client (Brief step): Claude reads it and answers what it says. */
+  readBriefFile: (file: File) =>
+    request<BriefFile>('/builder/files', {
+      method: 'POST',
+      body: file,
+      headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) },
+    }),
   startGenerate: (input: BuilderInput, research: ClientResearch | null) =>
     request<BuildJob>('/builder/generate', { method: 'POST', body: JSON.stringify({ input, research }) }),
   regenerate: (deckId: string, prefs: RegeneratePrefs) =>
@@ -233,4 +276,9 @@ export const api = {
   updateWork: (id: string, patch: WorkInput) =>
     request<WorkItem>(`/works/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
   deleteWork: (id: string) => request<{ ok: true }>(`/works/${id}`, { method: 'DELETE' }),
+  listLogos: () => request<LogoItem[]>('/logos'),
+  addLogo: (body: LogoInput) => request<LogoItem>('/logos', { method: 'POST', body: JSON.stringify(body) }),
+  updateLogo: (id: string, patch: LogoInput) =>
+    request<LogoItem>(`/logos/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  deleteLogo: (id: string) => request<{ ok: true }>(`/logos/${id}`, { method: 'DELETE' }),
 };

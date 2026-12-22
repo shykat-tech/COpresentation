@@ -12,6 +12,7 @@ import { MockupsModule } from './mockups/mockups.module';
 import { AuthModule } from './auth/auth.module';
 import { CollabModule } from './collab/collab.module';
 import { SitesModule } from './sites/sites.module';
+import { LogosModule } from './logos/logos.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { SitesModule } from './sites/sites.module';
     MockupsModule,
     CollabModule,
     SitesModule,
+    LogosModule,
   ],
 })
 export class AppModule {}

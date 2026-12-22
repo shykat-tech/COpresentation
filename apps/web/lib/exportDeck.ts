@@ -107,7 +107,7 @@ async function inlineFonts(deck: Deck): Promise<string> {
         if (!res.ok) return '';
         const data = await toDataUrl(await res.blob());
         const st = rule.style;
-        return `@font-face{font-family:${st.getPropertyValue('font-family')};font-style:${st.getPropertyValue('font-style') || 'normal'};font-weight:${st.getPropertyValue('font-weight') || '400'};font-display:swap;src:url(${data}) format('woff2');}`;
+        return `@font-face{font-family:${st.getPropertyValue('font-family')};font-style:${st.getPropertyValue('font-style') || 'normal'};font-weight:${st.getPropertyValue('font-weight') || '400'};${st.getPropertyValue('font-stretch') ? `font-stretch:${st.getPropertyValue('font-stretch')};` : ''}font-display:swap;src:url(${data}) format('woff2');}`;
       } catch {
         return '';
       }

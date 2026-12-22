@@ -70,7 +70,7 @@
   max-width: 760px;
   margin: 0 auto;
 }
-.page h1 {
+.page h1:not(.slide *) {
   margin: 0;
   font-family: var(--font-display);
   font-weight: 400;

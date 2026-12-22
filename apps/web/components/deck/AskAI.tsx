@@ -16,8 +16,9 @@ const PLACEHOLDER: Record<DeckElement['kind'], string> = {
   table: 'Ask AI, e.g. “add a row for maintenance” or “fill in a realistic timeline”',
   chart: 'Ask AI, e.g. “show growth over 5 years” or “make it a donut”',
   embed: 'Ask AI, e.g. “turn autoplay on”',
+  widget: 'Ask AI can’t change interactive HTML yet: edit its code',
 };
-const SLIDE_PLACEHOLDER = 'Ask AI about this slide, e.g. “make it more confident” or “shorter, for a CEO”';
+const SLIDE_PLACEHOLDER = 'Ask AI about this slide, e.g. “shorter, for a CEO” or “add an interactive map of their stores”';
 
 /**
  * Ask AI, floating at the bottom center of the canvas (a portal into .stage-frame): a glowing button that pops up
@@ -143,7 +144,7 @@ export function AskAI({
                   if (!busy) setOpen(false);
                 }
               }}
-              placeholder={busy ? (element ? 'Working on it…' : 'Reworking the slide…') : element ? PLACEHOLDER[element.kind] : SLIDE_PLACEHOLDER}
+              placeholder={busy ? (element ? 'Working on it…' : 'Reworking the slide… (anything interactive takes a minute)') : element ? PLACEHOLDER[element.kind] : SLIDE_PLACEHOLDER}
               disabled={busy}
               aria-label={element ? 'Ask AI to change this element' : 'Ask AI to change this slide'}
             />

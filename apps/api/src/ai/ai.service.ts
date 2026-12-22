@@ -1,4 +1,15 @@
-import { MAX_SCENE_SCREENS, type MockupDevice } from '@pm-deck/shared';
+import {
+  MAX_SCENE_SCREENS,
+  TEMPLATE_DESIGN_RULES,
+  TEMPLATE_DESIGN_SCHEMA,
+  WIDGET_HTML_MAX,
+  WIDGET_RULES,
+  cleanTemplateDesign,
+  widgetBrief,
+  type MockupDevice,
+  type WidgetLook,
+  type TemplateDesign,
+} from '@pm-deck/shared';
 import { BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import Anthropic from '@anthropic-ai/sdk';
 import {
@@ -77,19 +88,49 @@ export interface EditSlideRequest {
   elements: Record<string, DeckElement>;
   instruction: string;
   context?: EditElementRequest['context'];
+  /** Where each element sits, in % of the slide (1280 × 720): for placing new interactive elements. */
+  layout?: Record<string, { x?: number; y?: number; w?: number; h?: number }>;
+  /** The slide's colors and fonts, for interactive elements built for it. */
+  look?: Partial<WidgetLook>;
+}
+
+/**
+ * Ask AI on a slide: element edits by path, plus interactive elements to build (each brief goes to `POST /ai/widget`
+ * from the editor, one request each, so a long build never holds this answer), widgets to change, elements to switch
+ * off once the new ones are in.
+ */
+export interface EditSlideResult {
+  elements: Record<string, DeckElement>;
+  build?: { prompt: string; box: { x: number; y: number; w: number; h: number } }[];
+  rebuild?: { path: string; prompt: string }[];
+  hidden?: string[];
+  note?: string;
 }
 
 const SLIDE_SYSTEM = `You edit one slide of a COdesign client pitch deck as a whole.
 COdesign is a Dhaka-based design and technology studio. Decks are calm, confident and easy to read.
 You receive the slide's elements as JSON keyed by path, some context, and the user's instruction.
 Change only what the instruction needs; leave everything else out of your answer.
-Return ONLY JSON: {"edits": [{"path": "<a path from the input>", "element": <the full updated element, same "kind">}], "note": "<optional>"}.
-No prose, no code fences. Never invent paths.
-You can only change these elements' words and looks. You cannot move or resize them, add or remove elements, change
-the background, layout or slide colors. When the instruction (or part of it) needs that, do what you can and say
-in "note", in one short friendly sentence, what you could not do and how the user can do it in the editor (e.g.
-"Drag the title to move it", "Background: Slide panel → Look", "Insert menu → Text"). Never use "note" to
-describe edits you made: leave it out whenever you could do everything asked.
+Return ONLY JSON: {"edits": [{"path": "<a path from the input>", "element": <the full updated element, same "kind">}],
+"add": [{"build": "<what to build>", "box": {"x": 0, "y": 0, "w": 0, "h": 0}}],
+"hide": ["<a path from the input>"], "rebuild": [{"path": "<a widget path>", "change": "<what to change>"}], "note": "<optional>"}.
+Every key is optional. No prose, no code fences. Never invent paths.
+- "edits": change elements' words and looks.
+- "add" (at most 2): an INTERACTIVE element (a canvas) built for this slide: anything the audience can play with or that
+  moves: a configurable building, a map, a product configurator, a simulation, a calculator, an animated diagram, a
+  timeline, a before/after, a chart that reacts… Use it whenever the instruction asks for something interactive,
+  animated, a canvas, a drawing the user can change, or a visual no existing element can show. "build" = a complete,
+  specific brief for the developer who builds it (what it shows, every control and what it does, how it looks, the
+  client's context); it is built separately as a self-contained HTML document in the slide's colors and fonts.
+  "box" = where it goes, in % of the slide (x, y = top-left; w, h = size; a 16:9 slide, so h 100 = w 56). Use
+  "layout" (each element's box in %) to place it: over the elements it replaces (list those in "hide"), or in free
+  space; never over the title or text that stays. Keep 4% from the slide edges.
+- "hide": switch off elements the new one replaces, or that the user asks to remove (they can be switched on again).
+- "rebuild": change an existing interactive element (kind "widget" in the input) as asked.
+You cannot move or resize existing elements, change the background, layout or slide colors. When the instruction (or
+part of it) needs that, do what you can and say in "note", in one short friendly sentence, what you could not do and
+how the user can do it in the editor (e.g. "Drag the title to move it", "Background: Slide panel → Look"). Never use
+"note" to describe edits you made: leave it out whenever you could do everything asked.
 Rules per kind:
 - text: keep "role". "value" = the words: keep roughly the original length unless asked otherwise. No markdown.
   Keep {tokens} such as {client} or {n} unless the user asks to replace them.
@@ -118,6 +159,19 @@ export interface LineArtRequest {
   prompt: string;
   /** The current drawing as SVG: set = change it rather than start over. */
   svg?: string;
+}
+
+export interface WidgetRequest {
+  prompt?: string;
+  /** The current code, to change rather than start over. */
+  html?: string;
+  look?: Partial<WidgetLook>;
+  size?: { w?: number; h?: number };
+}
+
+export interface TemplateDesignRequest {
+  prompt?: string;
+  current?: string;
 }
 
 export interface SceneRequest {
@@ -187,6 +241,8 @@ export class AiService {
       throw new BadRequestException('element and instruction are required');
     }
     const original = req.element;
+    if (original.kind === 'widget')
+      throw new BadRequestException('Ask AI can’t change interactive HTML yet. Edit its code instead.');
     // Never ship uploaded image bytes to the model.
     const forModel =
       original.kind === 'image' && original.src.startsWith('data:')
@@ -224,7 +280,7 @@ export class AiService {
    * Edit a whole slide from one instruction. Claude answers with element replacements by path; each is
    * checked like a single-element edit (same kind, safe fields only). Returns only the elements that changed.
    */
-  async editSlide(req: EditSlideRequest): Promise<{ elements: Record<string, DeckElement>; note?: string }> {
+  async editSlide(req: EditSlideRequest): Promise<EditSlideResult> {
     const input = req?.elements;
     if (!input || typeof input !== 'object' || !req.instruction?.trim()) {
       throw new BadRequestException('elements and instruction are required');
@@ -245,6 +301,8 @@ export class AiService {
           delete lean.mockupLook;
         }
         if (el.kind === 'text') delete lean.rich;
+        // An interactive element by name only: its code would crowd out the rest ("rebuild" changes it).
+        if (el.kind === 'widget') return [path, { kind: 'widget', name: el.name || 'Interactive', builtIn: !!el.preset }];
         return [path, lean];
       }),
     );
@@ -258,6 +316,7 @@ export class AiService {
           role: 'user',
           content: JSON.stringify({
             elements: forModel,
+            layout: cleanLayout(req.layout, input),
             context: Object.fromEntries(
               Object.entries(req.context ?? {})
                 .filter(([, v]) => typeof v === 'string' && v)
@@ -273,13 +332,13 @@ export class AiService {
       .map((b) => (b.type === 'text' ? b.text : ''))
       .join('')
       .trim();
-    const raw = this.parse(text) as { edits?: unknown; note?: unknown };
+    const raw = this.parse(text) as { edits?: unknown; note?: unknown; add?: unknown; hide?: unknown; rebuild?: unknown };
     const edits = Array.isArray(raw.edits) ? raw.edits : [];
     const out: Record<string, DeckElement> = {};
     for (const e of edits as { path?: unknown; element?: unknown }[]) {
       const path = typeof e?.path === 'string' ? e.path : '';
       const original = input[path];
-      if (!original || !isElement(original) || !e.element || typeof e.element !== 'object') continue;
+      if (!original || !isElement(original) || original.kind === 'widget' || !e.element || typeof e.element !== 'object') continue;
       try {
         // Missing "kind" means the same kind; a different kind is refused by validate().
         const next = this.validate(original, { kind: original.kind, ...(e.element as object) });
@@ -289,7 +348,31 @@ export class AiService {
       }
     }
     const note = typeof raw.note === 'string' && raw.note.trim() ? raw.note.trim().slice(0, 300) : undefined;
-    return { elements: out, note };
+    const hidden = (Array.isArray(raw.hide) ? raw.hide : []).filter(
+      (p): p is string => typeof p === 'string' && isElement(input[p]) && !out[p],
+    );
+
+    const build = (Array.isArray(raw.add) ? raw.add : [])
+      .map((a: { build?: unknown; box?: Record<string, unknown> }) => ({
+        prompt: typeof a?.build === 'string' ? a.build.trim().slice(0, 3000) : '',
+        box: slideBox(a?.box),
+      }))
+      .filter((a) => a.prompt)
+      .slice(0, 2);
+    const rebuild = (Array.isArray(raw.rebuild) ? raw.rebuild : [])
+      .map((r: { path?: unknown; change?: unknown }) => ({
+        path: typeof r?.path === 'string' ? r.path : '',
+        prompt: typeof r?.change === 'string' ? r.change.trim().slice(0, 3000) : '',
+      }))
+      .filter((r) => r.prompt && input[r.path]?.kind === 'widget')
+      .slice(0, 2);
+    return {
+      elements: out,
+      ...(build.length ? { build } : {}),
+      ...(rebuild.length ? { rebuild } : {}),
+      ...(hidden.length ? { hidden } : {}),
+      note,
+    };
   }
 
   /**
@@ -480,6 +563,79 @@ Return ONLY JSON: {"index": <number>, "label": "<2-5 word section name, e.g. Imm
     return { found: true, screens, note };
   }
 
+  /**
+   * A template's look from a description (AI-built templates, "Restyle with AI"): a `TemplateDesign`, checked and
+   * clamped. `current` = a line on the deck's look now, when the design should change it rather than start over.
+   */
+  async templateDesign(req: TemplateDesignRequest): Promise<TemplateDesign> {
+    const prompt = typeof req?.prompt === 'string' ? req.prompt.trim().slice(0, 3000) : '';
+    if (!prompt) throw new BadRequestException('Describe the look you want');
+    const current = typeof req.current === 'string' ? req.current.trim().slice(0, 1500) : '';
+    const raw = await this.json<TemplateDesign>({
+      system: TEMPLATE_DESIGN_RULES,
+      content: current
+        ? `The deck looks like this now: ${current}\n\nChange its look: ${prompt}\nKeep what wasn't asked to change.`
+        : `Design a template: ${prompt}`,
+      schema: TEMPLATE_DESIGN_SCHEMA,
+      effort: 'low',
+      maxTokens: 6000,
+    });
+    return cleanTemplateDesign(raw);
+  }
+
+  /** Write (or change) an interactive element: one self-contained HTML document in the slide's look. */
+  async widget(req: WidgetRequest): Promise<{ html: string; name: string }> {
+    const prompt = typeof req?.prompt === 'string' ? req.prompt.trim().slice(0, 3000) : '';
+    if (!prompt) throw new BadRequestException('Describe the interactive element you want');
+    const current = typeof req.html === 'string' && req.html.trim() ? req.html.slice(0, 120_000) : '';
+    const color = (v: unknown, d: string) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : d);
+    const font = (v: unknown, d: string) => (typeof v === 'string' && /^[\w\s'",.-]{1,200}$/.test(v) ? v : d);
+    const l = req.look ?? {};
+    const look: WidgetLook = {
+      bg: color(l.bg, '#0a0a0b'),
+      fg: color(l.fg, '#f2f2f3'),
+      card: color(l.card, '#141417'),
+      accent: color(l.accent, '#d4d4d8'),
+      brand: color(l.brand, '#3b82f6'),
+      tone: l.tone === 'light' ? 'light' : 'dark',
+      display: font(l.display, "'Poppins', system-ui, sans-serif"),
+      body: font(l.body, "'Inter Tight Variable', system-ui, sans-serif"),
+    };
+    const w = Number(req.size?.w);
+    const h = Number(req.size?.h);
+    const size = w > 100 && h > 60 ? { w: Math.min(4000, w), h: Math.min(4000, h) } : undefined;
+    // Low effort: a widget is mostly writing code it already knows how to write; deep thinking made a build take minutes.
+    const msg = await this.anthropic.beta.messages
+      .stream({
+        model: this.model,
+        max_tokens: 48000,
+        output_config: { effort: 'medium' },
+        system: WIDGET_RULES,
+        messages: [
+          {
+            role: 'user',
+            content: current
+              ? `${widgetBrief(look, size)}\n\nHere is the current element:\n\n${current}\n\nChange it: ${prompt}\nKeep everything that wasn't asked to change. Return the whole updated document.`
+              : `${widgetBrief(look, size)}\n\nMake this: ${prompt}`,
+          },
+        ],
+      })
+      .finalMessage();
+    if (msg.stop_reason === 'max_tokens') throw new BadRequestException('It came out too long; try a simpler idea');
+    let html = msg.content
+      .map((b) => (b.type === 'text' ? b.text : ''))
+      .join('')
+      .trim();
+    const fence = /```(?:html)?\s*\n([\s\S]*?)```/i.exec(html);
+    if (fence) html = fence[1].trim();
+    const start = html.search(/<!--\s*name:|<!doctype|<html/i);
+    if (start < 0) throw new BadRequestException('Claude did not return an HTML page');
+    html = html.slice(start);
+    if (html.length > WIDGET_HTML_MAX) throw new BadRequestException('It came out too large');
+    const name = /^<!--\s*name:\s*([^>]*?)\s*-->/i.exec(html)?.[1]?.slice(0, 60) || 'Interactive';
+    return { html, name };
+  }
+
   /** Write (or change) a custom background scene: self-contained HTML that uses the scene API. */
   async scene(req: SceneRequest): Promise<{ html: string; name: string }> {
     const prompt = req?.prompt?.trim();
@@ -657,6 +813,9 @@ Return ONLY JSON: {"index": <number>, "label": "<2-5 word section name, e.g. Imm
           autoplay: typeof r.autoplay === 'boolean' ? r.autoplay : original.autoplay,
           loop: typeof r.loop === 'boolean' ? r.loop : original.loop,
         };
+      case 'widget':
+        // Its code is the PM's (or a template's): Ask AI leaves it as it is.
+        return original;
     }
   }
 }
@@ -691,3 +850,26 @@ given. If there are several devices (a laptop and a phone side by side), give ev
 screens that are tiny, mostly hidden or seen from behind. If there is no device screen in the photo, answer an empty
 list and say what you see in note (one short sentence); otherwise note may stay empty.
 device: what kind of device each screen belongs to.`;
+
+/** A new element's place on the slide, in % (kept on the slide, sensible minimum size). */
+function slideBox(raw: Record<string, unknown> | undefined): { x: number; y: number; w: number; h: number } {
+  const n = (v: unknown, d: number) => (Number.isFinite(Number(v)) ? Number(v) : d);
+  const w = Math.min(92, Math.max(15, n(raw?.w, 50)));
+  const h = Math.min(92, Math.max(15, n(raw?.h, 60)));
+  const x = Math.min(100 - w, Math.max(0, n(raw?.x, (100 - w) / 2)));
+  const y = Math.min(100 - h, Math.max(0, n(raw?.y, (100 - h) / 2)));
+  const r = (v: number) => Math.round(v * 10) / 10;
+  return { x: r(x), y: r(y), w: r(w), h: r(h) };
+}
+
+/** Element boxes in % from the editor, only for paths Claude sees, rounded. */
+function cleanLayout(raw: EditSlideRequest['layout'], input: Record<string, DeckElement>) {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const out: Record<string, { x: number; y: number; w: number; h: number }> = {};
+  for (const [path, b] of Object.entries(raw).slice(0, 300)) {
+    if (!input[path] || !b || typeof b !== 'object') continue;
+    const v = [b.x, b.y, b.w, b.h].map((x) => Math.round(Number(x)));
+    if (v.every(Number.isFinite)) out[path] = { x: v[0], y: v[1], w: v[2], h: v[3] };
+  }
+  return out;
+}

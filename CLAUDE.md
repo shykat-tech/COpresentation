@@ -68,7 +68,8 @@ e-commerce), with **design services** as optional add-ons.
     (narrow windows) go solid (`--glass-strong`). Sticky headings may use backdrop-filter (they hold no pop-ups). No backdrop-filter on islands (it would trap the dialogs opened inside them). Below 1440px the deck drawer floats over
     the canvas, below 1100px the right one too and starts closed; 761–960px the rail is icons only ("EDITOR ·
     TABLETS"); the slide on the canvas is never narrower than 720px (761–800px the canvas scrolls sideways).
-    Below 760px the editor is `PhoneDeck.tsx`: the slides as 16:9 previews, tap = present from there, Share.
+    Slide type shows as a chip at the start of the top strip (`slideKind`) and a tag on each filmstrip thumbnail (`.strip-type`).
+  Below 760px the editor is `PhoneDeck.tsx`: the slides as 16:9 previews, tap = present from there, Share.
     Panels are 352px (320px below 1700px).
   - **Interface font**: Inter (`--font-app`, @fontsource-variable/inter; 400 text, 500 labels, 600 titles). The chrome
     sets `--font-ui` to it; `.slide` puts the slides' default text font back (Inter Tight), and `fontVars` overrides
@@ -207,6 +208,11 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   unlocked elements by path go along (not automatic `{token}` texts); Claude answers `{edits: [{path, element}], note?}` (texts: words and a safe `style` subset, `cleanStyle`; `note` = what it
   couldn't do, e.g. background or moving, shown in the edit bar), each
   checked by the same `validate()` as one element; applied with `keepMeta` as one undo step. Glow: `ctx.ai.paths`.
+  Ask AI on a slide can also make **interactive elements** on any slide: the answer may carry `build` [{prompt, box %}]
+  (≤ 2; Claude places them from `layout` = each element's box in % measured in the editor, over what they replace),
+  `hidden` (paths switched off for them) and `rebuild` [{path, prompt}] (change a widget). The editor drops a
+  "Claude is building it…" placeholder (`buildingDoc`, id in its first line, `BUILDING` set; stale ones are removed
+  when a slide opens) and builds each with its own `POST /ai/widget` (effort medium, ~20–60 s), so no request is long.
 - **Template decorations** (`packages/shared/src/decor.ts`): what a block used to draw in code is an element under
   content key `deco` (`DECO_KEY`): logo slots (`Mark`, image; empty src = the template's CO / client lockup, resized by
   scale), rules / dashes / dots (`DecoShape`, shape; CSS look until a fill is set), fixed labels and table headings, item
@@ -227,7 +233,7 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
 - **Brand colors**: `deck.theme.brand` {primary, secondary?, neutral?} (Brand tab); `deckPalette(deck)` (shared utils) = those +
   the brand kit's colors, the swatches of every color picker. The Brand tab's logo stage previews the logo as uploaded / on a
   dark / on a light slide (preview only).
-- **Fonts**: `packages/shared/src/fonts.ts` = the font library (`FONTS`, 18 bundled @fontsource fonts, imported in
+- **Fonts**: `packages/shared/src/fonts.ts` = the font library (`FONTS`, 19 bundled @fontsource fonts (Archivo with its width axis, `wdth.css`), imported in
   `app/layout.tsx`; nothing loads from a font CDN). `TextStyle.font` = 'display' | 'body' (the deck's heading / text
   font) or a library id; `deck.theme.fonts` {display, body} sets `--font-display` / `--font-ui` on each slide
   (`fontVars` in theme.ts). `FontSelect` (controls.tsx) draws each option in its own font. Fonts tab → Pairings (`FONT_PAIRS` in ControlPanel) sets both at once. The client export inlines
@@ -340,6 +346,22 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   Right-click on the canvas (`CanvasMenu.tsx`, entries built in `SlideView` `menuEntries`): the element / card / selection
   under the pointer (edit text, crop, cut/copy/paste, duplicate, style, order, group, lock, hide, delete) or the empty slide
   (paste, add text / picture there, background, undo/redo, rulers). The browser's own menu stays while typing.
+- **Interactive HTML** (`WidgetElement` {html, name, width}, `Widget.tsx`, CSS `53-widgets.css`): one self-contained
+  document in `<iframe sandbox="allow-scripts" srcdoc>` (opaque origin; keep it so), laid out at `width` px and
+  scaled into its box (like `PageEmbed`). A boot script (`widgetDoc`) takes fonts and passes the presenter's keys
+  (arrows, page keys, space, Escape) back as `co-key` messages: `Widget` re-dispatches them on `document` when presenting. Fonts:
+  `lib/widgetFonts.ts` reads the page's own @font-face rules for the families the HTML names, fetches the files and
+  posts the bytes (`co-fonts`, FontFace API inside): widgets never load from a font CDN. Editor: a shield keeps it
+  selectable; double-click (also on the selection frame) = "typing" state = try it in place; thumbnails run it but take
+  no clicks. The frame's `color-scheme` follows the HTML's (else an opaque backdrop). Insert → Interactive and the bar's
+  "Edit code" = `WidgetDialog.tsx` (describe it → `POST /ai/widget` (`AiService.widget`, rules `WIDGET_RULES`, the slide's
+  look and laid-out size sent along; Undo), paste / upload, Copy prompt = `widgetPrompt()`, live preview at the real size on
+  the slide's color, ≤ `WIDGET_HTML_MAX`). Ask AI leaves widgets alone.
+  **Built-in widgets** (shared `widgets.ts`): pricing calculator, stepper, compare toggle, option switcher =
+  `WidgetElement.preset` {kind, data} (`cleanPreset`); `presetHtml(preset, look)` makes the document at render time in
+  the slide's colors and fonts (`widgetLook` in Widget.tsx), so they follow restyles. Data edited in the panel
+  ("Selected", `WidgetData.tsx`: fields commit on blur); floating bar Edit / Code (Code turns it into plain HTML).
+  Insert → Interactive row, and Add slide → "Interactive · built in" (a heading + the widget, `interactiveSlide`).
 - **More elements** (free elements, Insert menu): `TableElement` (cells typed in place, Tab adds rows; looks),
   `ChartElement` (column/bar/line/area/pie/donut SVG, data grid + paste from a spreadsheet), `EmbedElement`
   (`embedInfo()` in shared `embed.ts`: YouTube nocookie, Vimeo, Loom, Figma, video files, any page; poster in the
@@ -372,6 +394,59 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   `POST /share/:token/views` → `add_share_view`; Share → Stats). Live editing: `useDeckLive` = Supabase Realtime
   channel `deck:<id>` (presence avatars, "also on this slide", a `saved` broadcast; no deck content goes over it).
   A teammate's save is pulled when idle, otherwise merged before our next save (`mergeDecks`: 3-way, per slide).
+- **Logo library** (`packages/shared/src/logos.ts`, API `logos` module, table `logos` = migration 0013, page `/logos`,
+  `components/logos/`, CSS `54-logos.css`): a client logo with a version for light pages (`onLight`) and one for dark (`onDark`; "Make the
+  white version" = `whiteVersion()` in lib/logos.ts for see-through logos), industry, local / international, tags.
+  A deck picture links to one: `ImageElement.logo` (`LogoLink`, a copy) + `src` = the light version; `linkedLogo(el)`
+  is the link only while `src` is still the library copy (any other picture ends it). `Img` shows the version for the
+  slide's tone (no dark one on a dark slide: the light one in white, `.is-logo-white`). The API refreshes the copies
+  whenever it serves a deck (`DecksService.get` → `LogosService.refresh`), so a fix reaches every deck, share link
+  and export; deleted logos keep their last copy. Picked from the picture tools ("Client logo (logo library)") and the
+  Clientele slide ("+ From library", `LogoPicker`, several at once, by scope); the deck builder fills Clientele from
+  the library, the prospect's industry first (`withLibraryClients`). Needs Supabase (503 otherwise).
+- **Slide types & templates** (`packages/shared/src/templates.ts`): every slide has a type, title | section | body |
+  closing (`Slide.type`, unset = from the block: cover = title, divider = section, contact = closing, else body;
+  `slideType()`; slide panel "Type"). A slide's **design** = its look (style, surface, accent, scene, transition, cards,
+  layout when the block matches) + per template element its design fields (`box`, `hidden`, `show`, `anim`, text
+  `style`, image frame / fx / mockup look / flip, shape fill…, `_card` / `_box` on items, clientele's logo pills),
+  never words, pictures, links, locked or free (`_free`) elements. `applyDesign(from, to)` copies it by path
+  (deco via `withDecor`); `designKey(slide)` changes only when the design does. **Similar** = same type, and for body
+  slides the same block (`isSimilar`, `similarSlides`). **Apply to similar slides**: `editor/useSimilarOffer` +
+  `SimilarBar` (bottom left of the canvas): after a design change on the open slide, "Same design for the N other
+  section breaks?" → Apply (Undo for 10 s), optional "Also update template" (the deck's `templateId`, if the person may
+  edit it); filmstrip menu "Same design for the other …" does it any time. New slides from the Add-slide picker (grouped
+  by type) take the design of a similar slide in the deck (`fitToDeck`). **Templates** = decks with `Deck.template`
+  {official?, description?} (migration 0012: `decks.template`, `decks.template_id`); their title is the name, their
+  slides the designs. They open / save / version / delete through `/decks/:id` (the editor shows "Template", no review,
+  regenerate or share); `GET /decks` leaves them out; `TemplatesController` (`/templates`): list (`TemplateSummary` with
+  one preview slide per type), get, create (copy of a template or a deck = "Save as template"), `:id/official` (admin).
+  The API owns `official` (a save keeps it; a plain deck can't make itself a template); only admins change official
+  templates, PMs their own drafts (`canEditTemplate`; the editor opens others read-only). The house template
+  `codesign-template` is seeded from the sample deck. `applyTemplate(deck, tpl)`: the template's base / layers /
+  fonts / transition / line art look + each slide's design from its counterpart (same id, else same block k-th, else
+  same type; other body slides get the most common body look); the deck keeps client, brand colors, words, pictures.
+  Used by the builder (`BuilderInput.templateId`, wizard step 4 picker; always sent, default the house template) and
+  Look tab → Template (`TemplateRow.tsx`: Switch template… saves "Before switching to …" first; Save as template).
+  Page `/templates` (side nav), components in `components/templates/`, CSS "TEMPLATES" (`50-templates.css`).
+  **AI-built templates** (shared `templateDesign.ts`): Claude answers a description with a `TemplateDesign` (fonts from
+  the library, dark / light page colors, base, headings weight + capitals, cards, line weight, transition, a look per
+  type with a 1–4 look rhythm for body slides; structured output `TEMPLATE_DESIGN_SCHEMA`, rules
+  `TEMPLATE_DESIGN_RULES`), checked by `cleanTemplateDesign`; `applyTemplateDesign` puts it on a deck (pages as custom
+  surfaces, takes any skin off; words, pictures, free elements and brand colors stay). New template → "Describe it" =
+  `POST /templates/ai` (`TemplateAiController` in the builder module: a copy of the picked template + the design);
+  Look → Template → "Restyle with AI…" = `POST /ai/template-design` with `describeLook(deck)`, applied in the browser
+  after a "Before restyling with AI" version. Starter seeds carry `template.seed` (API-owned): a higher
+  `SEED_TEMPLATES[].version` rewrites the stored copy (kept as a version first).
+  **Starter templates** (`apps/api/src/decks/template-seeds.ts`, ids `STARTER_TEMPLATE_IDS` in shared; seeded when
+  missing, can't be deleted or unmarked): COdesign (house), Graphite (from the Doreen Group HTML proposal), Line (from
+  the Make Your Room HTML proposal). **Skins**: `deck.theme.skin` (`SKINS` in shared `skins.ts`: own dark / light page
+  colors used by `slideTheme`) adds `skin-<id>` to every `.slide`, styled by `51-skin-graphite.css` (pictures in
+  `app/styles/skins/graphite/`, inlined in the client player by esbuild's `.webp` dataurl loader) and
+  `52-skin-line.css`; `applyTemplate` copies it. Skin rules stay at two classes so a PM's text / card style wins.
+  **Live slides**: the proposals' interactive parts are cut out of their HTML into widgets
+  (`template-widgets.ts`, generated: Line = 11 whole Make Your Room pages laid out at 1440 px, Graphite = Doreen's
+  library / effort / component demo with their words as free text); they sit after `s-cms` in those templates. Add slide →
+  "Interactive · from <template>" (`useLiveSlides` in lib/templates.ts: the deck's template + the starters) copies one in.
 - **Schema changes**: update `packages/shared`, add a migration step in `normalizeDeck`, keep old decks loading.
 - **Dialogs & errors**: every modal / sheet (`.modal` + `.modal-head` / `.modal-body` / `.scene-code-foot`, `.app-dialog`, shortcuts,
   find, version history `.drawer`, library `.picker`, palette) takes its look from globals.css "DIALOGS · CLEAN PRO" (the last
@@ -413,6 +488,12 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   Budget costs are never generated (always "—", PM fills them). Failed slides are hidden, never left with another
   client's text. References come from the library (industry + service, by rating). Jobs live in memory and are
   polled (`GET /builder/jobs/:id`). Research + brief are saved on the deck and fed to "Ask AI". Duplicate/delete decks.
+  Research step: "What should Claude look into?" (`context`, kept on `ClientResearch.context`). Brief step: **files from
+  the client** (`BriefFiles.tsx`; filled-in forms, RFPs, sheets: PDF / images as themselves, docx / xlsx / pptx / odt
+  unzipped to text in `builder/brief-files.ts`) → `POST /builder/files` (raw bytes, `X-File-Name`) → Claude reads each
+  once into `BriefFile` {summary, text} (the PM can correct the text); `BuilderInput.files` feed `buildContext` and the
+  saved brief. Generate step: a template, or `design: 'ai'` = "No template: Claude designs it" (house template's slides,
+  then `ai.templateDesign` from the client + pitch plan + `designHint`, applied with `applyTemplateDesign`).
   **Generate again**: top bar "Regenerate" (editors, next to Share / Present) = `editor/RegenerateDialog.tsx`:
   `RegeneratePrefs` (shared `builder.ts`): rewrite on/off + tone (`REGEN_TONES`) + free instructions; look = brand
   color, pages dark/light, style layer, background scene, highlights, font pair (`applyRegenLook`). Look only = applied
@@ -430,7 +511,10 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
 - ✅ Canva parity: notes + presenter view, PDF, find & replace, shortcuts, zoom, layers, grouping, sections + grid,
   text effects, QR, tables, charts, video / embeds, Unsplash photos, background removal, brand kits, comments +
   approvals, share links + viewer analytics, live presence + merge. Not done: curved text, AI image generation.
-- ⏭ Next: MCP server.
+- ✅ Slide types, templates library (`/templates`, new deck / switch / save as template), apply design to similar slides.
+- ✅ Interactive HTML element; the starter templates' live slides; logo library; AI-built templates + Restyle with AI;
+  built-in widgets (pricing calculator, stepper, compare toggle, option switcher); AI-made HTML widgets.
+- ⏭ Next: logos beyond pictures (the cover's client lockup from the library), more built-in widgets.
 - Later: MCP server so PMs can
   generate decks from their own Claude (decks appear on the dashboard as "<PM> generated a deck
   for <client> via Claude"), case-study library, more line art / scene presets, model switching

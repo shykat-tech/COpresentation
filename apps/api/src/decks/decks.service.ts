@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -8,6 +9,7 @@ import {
 import { promises as fs } from 'fs';
 import * as path from 'path';
 import {
+  canEditTemplate,
   ContentNode,
   Deck,
   DeckVersion,
@@ -15,10 +17,14 @@ import {
   isElement,
   normalizeDeck,
   sampleDeck,
+  templateSummary,
+  type TemplateInfo,
+  type TemplateSummary,
 } from '@pm-deck/shared';
 import { SupabaseService } from '../supabase/supabase.service';
 import { AssetsService } from '../assets/assets.module';
 import { ActivityService } from '../activity/activity.module';
+import { LogosService } from '../logos/logos.module';
 import { named, type ActorRef } from '../common/actor';
 import { DECKS_DIR, DeckStore, DeckSummary, FileDeckStore, SupabaseDeckStore } from './deck-stores';
 import { FileVersionStore, SupabaseVersionStore, VersionStore } from './version-stores';
@@ -28,6 +34,29 @@ const AUTO_VERSION_EVERY_MS = 10 * 60_000;
 const AUTO_VERSIONS_KEPT = 40;
 
 const validId = (id: string) => /^[a-z0-9-]+$/i.test(id);
+
+import { HOUSE_TEMPLATE_ID, SEED_TEMPLATE_IDS, SEED_TEMPLATES } from './template-seeds';
+export { HOUSE_TEMPLATE_ID };
+
+/** Starter templates first, in their own order. */
+const starterRank = (id: string) => {
+  const i = SEED_TEMPLATE_IDS.indexOf(id);
+  return i < 0 ? SEED_TEMPLATE_IDS.length : i;
+};
+
+const cleanLine = (v: unknown, max: number) =>
+  typeof v === 'string'
+    ? v
+        .replace(/[\u0000-\u001f]/g, ' ')
+        .trim()
+        .slice(0, max)
+    : '';
+
+/** A template's details as a client may send them: the description only (official is the server's). */
+function cleanTemplateInfo(raw: unknown, official: boolean | undefined, seed?: number): TemplateInfo {
+  const description = cleanLine((raw as TemplateInfo | undefined)?.description, 200);
+  return { ...(official ? { official: true } : {}), ...(description ? { description } : {}), ...(seed ? { seed } : {}) };
+}
 
 /** e.g. "Doreen Group" → "doreen-group-k3x9". */
 export function newDeckId(clientName: string): string {
@@ -56,15 +85,17 @@ export class DecksService {
     private readonly supabase: SupabaseService,
     private readonly assets: AssetsService,
     private readonly activity: ActivityService,
+    private readonly logos: LogosService,
   ) {
     this.store = supabase.configured ? new SupabaseDeckStore(supabase) : new FileDeckStore();
     this.versions = supabase.configured ? new SupabaseVersionStore(supabase) : new FileVersionStore();
     this.log.log(`Deck store: ${supabase.configured ? 'Supabase' : 'JSON files (data/decks)'}`);
   }
 
+  /** Client decks (templates have their own list). */
   async list(): Promise<DeckSummary[]> {
     await this.ensureSeed();
-    const decks = await this.store.list();
+    const decks = (await this.store.list()).filter((d) => !d.template);
     return decks.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
@@ -73,7 +104,8 @@ export class DecksService {
     await this.ensureSeed();
     const deck = await this.store.get(id);
     if (!deck) throw new NotFoundException(`Deck ${id} not found`);
-    return normalizeDeck(deck);
+    // Linked logos show the library's current pictures (editor, share links, exports alike).
+    return this.logos.refresh(normalizeDeck(deck));
   }
 
   /** `admin`: the person saving is an admin (only admins change brand-locked elements). */
@@ -85,12 +117,17 @@ export class DecksService {
     await this.ensureSeed();
     const before = await this.store.get(id);
     const existed = before !== null;
+    // A deck becomes a template only through POST /templates; a template's official mark is set by admins only.
+    if (before?.template) this.assertTemplateEditor(before, actor, admin);
+    const { template: _sent, ...rest } = deck;
+    const body: Deck = before?.template ? { ...rest, template: cleanTemplateInfo(deck.template, before.template.official, before.template.seed) } : rest;
     // Keep the state from before this burst of edits, so "go back to before I changed that" always works.
     if (before) await this.autoVersion(before, actor);
     // Who created it is the server's record, never the client's: keep it from before (or this person, if new).
     const createdById = before ? before.createdById : (actor.id ?? undefined);
-    const checked = admin ? deck : enforceAdminLocks(before, deck);
+    const checked = admin ? body : enforceAdminLocks(before, body);
     const saved = await this.write({ ...checked, createdById });
+    if (saved.template) return saved; // templates stay out of the activity feed
     await this.activity.record(actor, existed ? 'deck.updated' : 'deck.created', 'deck', id, {
       title: saved.title,
       client: saved.client?.name,
@@ -104,8 +141,9 @@ export class DecksService {
     if (!validId(deck.id)) throw new BadRequestException('Invalid deck id');
     await this.ensureSeed();
     if (await this.store.get(deck.id)) throw new BadRequestException(`Deck ${deck.id} already exists`);
+    const { template: _template, ...plain } = deck;
     const saved = await this.write({
-      ...deck,
+      ...plain,
       createdBy: deck.createdBy || actor.name,
       createdById: deck.createdById ?? actor.id ?? undefined,
     });
@@ -144,9 +182,13 @@ export class DecksService {
     );
   }
 
-  async remove(id: string, actor: ActorRef): Promise<{ ok: true }> {
+  async remove(id: string, actor: ActorRef, admin = true): Promise<{ ok: true }> {
     const deck = await this.get(id);
+    if (deck.template) this.assertTemplateEditor(deck, actor, admin);
+    // The starter templates would only come back on the next start: they stay.
+    if (SEED_TEMPLATE_IDS.includes(id)) throw new BadRequestException('COdesign’s starter templates can’t be deleted');
     await this.store.remove(id);
+    if (deck.template) return { ok: true };
     await this.activity.record(actor, 'deck.deleted', 'deck', id, { title: deck.title, client: deck.client?.name });
     return { ok: true };
   }
@@ -154,6 +196,106 @@ export class DecksService {
   async reset(id: string): Promise<Deck> {
     if (id !== sampleDeck.id) throw new NotFoundException('Only the sample deck can be reset');
     return this.write(sampleDeck);
+  }
+
+  // ---------- templates ----------
+
+  private assertTemplateEditor(tpl: Deck, actor: ActorRef, admin: boolean) {
+    if (canEditTemplate(tpl, { id: actor.id, admin })) return;
+    throw new ForbiddenException(
+      tpl.template?.official ? 'Only an admin can change a COdesign template' : 'Only its creator or an admin can change this template',
+    );
+  }
+
+  private templateSeeded: Promise<void> | null = null;
+
+  /** The house template (the sample deck's design) when there is no template yet. */
+  /**
+   * The starter templates (template-seeds.ts): each one written the first time the library is opened without it, and
+   * written again when the seed is newer than the stored copy (the stored one is kept as a named version first).
+   */
+  private ensureTemplateSeed(): Promise<void> {
+    this.templateSeeded ??= (async () => {
+      await this.ensureSeed();
+      for (const seed of SEED_TEMPLATES) {
+        const stored = await this.store.get(seed.id);
+        if (stored && (stored.template?.seed ?? 0) >= seed.version) continue;
+        if (stored)
+          await this.versions
+            .add({ deckId: stored.id, name: 'Before the starter template update', auto: false, createdBy: 'COdesign', deck: stored })
+            .catch((err) => this.log.warn(`Could not keep ${stored.id} before its update: ${(err as Error).message}`));
+        const fresh = seed.build();
+        await this.write({ ...fresh, template: { ...fresh.template, seed: seed.version } });
+        this.log.log(`${stored ? 'Updated' : 'Seeded'} the template ${seed.id} (seed ${seed.version})`);
+      }
+    })().catch((err) => {
+      this.templateSeeded = null;
+      throw err;
+    });
+    return this.templateSeeded;
+  }
+
+  async listTemplates(): Promise<TemplateSummary[]> {
+    await this.ensureTemplateSeed();
+    const list = await this.store.templates();
+    // Starter templates, then other official ones, then the newest.
+    return list
+      .map((t) => templateSummary(normalizeDeck(t)))
+      .sort(
+        (a, b) =>
+          starterRank(a.id) - starterRank(b.id) ||
+          Number(!!b.template?.official) - Number(!!a.template?.official) ||
+          b.updatedAt.localeCompare(a.updatedAt),
+      );
+  }
+
+  /**
+   * A new template (a draft of the person making it): a copy of a template, or of a deck ("Save as template"; its
+   * research, brief and review state stay behind). No `from` = a copy of the house template.
+   */
+  /** `transform`: changes the copy before it is saved (an AI-built template's design). */
+  async createTemplate(
+    input: { from?: unknown; title?: unknown; description?: unknown },
+    actor: ActorRef,
+    transform?: (d: Deck) => Deck,
+  ): Promise<Deck> {
+    await this.ensureTemplateSeed();
+    const fromId = typeof input?.from === 'string' && input.from ? input.from : HOUSE_TEMPLATE_ID;
+    const source = await this.get(fromId);
+    const title = cleanLine(input?.title, 80) || (source.template ? `${source.title} (copy)` : `${source.title} template`);
+    const { research: _r, brief: _b, templateId: _t, ...rest } = structuredClone(source);
+    const { review: _review, ...settings } = rest.settings;
+    const tpl: Deck = {
+      ...rest,
+      settings,
+      id: `tpl-${newDeckId(title)}`.slice(0, 60),
+      title,
+      createdBy: actor.name,
+      createdById: actor.id ?? undefined,
+      createdVia: 'web',
+      template: cleanTemplateInfo({ description: input?.description ?? source.template?.description }, false),
+    };
+    const saved = await this.write(transform ? transform(tpl) : tpl);
+    await this.versions
+      .add({ deckId: saved.id, name: 'Original', auto: false, createdBy: actor.name, createdById: actor.id ?? undefined, deck: saved })
+      .catch((err) => this.log.warn(`Could not keep the original version of ${saved.id}: ${(err as Error).message}`));
+    return saved;
+  }
+
+  /** Mark a template as a COdesign one (everyone's, admins edit it) or take the mark off. Admins only (controller). */
+  async setTemplateOfficial(id: string, official: boolean): Promise<Deck> {
+    const tpl = await this.get(id);
+    if (!tpl.template) throw new BadRequestException('Not a template');
+    if (!official && SEED_TEMPLATE_IDS.includes(tpl.id)) throw new BadRequestException('COdesign’s starter templates stay COdesign templates');
+    return this.write({ ...tpl, template: cleanTemplateInfo(tpl.template, official, tpl.template.seed) });
+  }
+
+  /** A template, whole (builder, Switch template). */
+  async getTemplate(id: string): Promise<Deck> {
+    await this.ensureTemplateSeed();
+    const tpl = await this.get(id);
+    if (!tpl.template) throw new NotFoundException('Template not found');
+    return tpl;
   }
 
   // ---------- version history ----------
@@ -194,6 +336,7 @@ export class DecksService {
   async restoreVersion(id: string, versionId: string, actor: ActorRef, admin = true): Promise<Deck> {
     const { version, deck: snapshot } = await this.getVersion(id, versionId);
     const current = await this.get(id);
+    if (current.template) this.assertTemplateEditor(current, actor, admin);
     const when = new Date(version.createdAt).toISOString().slice(0, 16).replace('T', ' ');
     await this.versions.add({
       deckId: id,
@@ -212,7 +355,9 @@ export class DecksService {
       createdById: current.createdById,
       research: current.research,
       brief: current.brief,
+      template: current.template,
     });
+    if (saved.template) return saved;
     await this.activity.record(actor, 'deck.updated', 'deck', id, {
       title: saved.title,
       client: saved.client?.name,
