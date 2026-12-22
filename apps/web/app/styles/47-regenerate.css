@@ -1,0 +1,85 @@
+/* ==========================================================================
+   REGENERATE (top bar → "Generate again" dialog: RegenerateDialog.tsx)
+   ========================================================================== */
+
+.modal.regen {
+  width: min(620px, calc(100vw - 32px));
+  max-height: min(820px, calc(100vh - 48px));
+  display: flex;
+  flex-direction: column;
+}
+.regen-body {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.regen-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.regen-sec + .regen-sec {
+  padding-top: 16px;
+  border-top: 1px solid var(--ui-line);
+}
+.regen-sec h3 {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ui-muted);
+}
+.regen-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.regen-row textarea.field {
+  resize: vertical;
+  min-height: 70px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 13px;
+}
+.regen-row .color-pick code {
+  font-size: 12.5px;
+  color: var(--ui-muted);
+}
+.regen-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.regen-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--ui-line);
+  background: rgb(var(--tint) / 0.03);
+  color: var(--ui-fg);
+  font-size: 12.5px;
+}
+.regen-chip:hover {
+  background: rgb(var(--tint) / 0.07);
+}
+.regen-chip.on {
+  border-color: var(--ui-fg);
+  background: var(--sel-fill, rgb(var(--tint) / 0.1));
+  box-shadow: 0 0 0 1px var(--ui-fg);
+}
+.regen-chip:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 1px;
+}
+.regen-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid var(--ui-line);
+  background-size: cover;
+}

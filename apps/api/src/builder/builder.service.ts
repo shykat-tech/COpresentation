@@ -8,6 +8,11 @@ import {
   Content,
   ContentNode,
   Deck,
+  applyRegenLook,
+  GENERATED_SLIDE_IDS,
+  hasRegenLook,
+  REGEN_TONES,
+  RegeneratePrefs,
   JobStep,
   RELATIONSHIP_PRESETS,
   ReferenceItem,
@@ -88,6 +93,11 @@ const SLIDE_SPECS: { id: string; guide: string; rules?: FillRules }[] = [
       'Project phases and working days only, 4–8 rows. Never write prices or amounts anywhere: the PM fills in costs.',
   },
 ];
+
+// Every slide the builder writes has a spec (and the web app knows the same ids).
+for (const id of GENERATED_SLIDE_IDS) {
+  if (!SLIDE_SPECS.some((s) => s.id === id)) throw new Error(`No slide spec for ${id}`);
+}
 
 const RESEARCH_SCHEMA = {
   type: 'object',
@@ -460,18 +470,126 @@ Use the brief first, then the research. Don't invent facts about the client. Nev
     });
   }
 
+  /**
+   * Generate a deck again with the PM's preferences: keeps the current state as a version, rewrites the
+   * client-specific slides (tone, instructions) when asked, applies the look, and saves the deck in place.
+   */
+  async startRegenerate(deckId: string, prefs: RegeneratePrefs, actor: ActorRef, admin: boolean): Promise<BuildJob> {
+    if (prefs.rewrite) this.requireAi();
+    if (!prefs.rewrite && !hasRegenLook(prefs)) throw new BadRequestException('Nothing to change: pick a preference first');
+    const deck = await this.decks.get(deckId);
+    const input: BuilderInput = {
+      client: deck.client,
+      relationship: deck.settings.relationship,
+      services: deck.settings.services,
+      brandColor: prefs.brandColor ?? deck.theme.brand.primary,
+      brief: deck.brief ?? '',
+      notes: '',
+    };
+    // A budget with the PM's prices in it is theirs: never rewrite it (that would clear the costs).
+    const priced = (s: Slide) =>
+      s.block === 'budget' &&
+      ((s.content.rows as Content[] | undefined) ?? []).some((r) => {
+        const v = String((r.cost as { value?: string } | undefined)?.value ?? '').trim();
+        return v && v !== '—';
+      });
+    const specs = prefs.rewrite
+      ? SLIDE_SPECS.filter((spec) => {
+          const s = deck.slides.find((sl) => sl.id === spec.id);
+          return s && !s.hidden && !priced(s);
+        })
+      : [];
+    if (prefs.rewrite && !specs.length) {
+      throw new BadRequestException('This deck has none of the generated slides left to rewrite.');
+    }
+    const look = hasRegenLook(prefs);
+    const steps = [
+      { key: 'version', label: 'Keeping the current version' },
+      ...(specs.length ? [{ key: 'strategy', label: 'Planning the new draft' }] : []),
+      ...specs.map((s) => ({ key: s.id, label: deck.slides.find((sl) => sl.id === s.id)!.label })),
+      ...(look ? [{ key: 'look', label: 'Applying colors and style' }] : []),
+      { key: 'save', label: 'Saving the deck' },
+    ];
+    const tone = REGEN_TONES.find((t) => t.id === prefs.tone);
+    const wishes =
+      [tone && `Tone of voice: ${tone.prompt}`, prefs.instructions && `Instructions: ${prefs.instructions}`]
+        .filter(Boolean)
+        .join('\n') || 'No particular wishes: write a fresh, better version.';
+
+    return this.startJob('regenerate', steps, async (job) => {
+      job.deckId = deckId;
+      await this.step(job, 'version', () => this.decks.saveVersion(deckId, 'Before generating again', actor));
+
+      const written = new Map<string, Content>();
+      if (specs.length) {
+        const context = buildContext(input, deck.research);
+        const strategy = await this.step(job, 'strategy', () =>
+          this.ai.json<Strategy>({
+            system: `${VOICE}
+You plan a new draft of a pitch deck for a prospective client: the project, our positioning and what we recommend building.
+Use the brief first, then the research. Don't invent facts about the client. Never mention prices or amounts.
+
+## PM's preferences for this draft
+${wishes}`,
+            content: [
+              { type: 'text', text: context },
+              { type: 'text', text: 'Plan the pitch.' },
+            ],
+            schema: STRATEGY_SCHEMA,
+            effort: 'high',
+          }),
+        );
+        const strategyText = `## Pitch plan\n${JSON.stringify(strategy, null, 2)}`;
+        await runLimited(specs, PARALLEL_SLIDES, (spec) =>
+          this.step(job, spec.id, async () => {
+            const slide = deck.slides.find((s) => s.id === spec.id)!;
+            try {
+              const out = await this.writeSlide(slide, spec, input, context, strategyText, wishes);
+              written.set(spec.id, out.content);
+            } catch (err) {
+              const s = job.steps.find((x) => x.key === spec.id)!;
+              s.status = 'failed';
+              s.detail = `Kept as it was: ${(err as Error).message}`;
+            }
+          }),
+        );
+        if (!written.size) throw new BadRequestException('Claude could not rewrite any slide. Nothing was changed.');
+      }
+
+      // Start from the deck as it is now (a teammate may have saved meanwhile): only the rewritten texts and the look change.
+      const latest = await this.decks.get(deckId);
+      let next: Deck = {
+        ...latest,
+        slides: latest.slides.map((s) => (written.has(s.id) ? { ...s, content: written.get(s.id)! } : s)),
+      };
+      if (look) next = await this.step(job, 'look', async () => applyRegenLook(next, prefs));
+      await this.step(job, 'save', () => this.decks.save(deckId, next, actor, admin));
+    });
+  }
+
   private async writeSlide(
     slide: Slide,
     spec: (typeof SLIDE_SPECS)[number],
     input: BuilderInput,
     context: string,
     strategyText: string,
+    /** Generating again: the PM's tone and instructions; the example is this deck's current slide. */
+    again?: string,
   ): Promise<Slide> {
     const fill = toView(slide.content, spec.rules);
     if (!fill) return slide;
     const ask = () =>
       this.ai.json<unknown>({
-        system: `${VOICE}
+        system: again
+          ? `${VOICE}
+You rewrite one slide of a pitch deck. The PM didn't like the first draft and asked for a new version.
+You get the slide as it is now: keep its structure and roughly its length per field (unless the PM asks for shorter or longer), but write it fresh, following the PM's preferences below.
+If the current text names a different client, ignore its facts. Don't invent facts about the client; when unsure, stay general.
+Never write prices or amounts. Plain text only.
+
+## PM's preferences
+${again}`
+          : `${VOICE}
 You write one slide of a pitch deck. You get an example of the same slide from a deck for a DIFFERENT client:
 match its structure, length per field and tone, but write entirely new content for this client.
 Never reuse the example's client name, facts or page names. Don't invent facts about the client; when unsure, stay general.
@@ -484,7 +602,7 @@ Never write prices or amounts. Plain text only.`,
             text: `Slide: ${slide.label} (${slide.block})
 Instructions: ${spec.guide.replace(/<Client>/g, input.client.name)}
 
-Example from another client's deck:
+${again ? 'The slide now' : "Example from another client's deck"}:
 ${JSON.stringify(fill.view, null, 2)}`,
           },
         ],

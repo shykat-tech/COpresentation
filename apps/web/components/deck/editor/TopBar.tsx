@@ -15,6 +15,7 @@ import {
   PanelRight,
   Play,
   Presentation,
+  RefreshCw,
   Search,
   Share2,
   Sun,
@@ -28,8 +29,8 @@ import { DeckTitle } from './DeckTitle';
 
 /**
  * The editor's top bar (over the canvas column): back, title (rename in place), save state, people here, review;
- * then search, download (HTML / PDF), version history, comments, light / dark, "⋯", the inspector toggle, Share
- * and Present.
+ * then search, download (HTML / PDF), version history, comments, light / dark, "⋯", the inspector toggle,
+ * Regenerate (generate again with the PM's preferences), Share and Present.
  */
 export function TopBar({
   deck,
@@ -56,6 +57,7 @@ export function TopBar({
   rightOpen,
   onToggleRight,
   onShare,
+  onRegenerate,
 }: {
   deck: Deck;
   canEdit: boolean;
@@ -82,6 +84,8 @@ export function TopBar({
   rightOpen: boolean;
   onToggleRight: () => void;
   onShare: () => void;
+  /** Generate the deck again with new preferences (editors only). */
+  onRegenerate: () => void;
 }) {
   const [dlMenu, setDlMenu] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -235,6 +239,17 @@ export function TopBar({
             title={rightOpen ? 'Hide slide settings' : 'Show slide settings'}
           >
             <PanelRight size={18} />
+          </button>
+        )}
+        {canEdit && (
+          <button
+            type="button"
+            className="bar-btn regen-btn"
+            onClick={onRegenerate}
+            title="Generate again: new tone, colors, style or background"
+            aria-label="Generate again"
+          >
+            <RefreshCw size={15} /> <span>Regenerate</span>
           </button>
         )}
         <button type="button" className="bar-btn" onClick={onShare} title="Share a link with the client and see who watched">

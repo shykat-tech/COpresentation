@@ -793,7 +793,7 @@ function InlineRow({ label, hint, children }: { label: string; hint?: string; ch
 }
 
 /** Fonts → pairings: a heading + text font chosen together, each card drawn in its own fonts. */
-const FONT_PAIRS: { name: string; display?: string; body?: string }[] = [
+export const FONT_PAIRS: { name: string; display?: string; body?: string }[] = [
   { name: 'Studio', display: undefined, body: undefined },
   { name: 'Editorial', display: 'fraunces', body: 'inter-tight' },
   { name: 'Tech', display: 'space-grotesk', body: 'inter-tight' },

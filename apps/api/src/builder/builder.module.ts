@@ -1,5 +1,6 @@
 import { BadRequestException, Body, Controller, Get, Module, Param, Post } from '@nestjs/common';
-import type { BuilderInput, ClientResearch, ResearchDepth } from '@pm-deck/shared';
+import { cleanRegenPrefs, type BuilderInput, type ClientResearch, type ResearchDepth, type UserProfile } from '@pm-deck/shared';
+import { CurrentUser } from '../auth/auth.module';
 import { Actor, type ActorRef } from '../common/actor';
 import { AiModule } from '../ai/ai.module';
 import { DecksModule } from '../decks/decks.module';
@@ -25,6 +26,13 @@ export class BuilderController {
   @Post('generate')
   generate(@Body() body: { input: BuilderInput; research?: ClientResearch | null }, @Actor() actor: ActorRef) {
     return this.builder.startGenerate(body, actor);
+  }
+
+  /** Generate a deck again with the PM's preferences (tone, colors, style…); saved in place, old state kept as a version. */
+  @Post('regenerate')
+  regenerate(@Body() body: { deckId?: string; prefs?: unknown }, @Actor() actor: ActorRef, @CurrentUser() user: UserProfile) {
+    if (typeof body?.deckId !== 'string' || !body.deckId) throw new BadRequestException('deckId is required');
+    return this.builder.startRegenerate(body.deckId, cleanRegenPrefs(body.prefs), actor, user.role === 'admin');
   }
 
   /** AI-suggested budget rows for a deck (the PM reviews them before saving). */

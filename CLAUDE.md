@@ -387,6 +387,12 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   Budget costs are never generated (always "—", PM fills them). Failed slides are hidden, never left with another
   client's text. References come from the library (industry + service, by rating). Jobs live in memory and are
   polled (`GET /builder/jobs/:id`). Research + brief are saved on the deck and fed to "Ask AI". Duplicate/delete decks.
+  **Generate again**: top bar "Regenerate" (editors, next to Share / Present) = `editor/RegenerateDialog.tsx`:
+  `RegeneratePrefs` (shared `builder.ts`): rewrite on/off + tone (`REGEN_TONES`) + free instructions; look = brand
+  color, pages dark/light, style layer, background scene, highlights, font pair (`applyRegenLook`). Look only = applied
+  in the browser after a "Before restyling" version. Rewrite = `POST /builder/regenerate` job (`startRegenerate`):
+  saves "Before generating again", rewrites the shown `GENERATED_SLIDE_IDS` slides from their current text (a budget
+  with prices is skipped; a failed slide keeps its text), applies the look onto the deck as it is now, saves in place.
 - ✅ Works library: `/works` stores past projects (cover image + color + gallery pages, table `works`).
   Deck → Case studies switches a work on/off: `workSlides()` in `packages/shared/src/works.ts` copies it into
   slides (`caseStudy` cover + one `caseGallery` per gallery, tagged `workId`); editing those slides never changes

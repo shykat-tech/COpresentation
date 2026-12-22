@@ -30,6 +30,7 @@ import { flashSetting, isTyping } from './editor/reveal';
 import { editorSearchItems } from './editor/searchItems';
 import { SaveState } from './editor/SaveState';
 import { TopBar } from './editor/TopBar';
+import { RegenerateDialog } from './editor/RegenerateDialog';
 import { PresentScreen } from './editor/PresentScreen';
 import { SpeakerNotes } from './editor/SpeakerNotes';
 import { StageNav, ZoomControl } from './editor/CanvasControls';
@@ -62,6 +63,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
   const [shareOpen, setShareOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [regenOpen, setRegenOpen] = useState(false);
   const comments = useComments(deckId, commentsOn);
   const openComments = (comments.items ?? []).filter((c) => !c.parentId && !c.resolved).length;
   const [adding, setAdding] = useState(false);
@@ -355,6 +357,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
             rightOpen={rightOpen}
             onToggleRight={() => setRightOpen((o) => !o)}
             onShare={() => setShareOpen(true)}
+            onRegenerate={() => setRegenOpen(true)}
           />
           <div className={cls('stage-frame', zoom !== 1 && 'is-zoomed')} style={{ '--zoom': zoom } as CSSProperties}>
             <div className="stage-scroll" ref={scrollRef}>
@@ -484,6 +487,18 @@ export function DeckEditor({ deckId }: { deckId: string }) {
       )}
       {historyOpen && (
         <HistoryDrawer deck={deck} onClose={() => setHistoryOpen(false)} beforeChange={flushAll} onRestored={store.restored} />
+      )}
+      {regenOpen && (
+        <RegenerateDialog
+          deck={deck}
+          beforeChange={flushAll}
+          onLook={persist}
+          onDone={(d) => {
+            store.restored(d);
+            store.announceRef.current();
+          }}
+          onClose={() => setRegenOpen(false)}
+        />
       )}
     </div>
   );

@@ -6,6 +6,7 @@ import type {
   BuildJob,
   ClientResearch,
   ResearchDepth,
+  RegeneratePrefs,
   SiteInspection,
   Deck,
   DeckSummary,
@@ -151,6 +152,8 @@ export const api = {
     request<BuildJob>('/builder/research', { method: 'POST', body: JSON.stringify({ client, depth }) }),
   startGenerate: (input: BuilderInput, research: ClientResearch | null) =>
     request<BuildJob>('/builder/generate', { method: 'POST', body: JSON.stringify({ input, research }) }),
+  regenerate: (deckId: string, prefs: RegeneratePrefs) =>
+    request<BuildJob>('/builder/regenerate', { method: 'POST', body: JSON.stringify({ deckId, prefs }) }),
   job: (id: string) => request<BuildJob>(`/builder/jobs/${id}`),
 
   activity: (limit = 20, before?: string) => request<ActivityItem[]>(`/activity${qs({ limit, before })}`),

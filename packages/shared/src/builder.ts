@@ -55,7 +55,7 @@ export interface JobStep {
 
 export interface BuildJob {
   id: string;
-  kind: 'research' | 'generate';
+  kind: 'research' | 'generate' | 'regenerate';
   status: 'running' | 'done' | 'failed';
   steps: JobStep[];
   error?: string;
@@ -69,4 +69,104 @@ export interface BudgetSuggestion {
   rows: { item: string; days: number; cost: number }[];
   /** One or two sentences on the assumptions behind the numbers. */
   note: string;
+}
+
+// ---------- generate again ----------
+
+/** Ids of the template slides the builder writes for each client (the rest are COdesign's own). */
+export const GENERATED_SLIDE_IDS = [
+  's-cover',
+  's-about',
+  's-div-1',
+  's-brief',
+  's-tone',
+  's-build',
+  's-div-3',
+  's-sitemap',
+  's-tech',
+  's-budget',
+] as const;
+
+export type RegenTone = 'formal' | 'friendly' | 'bold' | 'concise' | 'premium';
+
+export const REGEN_TONES: { id: RegenTone; name: string; desc: string; prompt: string }[] = [
+  { id: 'formal', name: 'Formal', desc: 'Corporate, measured', prompt: 'Formal and corporate: measured, precise, no slang.' },
+  { id: 'friendly', name: 'Friendly', desc: 'Warm, human', prompt: 'Warm and friendly: human, approachable, still professional.' },
+  { id: 'bold', name: 'Bold', desc: 'Confident, punchy', prompt: 'Bold and confident: punchy headlines, strong verbs, short lines.' },
+  { id: 'concise', name: 'Concise', desc: 'Fewer words', prompt: 'Very concise: the fewest words that still say it; cut every filler.' },
+  { id: 'premium', name: 'Premium', desc: 'Refined, luxury', prompt: 'Refined and premium: elegant, understated, quietly luxurious.' },
+];
+
+/**
+ * What a PM wants changed when generating a deck again (top bar → Regenerate). Every look field is optional:
+ * unset = keep the deck's own. The text is rewritten only when `rewrite` is on.
+ */
+export interface RegeneratePrefs {
+  /** Rewrite the client-specific slides with Claude (otherwise only the look changes). */
+  rewrite: boolean;
+  tone?: RegenTone;
+  /** Free-form instructions for the rewrite ("shorter", "focus on mobile", …). */
+  instructions?: string;
+  brandColor?: string;
+  /** Page theme for the whole deck: slides forced to dark / light follow it. */
+  base?: import('./deck').ThemeBase;
+  /** The style layer ordinary slides use. */
+  layer?: import('./deck').StyleLayer;
+  /** Background scene on every slide (custom scenes are kept). */
+  scene?: Exclude<import('./deck').ScenePreset, 'custom'>;
+  /** Highlights, glows and line art: neutral or the brand color. */
+  accent?: import('./deck').AccentMode;
+  /** Heading / text fonts (library ids; unset ids = the default pair). */
+  fonts?: { display?: string; body?: string };
+}
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** Keep only well-formed preferences (the API's body check; the web dialog sends the same shape). */
+export function cleanRegenPrefs(raw: unknown): RegeneratePrefs {
+  const p = (raw ?? {}) as Record<string, unknown>;
+  const pick = <T extends string>(v: unknown, list: readonly T[]) => (list.includes(v as T) ? (v as T) : undefined);
+  const id = (v: unknown) => (typeof v === 'string' && /^[a-z0-9-]{1,40}$/.test(v) ? v : undefined);
+  const fonts = p.fonts && typeof p.fonts === 'object' ? (p.fonts as Record<string, unknown>) : null;
+  return {
+    rewrite: p.rewrite === true,
+    tone: pick(p.tone, REGEN_TONES.map((t) => t.id)),
+    instructions: typeof p.instructions === 'string' ? p.instructions.trim().slice(0, 2000) || undefined : undefined,
+    brandColor: typeof p.brandColor === 'string' && HEX.test(p.brandColor) ? p.brandColor : undefined,
+    base: pick(p.base, ['dark', 'light'] as const),
+    layer: pick(p.layer, ['regular', 'premium', 'immersive'] as const),
+    scene: pick(p.scene, ['aurora', 'silk', 'mesh', 'drift', 'halo'] as const),
+    accent: pick(p.accent, ['neutral', 'brand'] as const),
+    fonts: fonts ? { display: id(fonts.display), body: id(fonts.body) } : undefined,
+  };
+}
+
+/** The preferences' look applied to a deck (colors, pages, style, background, fonts). Text is left alone. */
+export function applyRegenLook(deck: import('./deck').Deck, prefs: RegeneratePrefs): import('./deck').Deck {
+  const theme = { ...deck.theme };
+  if (prefs.brandColor) theme.brand = { ...theme.brand, primary: prefs.brandColor };
+  if (prefs.base) theme.base = prefs.base;
+  if (prefs.layer) {
+    const layers = Array.from(new Set<import('./deck').StyleLayer>(['regular', ...theme.layers, prefs.layer]));
+    theme.layers = layers;
+    theme.defaultLayer = prefs.layer;
+  }
+  if (prefs.fonts) {
+    const { display, body } = prefs.fonts;
+    theme.fonts = display || body ? { display, body } : undefined;
+  }
+  const slides = deck.slides.map((s) => {
+    let next = s;
+    // One page theme for the deck: slides forced to the other one follow it (brand / custom colors stay).
+    if (prefs.base && (s.surface === 'dark' || s.surface === 'light')) next = { ...next, surface: 'deck' };
+    if (prefs.scene && s.scene.preset !== 'custom') next = { ...next, scene: { ...next.scene, preset: prefs.scene } };
+    if (prefs.accent) next = { ...next, accent: prefs.accent };
+    return next;
+  });
+  return { ...deck, theme, slides };
+}
+
+/** Any look change asked for. */
+export function hasRegenLook(prefs: RegeneratePrefs): boolean {
+  return Boolean(prefs.brandColor || prefs.base || prefs.layer || prefs.scene || prefs.accent || prefs.fonts);
 }
