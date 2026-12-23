@@ -125,7 +125,7 @@ export function PresenterView({
       <main className="presenter-main">
         <section className="presenter-current">
           {current && (
-            <Thumb deck={deck} slide={current} visible={slides} number={index + 1} width={Math.round(mainW)} />
+            <Thumb deck={deck} slide={current} visible={slides} number={index + 1} width={Math.round(mainW)} eager />
           )}
           <div className="presenter-nav">
             <button type="button" onClick={() => onStep(-1)} aria-label="Previous">
@@ -139,7 +139,7 @@ export function PresenterView({
         <aside className="presenter-side" style={{ width: side }}>
           <div className="presenter-label">Up next</div>
           {next ? (
-            <Thumb deck={deck} slide={next} visible={slides} number={index + 2} width={Math.round(side)} />
+            <Thumb deck={deck} slide={next} visible={slides} number={index + 2} width={Math.round(side)} eager />
           ) : (
             <div className="presenter-end" style={{ height: (side * 9) / 16 }}>
               End of the deck

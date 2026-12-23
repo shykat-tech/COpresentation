@@ -176,39 +176,16 @@
   width: 92px;
 }
 
-/* ---------- the slide's type: top strip chip + filmstrip tag ---------- */
-.slide-type-chip {
-  margin-right: 6px;
-  background: transparent;
-  border: 1px solid var(--ui-line);
-  color: var(--ui-fg);
-}
-.slide-type-chip em {
-  max-width: 160px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--ui-muted);
-}
-.slide-type-chip::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-radius: 2px;
-  background: var(--type-c, var(--ui-muted));
-}
-.slide-type-chip.is-title,
+/* ---------- the slide's type: filmstrip tag ---------- */
 .strip-type.is-title {
   --type-c: #6aa3ff;
 }
-.slide-type-chip.is-section,
 .strip-type.is-section {
   --type-c: #c79bff;
 }
-.slide-type-chip.is-body,
 .strip-type.is-body {
   --type-c: #8a8f98;
 }
-.slide-type-chip.is-closing,
 .strip-type.is-closing {
   --type-c: #5fd3a2;
 }

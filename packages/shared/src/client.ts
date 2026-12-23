@@ -1,5 +1,6 @@
 import type { Deck } from './deck';
 import { DECO_KEY } from './decor';
+import { clientOff } from './logos';
 import { visibleSlides } from './utils';
 
 /** Keys whose values are internal to COdesign and never go to a client. */
@@ -16,7 +17,7 @@ export function clientDeck(deck: Deck): Deck {
   delete (copy.theme as { brandKit?: unknown }).brandKit;
   copy.createdBy = 'COdesign';
   // Speaker notes stay with the presenter.
-  copy.slides = visibleSlides(copy).map(({ notes: _n, section: _s, ...s }) => s);
+  copy.slides = visibleSlides(copy).map(({ notes: _n, section: _s, fill: _f, ...s }) => s);
   // Only the custom HTML scenes the shown slides use.
   if (copy.theme.scenes?.length) {
     const used = new Set(copy.slides.map((s) => (s.scene?.preset === 'custom' ? s.scene.custom : undefined)));
@@ -52,6 +53,12 @@ export function clientDeck(deck: Deck): Deck {
     // Template decorations (logo, rules, footer…) stay as stored: a switched-off one must stay off,
     // and leaving it out would bring back its default. They hold no internal notes.
     const { [DECO_KEY]: deco, ...rest } = s.content;
+    // The logo wall shows logos only: a client without one, or switched off, leaves nothing behind (its place is kept).
+    if (s.block === 'clientele')
+      for (const k of ['international', 'local']) {
+        const list = rest[k];
+        if (Array.isArray(list)) rest[k] = list.map((c) => (clientOff(c) || !(c as { logo?: { src?: string } }).logo?.src ? {} : c)) as typeof list;
+      }
     scrub(rest);
     s.content = deco === undefined ? rest : { ...rest, [DECO_KEY]: deco };
   });

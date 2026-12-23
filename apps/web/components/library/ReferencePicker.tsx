@@ -88,9 +88,9 @@ export function ReferencePicker({ industry, service, used, defaultTier, onPick, 
             ))}
           </select>
           <select className="field" value={filters.service ?? ''} onChange={(e) => set({ service: e.target.value || undefined })} aria-label="Service">
-            <option value="">Tech &amp; design</option>
+            <option value="">Tech &amp; creative</option>
             <option value="tech">Tech</option>
-            <option value="design">Design</option>
+            <option value="design">Creative</option>
           </select>
           <label className="picker-tier">
             Add as

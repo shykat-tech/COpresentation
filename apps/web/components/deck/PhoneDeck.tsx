@@ -93,7 +93,7 @@ function LazyThumb(props: { deck: Deck; slide: Slide; visible: Slide[]; number: 
   }, []);
   return (
     <div className="phone-thumb" ref={box}>
-      {near && props.width > 0 && <Thumb {...props} />}
+      {near && props.width > 0 && <Thumb {...props} eager />}
     </div>
   );
 }

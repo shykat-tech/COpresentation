@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BookmarkPlus, LayoutTemplate, Loader2, Sparkles, X } from 'lucide-react';
-import { applyTemplate, applyTemplateDesign, describeLook, type Deck } from '@pm-deck/shared';
+import { applyTemplate, applyTemplateDesign, describeLook, normalizeDeck, type Deck, type TemplateSummary } from '@pm-deck/shared';
 import { api } from '@/lib/api';
 import { notify } from '@/lib/dialog';
 import { useTemplates } from '@/lib/templates';
+import { JobSteps } from '@/components/builder/parts';
+import { useJob } from '@/components/builder/useJob';
 import { TemplatePicker } from './TemplatePreview';
 
 type DeckChange = (change: (d: Deck) => Deck) => void;
@@ -97,15 +99,51 @@ function SwitchTemplateDialog({
   beforeChange?: () => Promise<void>;
   onClose: () => void;
 }) {
-  const [pick, setPick] = useState<{ id: string; title: string } | null>(null);
+  const [pick, setPick] = useState<TemplateSummary | null>(null);
   const [busy, setBusy] = useState(false);
+  const [wishes, setWishes] = useState('');
+  const [jobId, setJobId] = useState<string | null>(null);
+  const { job, error: pollError } = useJob(jobId);
+  const running = busy || (jobId !== null && job?.status !== 'failed' && !pollError);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !running && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, busy]);
+  }, [onClose, running]);
 
-  const apply = async () => {
+  // Finished pages have no look to lend: the deck is written into them (and out of them again).
+  const ownPages = deck.slides.some((s) => s.fixed);
+  const write = !deck.template && !!pick && (!!pick.pages || ownPages);
+  const lookToo = write && !deck.slides.every((s) => s.fixed);
+
+  // Written: take what the job saved. The callbacks change every render, the effect must not restart with them.
+  const cb = useRef({ onDeck, onClose });
+  cb.current = { onDeck, onClose };
+  useEffect(() => {
+    if (job?.status !== 'done') return;
+    let gone = false;
+    api
+      .getDeck(deck.id)
+      .then((d) => {
+        if (gone) return;
+        const next = normalizeDeck(d);
+        cb.current.onDeck(() => next);
+        const failed = job.steps.filter((s) => s.status === 'failed').length;
+        if (failed)
+          void notify({
+            tone: 'info',
+            title: 'Written, with gaps',
+            message: `${failed} slide${failed > 1 ? 's' : ''} could not be written and ${failed > 1 ? 'are' : 'is'} hidden. The deck as it was is in Version history.`,
+          });
+        cb.current.onClose();
+      })
+      .catch((err: Error) => !gone && void notify({ title: 'The new deck could not be loaded', message: err.message }));
+    return () => {
+      gone = true;
+    };
+  }, [job, deck.id]);
+
+  const applyLook = async () => {
     if (!pick) return;
     setBusy(true);
     try {
@@ -120,32 +158,80 @@ function SwitchTemplateDialog({
       setBusy(false);
     }
   };
+  const writeIn = async () => {
+    if (!pick) return;
+    setBusy(true);
+    try {
+      await beforeChange?.();
+      const j = await api.regenerate(deck.id, { rewrite: true, templateId: pick.id, instructions: wishes.trim() || undefined });
+      setJobId(j.id);
+    } catch (err) {
+      void notify({ title: 'The deck was not changed', message: (err as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
+    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && !running && onClose()}>
       <div className="modal new-template" role="dialog" aria-modal="true" aria-labelledby="switch-tpl-title">
         <header className="modal-head">
           <div>
             <h2 id="switch-tpl-title">Switch template</h2>
             <p>
-              Every slide takes the design of its type in the template: page, layout, positions, text styles, cards and
-              fonts. Words, pictures and brand colors stay. The deck as it is now is kept in Version history.
+              {write
+                ? `Claude writes this deck’s pitch into the slides of “${pick?.title}”: the design stays exactly as in the template. Prices stay blank for you. The deck as it is now is kept in Version history.`
+                : 'Every slide takes the design of its type in the template: page, layout, positions, text styles, cards and fonts. Words, pictures and brand colors stay. The deck as it is now is kept in Version history.'}
             </p>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close" disabled={busy}>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close" disabled={running}>
             <X size={18} />
           </button>
         </header>
         <div className="modal-body">
-          <TemplatePicker value={pick?.id} exclude={deck.template ? deck.id : undefined} onChange={(id, t) => setPick({ id, title: t.title })} />
+          {jobId ? (
+            <>
+              {job && <JobSteps job={job} />}
+              {(pollError || job?.status === 'failed') && (
+                <p className="form-error" role="alert">
+                  {pollError ?? job?.error}
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <TemplatePicker value={pick?.id} exclude={deck.template ? deck.id : undefined} onChange={(_id, t) => setPick(t)} />
+              {write && (
+                <label className="regen-row">
+                  <span className="field-label">Anything to change on the way? (optional)</span>
+                  <textarea
+                    className="field"
+                    rows={2}
+                    maxLength={2000}
+                    value={wishes}
+                    onChange={(e) => setWishes(e.target.value)}
+                    placeholder="e.g. Shorter. Focus on the mobile app."
+                    disabled={busy}
+                  />
+                </label>
+              )}
+            </>
+          )}
         </div>
         <footer className="scene-code-foot">
-          <button type="button" className="tool-btn" onClick={onClose} disabled={busy}>
-            Cancel
+          <button type="button" className="tool-btn" onClick={onClose} disabled={running}>
+            {job?.status === 'failed' || pollError ? 'Close' : 'Cancel'}
           </button>
-          <button type="button" className="save-btn" onClick={apply} disabled={busy || !pick}>
-            {busy && <Loader2 size={14} className="spin" />} {pick ? `Use “${pick.title}”` : 'Pick a template'}
-          </button>
+          {!jobId && lookToo && (
+            <button type="button" className="tool-btn" onClick={applyLook} disabled={busy} title="Fonts, colors and page look on the slides as they are">
+              Only its look
+            </button>
+          )}
+          {!jobId && (
+            <button type="button" className="save-btn" onClick={write ? writeIn : applyLook} disabled={busy || !pick}>
+              {busy && <Loader2 size={14} className="spin" />} {!pick ? 'Pick a template' : write ? `Write it in “${pick.title}”` : `Use “${pick.title}”`}
+            </button>
+          )}
         </footer>
       </div>
     </div>

@@ -386,6 +386,10 @@ by an agency to its client.
 - Answer with the document only: first line <!-- name: A short name -->, then <!doctype html> and the page. No code fences.
 - Self-contained: no <script src>, no stylesheet links, no web fonts, no fetch / XHR / WebSocket, no pictures from the
   web (draw with CSS, SVG or canvas; data: URLs are fine). It runs in a sandboxed frame that may have no network.
+- Everything it shows that a person may want to change (words, labels, numbers, prices, colors, lists of steps or options)
+  lives in ONE block: <script type="application/json" id="data">{…}</script> before the code, which starts with
+  const D = JSON.parse(document.getElementById('data').textContent) and draws everything from D, whatever the length of
+  its lists. Clear camelCase keys in plain English (steps, plans, title, price): the deck editor turns them into a form.
 - The slide's look is given: use its colors as CSS variables on :root and its font-family lists exactly as given (the
   deck hands those fonts to the frame). html and body have a transparent background so the slide shows through;
   panels may use the card color. Keep contrast high: it is read on a big screen.

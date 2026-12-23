@@ -1,6 +1,6 @@
 'use client';
 
-import { linkedLogo, logoClient, type Content, type ContentNode, type ImageElement, type LogoItem, type TextElement } from '@pm-deck/shared';
+import { clientOff, linkedLogo, logoClient, type Content, type ContentNode, type ImageElement, type LogoItem, type TextElement } from '@pm-deck/shared';
 import { LogoPicker } from '@/components/logos/LogoPicker';
 import { slideTheme } from '../theme';
 import { cardProps } from '../cards';
@@ -185,6 +185,13 @@ export function Clientele() {
     ? [{ id: 'all', addTo: 'international', keys: groups.map((g) => g.key) }]
     : groups.map((g) => ({ id: g.key, label: g.label, addTo: g.key, keys: [g.key] }));
   const listOf = (key: 'local' | 'international') => ((get<ContentNode[]>(key) ?? []) as unknown) as Client[];
+  // Every client switched off (e.g. an interactive element took their place): the wall keeps its space, so nothing
+  // else moves, but draws nothing. Switching a client back on (Layers) brings it back.
+  const wallOff = (keys: ('local' | 'international')[]) => {
+    const all = keys.flatMap(listOf);
+    return all.length > 0 && all.every(clientOff);
+  };
+  const allOff = walls.length > 0 && walls.every((w) => wallOff(w.keys));
   const step = (dir: 1 | -1) => {
     const i = LOGO_SIZES.findIndex((v) => v >= logoSize - 0.001);
     const at = i < 0 ? LOGO_SIZES.length - 1 : LOGO_SIZES[i] > logoSize + 0.001 && dir > 0 ? i - 1 : i;
@@ -200,7 +207,7 @@ export function Clientele() {
           <T p="title" as="h2" className="display" />
           <T p="subtitle" className="lead" />
         </div>
-        {editable && (
+        {editable && !allOff && (
           <div className="clientele-tools" onClick={(e) => e.stopPropagation()}>
             <div className="inline-seg">
               <span>Logos</span>
@@ -241,21 +248,27 @@ export function Clientele() {
         )}
       </div>
       {walls.map((w) => {
-        const tiles = w.keys.flatMap((key) => listOf(key).map((c, i) => ({ key, i, c })));
+        // Logos only: a client without one shows in the editor, as a place to add it, never to the audience.
+        const off = wallOff(w.keys);
+        const all = w.keys.flatMap((key) => listOf(key).map((c, i) => ({ key, i, c })));
+        const tiles = editable || off ? all : all.filter((t) => t.c.logo?.src && !clientOff(t.c));
+        if (!tiles.length && !editable) return null;
         return (
-          <section key={w.id} className="client-group">
+          <section key={w.id} className={cls('client-group', off && 'is-off')}>
             {w.label && <T p={w.label} as="h3" className="eyebrow" />}
             <div className="logo-wall stagger">
               {tiles.map(({ key, i, c }) => (
-                <div key={`${key}.${i}`} className={cls('logo-tile', c.logo?.src && 'has-logo')}>
+                <div key={`${key}.${i}`} className={cls('logo-tile', c.logo?.src ? 'has-logo' : 'needs-logo')} title={c.logo?.src ? undefined : 'Only you see this client until it has a logo'}>
                   {c.logo?.src ? (
                     <Img p={`${key}.${i}.logo`} className="logo-img" />
                   ) : (
-                    <T p={`${key}.${i}.name`} className="logo-name" />
+                    <>
+                      <OptImg p={`${key}.${i}.logo`} addLabel="Add logo" />
+                      <T p={`${key}.${i}.name`} className="logo-name" />
+                    </>
                   )}
                   {editable && (
                     <div className="tile-tools" onClick={(e) => e.stopPropagation()}>
-                      {!c.logo?.src && <OptImg p={`${key}.${i}.logo`} addLabel="Logo" />}
                       <button
                         type="button"
                         className="tile-x"
@@ -268,7 +281,7 @@ export function Clientele() {
                   )}
                 </div>
               ))}
-              {editable && (
+              {editable && !off && (
                 <button
                   type="button"
                   className="logo-tile add-tile"
@@ -283,7 +296,7 @@ export function Clientele() {
                   + Add client
                 </button>
               )}
-              {editable && (
+              {editable && !off && (
                 <button
                   type="button"
                   className="logo-tile add-tile"

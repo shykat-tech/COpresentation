@@ -24,8 +24,8 @@ export function SaveState({ status, savedAt, onRetry }: { status: SaveStatus; sa
       </span>
     );
   return (
-    <span className="save-state" title={savedAt ? `Last saved at ${savedAt.toLocaleTimeString()}` : 'All changes saved'}>
-      <Check size={13} /> Saved
+    <span className="save-state is-saved" title={savedAt ? `Last saved at ${savedAt.toLocaleTimeString()}` : 'All changes saved'}>
+      <Check size={13} /> <span>Saved</span>
     </span>
   );
 }

@@ -1,14 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { BadgeCheck, Copy, Loader2, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { BadgeCheck, Copy, Loader2, Pencil, RotateCcw, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { canEditTemplate, STARTER_TEMPLATE_IDS, type TemplateSummary } from '@pm-deck/shared';
 import { api } from '@/lib/api';
+import { cameBack, deleteLater } from '@/lib/deleteLater';
 import { useAuth } from '@/lib/auth';
 import { confirmDialog, notify } from '@/lib/dialog';
-import { useTemplates } from '@/lib/templates';
+import { startTemplate, useTemplates } from '@/lib/templates';
 import { SideNav } from '@/components/app/SideNav';
 import { fmtDate } from '@/components/app/ActivityLine';
 import { TemplatePreview } from '@/components/templates/TemplatePreview';
@@ -23,7 +24,7 @@ export default function TemplatesPage() {
   const auth = useAuth();
   const canMake = auth.can('pm');
   const admin = auth.can('admin');
-  const { templates, setTemplates, error, reload } = useTemplates();
+  const { templates, error, reload } = useTemplates();
   const [creating, setCreating] = useState<{ from?: string; ai?: boolean } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -42,14 +43,32 @@ export default function TemplatesPage() {
       await api.createTemplate({ from: t.id, title: `${t.title} (copy)` });
       reload();
     });
+  /** Starter templates an admin removed: they can be brought back. */
+  const [removed, setRemoved] = useState<TemplateSummary[]>([]);
+  const loadRemoved = useCallback(() => {
+    if (admin)
+      api
+        .removedTemplates()
+        .then(setRemoved)
+        .catch(() => undefined);
+  }, [admin]);
+  useEffect(loadRemoved, [loadRemoved]);
+
   const remove = async (t: TemplateSummary) => {
-    if (!(await confirmDialog({ title: `Delete the template “${t.title}”?`, message: 'Decks made from it keep their design.', confirmLabel: 'Delete template' })))
-      return;
-    void run(t.id, async () => {
-      await api.deleteDeck(t.id);
-      setTemplates((list) => list?.filter((x) => x.id !== t.id) ?? null);
-    });
+    const starter = STARTER_TEMPLATE_IDS.includes(t.id);
+    const message = starter
+      ? 'Nobody can start a deck from it any more. Decks made from it keep their design, and an admin can bring it back from the bottom of this page.'
+      : 'Decks made from it keep their design. You get 10 seconds to undo.';
+    if (!(await confirmDialog({ title: `Remove the template “${t.title}”?`, message, confirmLabel: 'Remove template' }))) return;
+    deleteLater({ kind: 'template', id: t.id, path: `/decks/${t.id}`, text: `Removed the template “${t.title}”`, onDone: starter ? loadRemoved : undefined });
   };
+  const bringBack = (t: TemplateSummary) =>
+    run(t.id, async () => {
+      await api.restoreTemplate(t.id);
+      cameBack('template', t.id);
+      setRemoved((list) => list.filter((x) => x.id !== t.id));
+      reload();
+    });
   const setOfficial = (t: TemplateSummary, official: boolean) =>
     run(t.id, async () => {
       await api.setTemplateOfficial(t.id, official);
@@ -118,8 +137,8 @@ export default function TemplatesPage() {
                   <BadgeCheck size={15} />
                 </button>
               )}
-              {editable && !STARTER_TEMPLATE_IDS.includes(t.id) && (
-                <button type="button" className="icon-btn danger" onClick={() => void remove(t)} title="Delete template" aria-label="Delete">
+              {editable && (
+                <button type="button" className="icon-btn danger" onClick={() => void remove(t)} title="Remove template" aria-label={`Remove ${t.title}`}>
                   <Trash2 size={15} />
                 </button>
               )}
@@ -144,10 +163,10 @@ export default function TemplatesPage() {
           </div>
           {canMake && (
             <div className="page-head-acts">
-              <button type="button" className="tool-btn" onClick={() => setCreating({ from: 'codesign-template', ai: true })}>
+              <button type="button" className="tool-btn" onClick={() => setCreating({ from: startTemplate(templates), ai: true })}>
                 <Sparkles size={15} /> Design with AI
               </button>
-              <button type="button" className="present-btn" onClick={() => setCreating({ from: 'codesign-template' })}>
+              <button type="button" className="present-btn" onClick={() => setCreating({ from: startTemplate(templates) })}>
                 <Plus size={15} /> New template
               </button>
             </div>
@@ -176,6 +195,24 @@ export default function TemplatesPage() {
             ) : (
               <p className="empty">No drafts yet. Make one with “New template”, or save a deck as a template from its Look settings.</p>
             )}
+          </section>
+        )}
+        {removed.length > 0 && (
+          <section className="tlib-sec">
+            <h2>Removed</h2>
+            <ul className="tlib-removed">
+              {removed.map((t) => (
+                <li key={t.id}>
+                  <span>
+                    <strong>{t.title}</strong>
+                    {t.template?.description && <small>{t.template.description}</small>}
+                  </span>
+                  <button type="button" className="tool-btn" onClick={() => void bringBack(t)} disabled={busy === t.id}>
+                    {busy === t.id ? <Loader2 size={14} className="spin" /> : <RotateCcw size={14} />} Bring back
+                  </button>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
       </main>

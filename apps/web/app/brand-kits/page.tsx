@@ -66,10 +66,7 @@ export default function BrandKitsPage() {
             setBrandKits([k, ...(kits ?? []).filter((x) => x.id !== k.id)]);
             setOpen(null);
           }}
-          onDeleted={(id) => {
-            setBrandKits((kits ?? []).filter((x) => x.id !== id));
-            setOpen(null);
-          }}
+          onDeleted={() => setOpen(null)}
           onClose={() => setOpen(null)}
         />
       )}

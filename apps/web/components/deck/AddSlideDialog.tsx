@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo } from 'react';
 import { X } from 'lucide-react';
-import { slideType, type Deck, type Slide } from '@pm-deck/shared';
-import { useLiveSlides } from '@/lib/templates';
+import { blankPrices, renameClient, slideType, type Deck, type Slide } from '@pm-deck/shared';
+import { hasWidget, useLiveSlides } from '@/lib/templates';
 import { SLIDE_TEMPLATES, slideFromTemplate, type SlideTemplate } from './slideTemplates';
 import { Thumb } from './Thumb';
 
@@ -37,10 +37,13 @@ export function AddSlideDialog({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  // Interactive slides from the templates (a copy each, as the template made it: its code runs the same anywhere).
+  // Pages from the templates (a copy each, exactly as the template made it).
   const live = useLiveSlides(deck, true);
-  const liveCopy = (s: Slide): Slide => {
-    const { section: _s, ...rest } = structuredClone(s);
+  const own = live.filter((g) => g.id === deck.templateId);
+  const others = live.filter((g) => g.id !== deck.templateId);
+  const liveCopy = (s: Slide, client: string): Slide => {
+    // The template's own client and prices stay behind.
+    const { section: _s, fill: _f, notes: _n, ...rest } = blankPrices(renameClient(structuredClone(s), client, deck.client, deck.theme.fonts));
     return { ...rest, id: `${s.id}-${Math.random().toString(36).slice(2, 7)}`, hidden: false };
   };
 
@@ -50,6 +53,28 @@ export function AddSlideDialog({
     // Rebuilt only when the dialog opens or the look changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [deck.theme, deck.client, deck.slides.length],
+  );
+
+  const pages = (g: (typeof live)[number]) => (
+            <section key={g.id} className="tpl-group">
+              <h3>{g.id === deck.templateId ? `This deck’s template · ${g.title}` : `Pages from ${g.title}`}</h3>
+              <div className="tpl-grid">
+                {g.slides.map((s) => (
+                  <div
+                    key={s.id}
+                    role="button"
+                    tabIndex={0}
+                    className="tpl"
+                    onClick={() => onPick(liveCopy(s, g.client))}
+                    onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onPick(liveCopy(s, g.client)))}
+                  >
+                    <Thumb deck={deck} slide={s} visible={visible} number={1} width={208} />
+                    <strong>{s.label}</strong>
+                    <span>{hasWidget(s) ? 'Interactive: try it when presenting' : 'As in the template: change the words'}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
   );
 
   return (
@@ -68,6 +93,7 @@ export function AddSlideDialog({
           </button>
         </header>
         <div className="modal-body">
+          {own.map(pages)}
           {GROUPS.map((g) => {
             const items = previews.filter((p) => g.match(p.t));
             if (!items.length) return null;
@@ -96,27 +122,7 @@ export function AddSlideDialog({
               </section>
             );
           })}
-          {live.map((g) => (
-            <section key={g.id} className="tpl-group">
-              <h3>Interactive · from {g.title}</h3>
-              <div className="tpl-grid">
-                {g.slides.map((s) => (
-                  <div
-                    key={s.id}
-                    role="button"
-                    tabIndex={0}
-                    className="tpl"
-                    onClick={() => onPick(liveCopy(s))}
-                    onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onPick(liveCopy(s)))}
-                  >
-                    <Thumb deck={deck} slide={s} visible={visible} number={1} width={208} />
-                    <strong>{s.label}</strong>
-                    <span>Live: try it when presenting</span>
-                  </div>
-                ))}
-              </div>
-            </section>
-          ))}
+          {others.map(pages)}
         </div>
       </div>
     </div>

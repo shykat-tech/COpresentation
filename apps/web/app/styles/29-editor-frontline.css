@@ -193,43 +193,7 @@
   }
 }
 
-/* ---- top bar: search, download menu ---- */
-.editor .search-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 6px 0 10px;
-  border: 1px solid var(--ui-line);
-  border-radius: 8px;
-  background: rgb(var(--tint) / 0.03);
-  color: var(--ui-muted);
-  font: inherit;
-  font-size: 12.5px;
-  white-space: nowrap;
-}
-.editor .search-pill:hover {
-  border-color: var(--ui-line-strong);
-  color: var(--ui-fg);
-}
-.editor .search-pill kbd {
-  padding: 2px 5px;
-  border-radius: 4px;
-  background: rgb(var(--tint) / 0.07);
-  font: inherit;
-  font-size: 10.5px;
-}
-@container topbar (max-width: 1120px) {
-  .editor .search-pill span,
-  .editor .search-pill kbd {
-    display: none;
-  }
-  .editor .search-pill {
-    width: 32px;
-    padding: 0;
-    justify-content: center;
-  }
-}
+/* ---- top bar menus ---- */
 .dl-menu {
   position: relative;
 }

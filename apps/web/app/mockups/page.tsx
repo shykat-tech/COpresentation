@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { DEVICE_SCENES, MOCKUP_DEVICES, type DeviceScene, type MockupDevice, type MockupItem } from '@pm-deck/shared';
 import { api } from '@/lib/api';
+import { useKept } from '@/lib/deleteLater';
 import { SideNav } from '@/components/app/SideNav';
 import { useAuth } from '@/lib/auth';
 import { sampleScreen, setMockupLibrary } from '@/lib/mockups';
@@ -36,7 +37,8 @@ function MockupCard({ scene, meta, onOpen }: { scene: DeviceScene; meta: string;
 
 export default function MockupsPage() {
   const canEdit = useAuth().can('pm');
-  const [items, setItems] = useState<MockupItem[] | null>(null);
+  const [all, setItems] = useState<MockupItem[] | null>(null);
+  const items = useKept('mockup', all);
   const [error, setError] = useState<string | null>(null);
   const [device, setDevice] = useState<MockupDevice | 'all'>('all');
   const [open, setOpen] = useState<MockupItem | 'new' | null>(null);
@@ -113,13 +115,10 @@ export default function MockupsPage() {
           key={open === 'new' ? 'new' : open.id}
           mockup={open === 'new' ? null : open}
           onSaved={(m) => {
-            change([m, ...(items ?? []).filter((x) => x.id !== m.id)]);
+            change([m, ...(all ?? []).filter((x) => x.id !== m.id)]);
             setOpen(null);
           }}
-          onDeleted={(id) => {
-            change((items ?? []).filter((x) => x.id !== id));
-            setOpen(null);
-          }}
+          onDeleted={() => setOpen(null)}
           onClose={() => setOpen(null)}
         />
       )}

@@ -1,3 +1,4 @@
+import { withClientLogos } from './clientLogos';
 import { DEFAULT_SCENE, DEFAULT_TRANSITION } from './deck';
 import type {
   ContentNode,
@@ -108,7 +109,7 @@ export function settingHiding(deck: Deck, slide: Slide): { reason: string; show:
   if (slide.service === 'tech' && !s.services.includes('tech'))
     return { reason: 'Tech services are off', show: { services: [...s.services, 'tech'] } };
   if (slide.service === 'design' && !s.services.includes('design'))
-    return { reason: 'Design services are off', show: { services: [...s.services, 'design'] } };
+    return { reason: 'Creative services are off', show: { services: [...s.services, 'design'] } };
   if (slide.block === 'brandHero' && s.intro === 'off') return { reason: 'Intro is off', show: { intro: 'short' } };
   if (slide.block === 'about' && s.intro === 'off') return { reason: 'Intro is off', show: { intro: 'long' } };
   if (slide.block === 'about' && s.intro === 'short') return { reason: 'Intro is short', show: { intro: 'long' } };
@@ -272,15 +273,29 @@ export function normalizeDeck(input: Deck): Deck {
     const c = { ...s.content } as Record<string, ContentNode>;
     const emptyImg = () => ({ kind: 'image', src: '', alt: '', frame: 'none' }) as ContentNode;
     if (s.block === 'clientele') {
+      // A wall that already has pictures keeps its color setting: a black logo could vanish on a dark page in color.
+      const hasPictures = ['local', 'international'].some((key) =>
+        ((c[key] as unknown as { logo?: { src?: string } }[] | undefined) ?? []).some((item) => item?.logo?.src),
+      );
       for (const key of ['local', 'international']) {
         const list = (c[key] as ContentNode[] | undefined) ?? [];
-        c[key] = list.map((item) => (isElement(item) ? { name: item, logo: emptyImg() } : item));
+        const items = list.map((item) => (isElement(item) ? { name: item, logo: emptyImg() } : item)) as ContentNode[];
+        // Clients once set in type get their own logos, in their own colors.
+        const logos = withClientLogos(items);
+        c[key] = logos ?? items;
+        if (logos && !hasPictures) c.logoStyle = 'original';
       }
       if (!c.logoStyle) c.logoStyle = 'mono';
     }
     if (s.block === 'awards') {
       const list = (c.items as Record<string, ContentNode>[] | undefined) ?? [];
       c.items = list.map((item) => (item.image ? item : { ...item, image: emptyImg() }));
+    }
+    // The design team is the Creative team: the house template's own words for it, where nobody changed them.
+    if (s.block === 'references') {
+      if (s.label === 'Design references') s.label = 'Creative references';
+      const { eyebrow } = c;
+      if (isElement(eyebrow) && eyebrow.kind === 'text' && eyebrow.value === 'Design add-on') c.eyebrow = { ...eyebrow, value: 'Creative add-on' };
     }
     if (s.transition && !TRANSITION_KINDS.has(s.transition)) s.transition = 'fade';
     s.content = c as Slide['content'];

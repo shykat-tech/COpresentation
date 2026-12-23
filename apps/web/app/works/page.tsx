@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Plus, Search } from 'lucide-react';
 import type { WorkItem } from '@pm-deck/shared';
 import { api } from '@/lib/api';
+import { useKept } from '@/lib/deleteLater';
 import { SideNav } from '@/components/app/SideNav';
 import { useAuth } from '@/lib/auth';
 import { WorkEditor } from '@/components/works/WorkEditor';
@@ -11,7 +12,8 @@ import { WorkThumb } from '@/components/works/WorkThumb';
 
 export default function WorksPage() {
   const canEdit = useAuth().can('pm');
-  const [works, setWorks] = useState<WorkItem[] | null>(null);
+  const [all, setWorks] = useState<WorkItem[] | null>(null);
+  const works = useKept('work', all);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<WorkItem | 'new' | null>(null);
@@ -95,10 +97,7 @@ export default function WorksPage() {
             setWorks((list) => [w, ...(list ?? []).filter((x) => x.id !== w.id)]);
             setOpen(null);
           }}
-          onDeleted={(id) => {
-            setWorks((list) => list?.filter((x) => x.id !== id) ?? null);
-            setOpen(null);
-          }}
+          onDeleted={() => setOpen(null)}
           onClose={() => setOpen(null)}
         />
       )}

@@ -24,6 +24,8 @@ export interface SlideTheme {
   vars: CSSProperties;
   tone: Tone;
   accentBrand: boolean;
+  /** The page's soft glow is in the brand color. */
+  glowBrand: boolean;
   scene: SceneSettings & { colorA: string; colorB: string; background: string };
 }
 
@@ -123,6 +125,10 @@ export function slideTheme(deck: Deck, slide: Slide): SlideTheme {
   const accentBrand = slide.accent === 'brand' && !colored;
   const accent = accentBrand ? readableAccent(brand, bg) : neutralAccent;
 
+  // The soft glow over the page belongs to the background: it follows the scene's own color (brand or a gray), else the accent.
+  const own = !colored && scene.color && /^#[0-9a-f]{6}$/i.test(scene.color) ? scene.color : null;
+  const glowBrand = own?.toLowerCase() === brand.toLowerCase() ? true : own && toHsl(own)[1] < 0.12 ? false : accentBrand;
+
   // Scene colors: soft on light pages, glowing on dark pages, tonal on colored pages.
   let colorA: string;
   let colorB: string;
@@ -149,6 +155,7 @@ export function slideTheme(deck: Deck, slide: Slide): SlideTheme {
   return {
     tone,
     accentBrand,
+    glowBrand,
     vars: {
       ['--bg' as string]: bg,
       ['--fg' as string]: fg,

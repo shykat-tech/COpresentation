@@ -441,7 +441,7 @@
   background: var(--ui-raise);
   color: var(--ui-fg);
 }
-.is-commenting .editbar-slot,
+.is-commenting .topbar-tools,
 .is-commenting .ask-ai-dock {
   visibility: hidden;
 }
@@ -521,11 +521,16 @@
   gap: 14px;
 }
 .share-new {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
 }
-.share-new .field {
-  flex: 1;
+.share-new label {
+  grid-column: 1 / -1;
+  margin-bottom: -2px;
+  color: var(--ui-soft);
+  font-size: 12px;
+  font-weight: 500;
 }
 .share-list {
   display: flex;

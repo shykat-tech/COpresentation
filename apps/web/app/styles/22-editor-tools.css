@@ -435,7 +435,7 @@
     flex: none;
   }
   .stage-frame .stage {
-    width: calc(min(100cqw - 48px, calc((100cqh - 94px) * 1.7778)) * var(--zoom, 1));
+    width: calc(min(100cqw - 48px, calc((100cqh - 40px) * 1.7778)) * var(--zoom, 1));
   }
 }
 @media (max-width: 760px) {

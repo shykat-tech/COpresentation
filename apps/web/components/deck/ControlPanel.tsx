@@ -4,7 +4,7 @@ import { applyKit, useBrandKits } from '@/lib/brandKits';
 import { LineArtPanel, type ArtSelection } from './LineArtPanel';
 import { LINEART_LABELS } from './LineArt';
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Check, ChevronDown, Code2, Copy, Eye, EyeOff, ImageUp, Loader2, Pencil, Play, Plus, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, Code2, Copy, Eye, EyeOff, ImageUp, Loader2, Pencil, Play, Plus, Trash2, PanelRight } from 'lucide-react';
 import { CheckCard, FontSelect, Slider, Switch, settingId } from '@/components/controls';
 import { api } from '@/lib/api';
 import {
@@ -46,6 +46,8 @@ import {
   fontById,
   fontFamily,
   shade,
+  pageInk,
+  type SlideFill,
 } from '@pm-deck/shared';
 import { cls } from './elements';
 import { LAYOUTS, layoutOf } from './layouts';
@@ -55,7 +57,8 @@ import { SCENES, stillBackground } from './scenes';
 import { SceneCodeDialog } from './SceneCodeDialog';
 import { TRANSITIONS } from './transitions';
 import { slideTheme } from './theme';
-import { confirmDialog } from '@/lib/dialog';
+import { notify } from '@/lib/dialog';
+import { imageSrc, pickImage } from '@/lib/images';
 
 function Seg<T extends string>({
   value,
@@ -383,7 +386,7 @@ export function DeckPanel({
             return (
               <Switch
                 key={sv}
-                label={sv === 'tech' ? 'Tech' : 'Design'}
+                label={sv === 'tech' ? 'Tech' : 'Creative'}
                 hint={sv === 'tech' ? 'Web, apps, e-commerce' : 'Brand, art direction'}
                 checked={on}
                 disabled={last}
@@ -415,10 +418,11 @@ export function SlidePanel({
   shown,
   onSetShown,
   onSlide,
-  onAllSlides,
+  onBackgroundOnAll,
   onDeck,
   onDuplicate,
   onDelete,
+  onUndo,
   onPreview,
   onSettings,
   onClose,
@@ -427,7 +431,7 @@ export function SlidePanel({
 }: {
   /** Where the canvas's selection puts its settings ("Selected", drawn by EditBar through a portal). */
   selSlot?: (el: HTMLElement | null) => void;
-  /** Close the panel: shown where it floats over the canvas and the top bar (below 1100px). */
+  /** Hide the panel (its own toggle, in the header; the tab on the canvas's right edge brings it back). */
   onClose?: () => void;
   /** The line drawing selected on the canvas: its options show at the top. */
   art?: ArtSelection | null;
@@ -441,11 +445,14 @@ export function SlidePanel({
   shown: boolean;
   onSetShown: (shown: boolean) => void;
   onSlide: (patch: Partial<Slide>) => void;
-  onAllSlides: (patch: Partial<Slide>) => void;
+  /** Put this slide's background on every slide, whatever its type. */
+  onBackgroundOnAll: () => void;
   /** Change the deck as a whole (custom scenes live on the deck theme). */
   onDeck?: (change: (d: Deck) => Deck) => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  /** Offer a 10-second undo for something removed here. */
+  onUndo?: (text: string, undo: () => void) => void;
   onPreview?: () => void;
 }) {
   const gate = settingHiding(deck, slide);
@@ -467,9 +474,10 @@ export function SlidePanel({
       };
     });
   /** Take a custom scene out of the deck; slides that used it go back to the default scene. */
-  const removeScene = async (id: string) => {
-    const users = deck.slides.filter((x) => x.scene?.preset === 'custom' && x.scene.custom === id).length;
-    if (users > 1 && !(await confirmDialog({ title: 'Remove this scene?', message: `${users} slides use it. They go back to Aurora.`, confirmLabel: 'Remove scene' }))) return;
+  const removeScene = (id: string) => {
+    const scene = deck.theme.scenes?.find((x) => x.id === id);
+    if (!scene) return;
+    const users = new Map(deck.slides.filter((x) => x.scene?.preset === 'custom' && x.scene.custom === id).map((x) => [x.id, x.scene]));
     onDeck?.((d) => ({
       ...d,
       theme: { ...d.theme, scenes: (d.theme.scenes ?? []).filter((x) => x.id !== id) },
@@ -479,14 +487,27 @@ export function SlidePanel({
         return { ...x, scene: { ...rest, preset: DEFAULT_SCENE.preset } };
       }),
     }));
+    onUndo?.(`Removed the scene “${scene.name}”`, () =>
+      onDeck?.((d) => ({
+        ...d,
+        theme: { ...d.theme, scenes: [...(d.theme.scenes ?? []).filter((x) => x.id !== id), scene] },
+        // The slides that used it, unless they got another scene since.
+        slides: d.slides.map((x) => (users.has(x.id) && x.scene?.preset === DEFAULT_SCENE.preset ? { ...x, scene: users.get(x.id) ?? x.scene } : x)),
+      })),
+    );
   };
   const immersive = resolveLayer(deck, s) === 'immersive';
   const sceneColor = !s.scene.color ? 'auto' : s.scene.color === deck.theme.brand.primary ? 'brand' : 'custom';
   const deckTransition = TRANSITIONS.find((t) => t.value === (deck.theme.transition ?? DEFAULT_TRANSITION).kind)?.label;
   return (
     <aside className="panel panel-right panel-blocks inspector" aria-label="Slide settings">
-      <section className="psec is-static" aria-label="This slide">
+      <section className="psec is-static slide-head" aria-label="This slide">
         <header className="psec-head">
+          {onClose && (
+            <button type="button" className="icon-btn panel-hide" onClick={onClose} title="Hide slide settings" aria-label="Hide slide settings">
+              <PanelRight size={16} />
+            </button>
+          )}
           <span className="psec-title">
             <b>
               Slide {!shown && <em className="tag-hidden">Hidden</em>}
@@ -512,11 +533,6 @@ export function SlidePanel({
             <button type="button" className="icon-btn danger" onClick={onDelete} title="Delete slide" aria-label="Delete slide">
               <Trash2 size={16} />
             </button>
-            {onClose && (
-              <button type="button" className="icon-btn panel-close" onClick={onClose} title="Hide slide settings" aria-label="Hide slide settings">
-                <X size={16} />
-              </button>
-            )}
           </span>
         </header>
         <div className="psec-body">
@@ -576,6 +592,7 @@ export function SlidePanel({
       )}
 
       <>
+          {deck.template && <NewDeckRole slide={s} onSlide={onSlide} />}
           <section className="psec is-static insp-sec" data-section="appearance">
             <h4 className="insp-title">Appearance</h4>
             <InlineRow label="Theme" hint="Text and cards switch color to keep contrast.">
@@ -687,6 +704,7 @@ export function SlidePanel({
 
         <section className="psec is-static insp-sec" data-section="background">
           <h4 className="insp-title">Background</h4>
+          <PagePicture slide={s} onSlide={onSlide} />
           {!immersive && (
             <div className="insp-note">
               <span>Scenes show on Immersive slides. This one is {LAYER_LABEL[resolveLayer(deck, s)]}.</span>
@@ -804,11 +822,93 @@ export function SlidePanel({
               Center the scene
             </button>
           )}
-          <button type="button" className="tool-btn wide quiet" onClick={() => onAllSlides({ scene: s.scene })}>
+          <button type="button" className="tool-btn wide quiet" onClick={onBackgroundOnAll} title="Every slide of the deck, whatever its type: scene, page color and page picture. Texts stay.">
             Use this background on all slides
           </button>
         </section>
     </aside>
+  );
+}
+
+/** A picture behind the whole slide, over its page color: add, replace, fade, switch off. */
+function PagePicture({ slide, onSlide }: { slide: Slide; onSlide: (patch: Partial<Slide>) => void }) {
+  const [busy, setBusy] = useState(false);
+  const bg = slide.bg?.src ? slide.bg : null;
+  const pick = async () => {
+    const file = await pickImage();
+    if (!file) return;
+    setBusy(true);
+    try {
+      // The grain belongs to the template's own picture.
+      onSlide({ bg: { src: await imageSrc(file), opacity: 1, tone: bg?.tone } });
+    } catch {
+      void notify({ title: 'Could not use that picture', message: 'The file could not be read. Try another one.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <InlineRow label="Page picture" hint="A picture behind the whole slide, over its page color.">
+        {bg ? (
+          <div className="page-pic">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={bg.src} alt="" className={cls(bg.hidden && 'is-off')} />
+            <button type="button" className="tool-btn" onClick={() => void pick()} disabled={busy}>
+              {busy ? <Loader2 size={13} className="spin" /> : <ImageUp size={13} />} Replace
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              title={bg.hidden ? 'Show the picture' : 'Hide the picture'}
+              aria-label={bg.hidden ? 'Show the picture' : 'Hide the picture'}
+              onClick={() => onSlide({ bg: { ...bg, hidden: !bg.hidden || undefined, tone: bg.hidden ? bg.tone : (pageInk(slide) ?? bg.tone) } })}
+            >
+              {bg.hidden ? <EyeOff size={14} /> : <Eye size={14} />}
+            </button>
+            <button type="button" className="icon-btn" title="Remove the picture" aria-label="Remove the picture" onClick={() => onSlide({ bg: undefined })}>
+              <Trash2 size={14} />
+            </button>
+          </div>
+        ) : (
+          <button type="button" className="tool-btn" onClick={() => void pick()} disabled={busy}>
+            {busy ? <Loader2 size={13} className="spin" /> : <ImageUp size={13} />} Add a picture
+          </button>
+        )}
+      </InlineRow>
+      {bg && !bg.hidden && (
+        <Slider label="Picture opacity" value={bg.opacity ?? 1} max={1} def={1} unit="percent" onChange={(opacity) => onSlide({ bg: { ...bg, opacity } })} />
+      )}
+    </>
+  );
+}
+
+/** Templates: what the deck builder does with this page in a new deck. */
+function NewDeckRole({ slide, onSlide }: { slide: Slide; onSlide: (patch: Partial<Slide>) => void }) {
+  if (!slide.fixed) return null;
+  const mode = slide.fill?.mode ?? 'write';
+  return (
+    <section className="psec is-static insp-sec" data-section="new-deck">
+      <h4 className="insp-title">In new decks</h4>
+      <InlineRow label="This page" hint="What happens to it when someone makes a deck from this template.">
+        <select className="field select" value={mode} onChange={(e) => onSlide({ fill: { ...slide.fill, mode: e.target.value as SlideFill['mode'] } })}>
+          <option value="write">Claude writes it</option>
+          <option value="keep">Stays as it is</option>
+          <option value="references">Shows references</option>
+        </select>
+      </InlineRow>
+      {mode === 'write' && (
+        <textarea
+          key={slide.id}
+          className="field"
+          rows={3}
+          defaultValue={slide.fill?.guide ?? ''}
+          placeholder="What this page is for, e.g. “The three audiences: what each asks and where they land”"
+          aria-label="What Claude writes here"
+          onBlur={(e) => e.target.value !== (slide.fill?.guide ?? '') && onSlide({ fill: { mode, guide: e.target.value.trim() || undefined } })}
+        />
+      )}
+    </section>
   );
 }
 

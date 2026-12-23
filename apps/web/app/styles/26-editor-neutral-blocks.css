@@ -66,19 +66,6 @@
 [data-theme='light'] .editor .present-btn:hover {
   filter: brightness(0.85);
 }
-@container topbar (max-width: 1120px) {
-  .topbar .bar-btn span {
-    display: none;
-  }
-  .topbar .bar-btn {
-    padding: 0 9px;
-  }
-}
-@container topbar (max-width: 900px) {
-  .topbar .topbar-title > span {
-    display: none;
-  }
-}
 
 /* ---- the canvas: a sunken well ---- */
 
@@ -259,22 +246,6 @@
   animation: none;
 }
 
-/* ---- edit bar fold: the tools that don't fit sit behind “More tools” (EditBar `fit`) ---- */
-.editbar-fold {
-  display: none;
-}
-.editor .editbar.is-folded .editbar-fold {
-  display: inline-grid;
-  place-items: center;
-}
-.editor .editbar:not(.is-unfolded) [data-over] {
-  display: none !important;
-}
-.editor .editbar.is-folded.is-unfolded,
-.editor .editbar.is-folded.is-unfolded .editbar-controls {
-  flex-wrap: wrap;
-}
-
 /* ---- editing: no browser text highlighting on the slide (only inside the text being typed); drag-select box ---- */
 .slide.is-editing {
   -webkit-user-select: none;
@@ -313,11 +284,6 @@
 .editbar .insert-pop[open] > summary.tool-btn {
   background: var(--ui-focus);
   filter: brightness(1.12);
-}
-.editor .editbar.is-tidy:not(.is-compact) .insert-pop > summary.tool-btn {
-  font-size: 13px;
-  gap: 6px;
-  padding: 0 11px;
 }
 
 /* ---------- Effects pop-up: sections, shadow tiles with a live sample ---------- */

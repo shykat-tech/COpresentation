@@ -27,6 +27,7 @@ import {
   ResearchDepth,
   sampleDeck,
   applyTemplate,
+  isPageTemplate,
   withLibraryClients,
   ServiceLine,
   SiteInspection,
@@ -41,6 +42,7 @@ import { FillRules, mergeView, toView } from './fill';
 import type { ActorRef } from '../common/actor';
 import { claudeError } from '../ai/claude-errors';
 import { briefSource } from './brief-files';
+import { fillPageReferences, hasDemo, isRewritable, isWritten, joinPages, pageDeck, planDemos, writePage, type DemoPlan } from './pages';
 
 const DEPTH: Record<ResearchDepth, { searches: number; label: string; effort: 'medium' | 'high' }> = {
   quick: { searches: 0, label: 'Quick', effort: 'medium' },
@@ -167,6 +169,15 @@ const STRATEGY_SCHEMA = {
     pages: { type: 'array', items: { type: 'string' } },
   },
 };
+
+/** A deck about to be written: which of its slides Claude writes, and the design to put on after (none for page templates). */
+interface Draft {
+  deck: Deck;
+  tpl: Deck | null;
+  specs: typeof SLIDE_SPECS;
+  /** Finished template pages whose words are rewritten. */
+  pages: Slide[];
+}
 
 const JOB_TTL_MS = 2 * 60 * 60 * 1000;
 const PARALLEL_SLIDES = 4;
@@ -456,36 +467,143 @@ summary = what the file is, at most 10 words, e.g. "Website requirements form, f
     };
   }
 
-  startGenerate(body: { input: BuilderInput; research?: ClientResearch | null }, actor: ActorRef): BuildJob {
+  /** Where a new draft starts: a page template's own pages, or the sample deck (then dressed in the template's design). */
+  private async draftFrom(input: BuilderInput, actor: ActorRef): Promise<Draft> {
+    const base = templateDeck(input, actor);
+    const tpl = input.templateId && input.design !== 'ai' ? await this.decks.getTemplate(input.templateId).catch(() => null) : null;
+    const pages = !!tpl && isPageTemplate(tpl);
+    const deck = pages ? pageDeck(tpl, base, input) : base;
+    return {
+      deck,
+      tpl: pages ? null : tpl,
+      specs: SLIDE_SPECS.filter((s) => deck.slides.some((sl) => sl.id === s.id && !sl.fixed)),
+      // Hidden ones too: switched on later, they mustn't speak about another client.
+      pages: deck.slides.filter(isWritten),
+    };
+  }
+
+  /** The job steps of a draft's slides, in deck order. */
+  private slideSteps({ deck, specs, pages }: Pick<Draft, 'deck' | 'specs' | 'pages'>): Omit<JobStep, 'status'>[] {
+    const written = new Set([...specs.map((s) => s.id), ...pages.map((s) => s.id)]);
+    return [
+      ...(pages.some(hasDemo) ? [{ key: 'demos', label: 'Choosing the interactive demos' }] : []),
+      ...deck.slides.filter((s) => written.has(s.id)).map((s) => ({ key: s.id, label: s.label })),
+    ];
+  }
+
+  private planPitch(context: string, wishes?: string): Promise<Strategy> {
+    return this.ai.json<Strategy>({
+      system: `${VOICE}
+You plan a ${wishes ? 'new draft of a ' : ''}pitch deck for a prospective client: the project, our positioning and what we recommend building.
+Use the brief first, then the research. Don't invent facts about the client. Never mention prices or amounts.${
+        wishes ? `\n\n## PM's preferences for this draft\n${wishes}` : ''
+      }`,
+      content: [
+        { type: 'text', text: context },
+        { type: 'text', text: 'Plan the pitch.' },
+      ],
+      schema: STRATEGY_SCHEMA,
+      effort: 'high',
+    });
+  }
+
+  /** Writes a draft's slides and pages and picks its references. A slide that fails is hidden: it still has another client's words. */
+  private async writeDraft(job: BuildJob, draft: Draft, input: BuilderInput, context: string, strategyText: string, again?: string): Promise<Slide[]> {
+    const { deck, specs, pages } = draft;
+    const slides = new Map(deck.slides.map((s) => [s.id, s]));
+    const demos = pages.some(hasDemo)
+      ? await this.step(job, 'demos', () => planDemos(this.ai, pages, `${context}\n\n${strategyText}`)).catch(() => {
+          const s = job.steps.find((x) => x.key === 'demos')!;
+          s.detail = 'The template’s demos are used with new words';
+          return new Map<string, DemoPlan>();
+        })
+      : new Map<string, DemoPlan>();
+    const brief = { voice: again ? `${VOICE}\n\n## PM's preferences\n${again}` : VOICE, context: `${context}\n\n${strategyText}`, client: input.client.name };
+    const jobs = [
+      ...specs.map((spec) => ({ id: spec.id, run: () => this.writeSlide(slides.get(spec.id)!, spec, input, context, strategyText) })),
+      ...pages.map((p) => ({
+        id: p.id,
+        run: async () => {
+          const out = await writePage(this.ai, deck, p, brief, demos.get(p.id));
+          if (out.warning) job.steps.find((x) => x.key === p.id)!.detail = out.warning;
+          return out.slide;
+        },
+      })),
+    ];
+    await runLimited(jobs, PARALLEL_SLIDES, ({ id, run }) =>
+      this.step(job, id, async () => {
+        try {
+          slides.set(id, await run());
+        } catch (err) {
+          // Never leave another client's text in this deck: hide the slide instead.
+          slides.set(id, { ...slides.get(id)!, hidden: true });
+          const s = job.steps.find((x) => x.key === id)!;
+          s.status = 'failed';
+          s.detail = `Hidden in the deck: ${(err as Error).message}`;
+        }
+      }),
+    );
+    joinPages(deck.slides, slides);
+    if (jobs.length && jobs.every((j) => slides.get(j.id)?.hidden)) throw new BadRequestException('Claude could not write any slide. Try again in a moment.');
+
+    await this.step(job, 'refs', async () => {
+      // A library that can't be reached costs the references, never the written deck.
+      const picked = new Map<ServiceLine, ReferenceItem[]>();
+      const pick = async (service: ServiceLine) => {
+        if (!picked.has(service))
+          picked.set(
+            service,
+            await this.pickReferences(input, service).catch((err: Error) => {
+              this.log.warn(`No references for ${input.client.name}: ${err.message}`);
+              job.steps.find((x) => x.key === 'refs')!.detail = 'The library could not be reached: the reference slides are hidden';
+              return [];
+            }),
+          );
+        return picked.get(service)!;
+      };
+      for (const id of ['s-refs-tech', 's-refs-design']) {
+        const slide = slides.get(id);
+        if (!slide) continue;
+        slides.set(id, this.fillReferences(slide, input, await pick(slide.service === 'design' ? 'design' : 'tech')));
+      }
+      // No references at all: hide the section divider too.
+      const div = slides.get('s-div-3');
+      if (div && ['s-refs-tech', 's-refs-design'].every((id) => slides.get(id)?.hidden)) {
+        slides.set('s-div-3', { ...div, hidden: true });
+      }
+      if (deck.slides.some((s) => s.fixed && s.fill?.mode === 'references')) {
+        const items = await pick(input.services.includes('tech') ? 'tech' : 'design');
+        for (const s of fillPageReferences([...slides.values()], items)) slides.set(s.id, s);
+      }
+    });
+    return deck.slides.map((s) => slides.get(s.id) ?? s);
+  }
+
+  /** The template's design, and our clients from the logo library, on a freshly written deck. */
+  private async dress(deck: Deck, tpl: Deck | null, input: BuilderInput): Promise<Deck> {
+    const next = tpl ? applyTemplate(deck, tpl) : deck;
+    // The prospect's industry first (none in the library: the template's list).
+    const library = await this.logos.list().catch(() => []);
+    return withLibraryClients(next, library, input.client.industry ?? '');
+  }
+
+  async startGenerate(body: { input: BuilderInput; research?: ClientResearch | null }, actor: ActorRef): Promise<BuildJob> {
     this.requireAi();
     const input = cleanInput(body?.input);
     const aiDesign = input.design === 'ai';
     const research = body?.research ?? undefined;
-    const template = templateDeck(input, actor);
-    const specs = SLIDE_SPECS.filter((s) => template.slides.some((sl) => sl.id === s.id));
+    const draft = await this.draftFrom(input, actor);
     const steps = [
       { key: 'strategy', label: 'Planning the pitch' },
       ...(aiDesign ? [{ key: 'design', label: 'Designing the look' }] : []),
-      ...specs.map((s) => ({ key: s.id, label: template.slides.find((sl) => sl.id === s.id)!.label })),
+      ...this.slideSteps(draft),
       { key: 'refs', label: 'Picking references from the library' },
       { key: 'save', label: 'Saving the deck' },
     ];
 
     return this.startJob('generate', steps, async (job) => {
       const context = buildContext(input, research);
-      const strategy = await this.step(job, 'strategy', () =>
-        this.ai.json<Strategy>({
-          system: `${VOICE}
-You plan a pitch deck for a prospective client: the project, our positioning and what we recommend building.
-Use the brief first, then the research. Don't invent facts about the client. Never mention prices or amounts.`,
-          content: [
-            { type: 'text', text: context },
-            { type: 'text', text: 'Plan the pitch.' },
-          ],
-          schema: STRATEGY_SCHEMA,
-          effort: 'high',
-        }),
-      );
+      const strategy = await this.step(job, 'strategy', () => this.planPitch(context));
       const strategyText = `## Pitch plan\n${JSON.stringify(strategy, null, 2)}`;
 
       // No template: Claude designs the look for this client, while the slides are written.
@@ -497,40 +615,13 @@ Use the brief first, then the research. Don't invent facts about the client. Nev
           })
         : Promise.resolve(null);
 
-      const slides = new Map(template.slides.map((s) => [s.id, s]));
-      await runLimited(specs, PARALLEL_SLIDES, (spec) =>
-        this.step(job, spec.id, async () => {
-          const slide = slides.get(spec.id)!;
-          try {
-            slides.set(spec.id, await this.writeSlide(slide, spec, input, context, strategyText));
-          } catch (err) {
-            // Never leave another client's text in this deck: hide the slide instead.
-            slides.set(spec.id, { ...slide, hidden: true });
-            const s = job.steps.find((x) => x.key === spec.id)!;
-            s.status = 'failed';
-            s.detail = `Hidden in the deck: ${(err as Error).message}`;
-          }
-        }),
-      );
-
-      await this.step(job, 'refs', async () => {
-        for (const id of ['s-refs-tech', 's-refs-design']) {
-          const slide = slides.get(id);
-          if (!slide) continue;
-          slides.set(id, await this.fillReferences(slide, input));
-        }
-        // No references at all: hide the section divider too.
-        const div = slides.get('s-div-3');
-        if (div && ['s-refs-tech', 's-refs-design'].every((id) => slides.get(id)?.hidden)) {
-          slides.set('s-div-3', { ...div, hidden: true });
-        }
-      });
+      const slides = await this.writeDraft(job, draft, input, context, strategyText);
 
       const deck = await this.step(job, 'save', async () => {
-        let draft: Deck = {
-          ...template,
+        let next: Deck = {
+          ...draft.deck,
           title: strategy.title?.trim() || `${input.client.name} · ${strategy.projectType || 'Proposal'}`,
-          slides: template.slides.map((s) => slides.get(s.id) ?? s),
+          slides,
           research,
           brief:
             [
@@ -541,16 +632,10 @@ Use the brief first, then the research. Don't invent facts about the client. Nev
               .filter(Boolean)
               .join('\n\n') || undefined,
         };
-        // The chosen template's design (the words above stay); the client's brand color stays the deck's.
-        // A template deleted meanwhile: the house look, rather than losing the generated deck.
-        const tpl = input.templateId ? await this.decks.getTemplate(input.templateId).catch(() => null) : null;
-        if (tpl) draft = applyTemplate(draft, tpl);
+        next = await this.dress(next, draft.tpl, input);
         const look = await design;
-        if (look) draft = applyTemplateDesign(draft, look);
-        // Our clients from the logo library, the prospect's industry first (none in the library: the template's list).
-        const library = await this.logos.list().catch(() => []);
-        draft = withLibraryClients(draft, library, input.client.industry ?? '');
-        return this.decks.create(draft, actor, 'builder');
+        if (look) next = applyTemplateDesign(next, look);
+        return this.decks.create(next, actor, 'builder');
       });
       job.deckId = deck.id;
     });
@@ -559,6 +644,7 @@ Use the brief first, then the research. Don't invent facts about the client. Nev
   /**
    * Generate a deck again with the PM's preferences: keeps the current state as a version, rewrites the
    * client-specific slides (tone, instructions) when asked, applies the look, and saves the deck in place.
+   * With `templateId` the deck is written anew in that template instead.
    */
   async startRegenerate(deckId: string, prefs: RegeneratePrefs, actor: ActorRef, admin: boolean): Promise<BuildJob> {
     if (prefs.rewrite) this.requireAi();
@@ -572,6 +658,11 @@ Use the brief first, then the research. Don't invent facts about the client. Nev
       brief: deck.brief ?? '',
       notes: '',
     };
+    const tone = REGEN_TONES.find((t) => t.id === prefs.tone);
+    const asked = [tone && `Tone of voice: ${tone.prompt}`, prefs.instructions && `Instructions: ${prefs.instructions}`].filter(Boolean).join('\n');
+    const wishes = asked || 'No particular wishes: write a fresh, better version.';
+    if (prefs.rewrite && prefs.templateId) return this.rewriteInTemplate(deck, { ...input, templateId: prefs.templateId }, asked, actor, admin);
+
     // A budget with the PM's prices in it is theirs: never rewrite it (that would clear the costs).
     const priced = (s: Slide) =>
       s.block === 'budget' &&
@@ -582,63 +673,51 @@ Use the brief first, then the research. Don't invent facts about the client. Nev
     const specs = prefs.rewrite
       ? SLIDE_SPECS.filter((spec) => {
           const s = deck.slides.find((sl) => sl.id === spec.id);
-          return s && !s.hidden && !priced(s);
+          return s && !s.fixed && !s.hidden && !priced(s);
         })
       : [];
-    if (prefs.rewrite && !specs.length) {
+    const pages = prefs.rewrite ? deck.slides.filter(isRewritable) : [];
+    if (prefs.rewrite && !specs.length && !pages.length) {
       throw new BadRequestException('This deck has none of the generated slides left to rewrite.');
     }
     const look = hasRegenLook(prefs);
     const steps = [
       { key: 'version', label: 'Keeping the current version' },
-      ...(specs.length ? [{ key: 'strategy', label: 'Planning the new draft' }] : []),
-      ...specs.map((s) => ({ key: s.id, label: deck.slides.find((sl) => sl.id === s.id)!.label })),
+      ...(specs.length || pages.length ? [{ key: 'strategy', label: 'Planning the new draft' }] : []),
+      ...this.slideSteps({ deck, specs, pages }).filter((s) => s.key !== 'demos'),
       ...(look ? [{ key: 'look', label: 'Applying colors and style' }] : []),
       { key: 'save', label: 'Saving the deck' },
     ];
-    const tone = REGEN_TONES.find((t) => t.id === prefs.tone);
-    const wishes =
-      [tone && `Tone of voice: ${tone.prompt}`, prefs.instructions && `Instructions: ${prefs.instructions}`]
-        .filter(Boolean)
-        .join('\n') || 'No particular wishes: write a fresh, better version.';
 
     return this.startJob('regenerate', steps, async (job) => {
       job.deckId = deckId;
       await this.step(job, 'version', () => this.decks.saveVersion(deckId, 'Before generating again', actor));
 
-      const written = new Map<string, Content>();
-      if (specs.length) {
+      const written = new Map<string, Slide>();
+      if (specs.length || pages.length) {
         const context = buildContext(input, deck.research);
-        const strategy = await this.step(job, 'strategy', () =>
-          this.ai.json<Strategy>({
-            system: `${VOICE}
-You plan a new draft of a pitch deck for a prospective client: the project, our positioning and what we recommend building.
-Use the brief first, then the research. Don't invent facts about the client. Never mention prices or amounts.
-
-## PM's preferences for this draft
-${wishes}`,
-            content: [
-              { type: 'text', text: context },
-              { type: 'text', text: 'Plan the pitch.' },
-            ],
-            schema: STRATEGY_SCHEMA,
-            effort: 'high',
-          }),
-        );
+        const strategy = await this.step(job, 'strategy', () => this.planPitch(context, wishes));
         const strategyText = `## Pitch plan\n${JSON.stringify(strategy, null, 2)}`;
-        await runLimited(specs, PARALLEL_SLIDES, (spec) =>
-          this.step(job, spec.id, async () => {
-            const slide = deck.slides.find((s) => s.id === spec.id)!;
+        const brief = { voice: VOICE, context: `${context}\n\n${strategyText}`, client: input.client.name, again: wishes };
+        const jobs = [
+          ...specs.map((spec) => ({
+            id: spec.id,
+            run: () => this.writeSlide(deck.slides.find((s) => s.id === spec.id)!, spec, input, context, strategyText, wishes),
+          })),
+          ...pages.map((p) => ({ id: p.id, run: async () => (await writePage(this.ai, deck, p, brief)).slide })),
+        ];
+        await runLimited(jobs, PARALLEL_SLIDES, ({ id, run }) =>
+          this.step(job, id, async () => {
             try {
-              const out = await this.writeSlide(slide, spec, input, context, strategyText, wishes);
-              written.set(spec.id, out.content);
+              written.set(id, await run());
             } catch (err) {
-              const s = job.steps.find((x) => x.key === spec.id)!;
+              const s = job.steps.find((x) => x.key === id)!;
               s.status = 'failed';
               s.detail = `Kept as it was: ${(err as Error).message}`;
             }
           }),
         );
+        joinPages(deck.slides, written);
         if (!written.size) throw new BadRequestException('Claude could not rewrite any slide. Nothing was changed.');
       }
 
@@ -646,10 +725,44 @@ ${wishes}`,
       const latest = await this.decks.get(deckId);
       let next: Deck = {
         ...latest,
-        slides: latest.slides.map((s) => (written.has(s.id) ? { ...s, content: written.get(s.id)! } : s)),
+        slides: latest.slides.map((s) => {
+          const w = written.get(s.id);
+          return w ? { ...s, content: w.content, ...(s.fixed && !s.notes && w.notes ? { notes: w.notes } : {}) } : s;
+        }),
       };
       if (look) next = await this.step(job, 'look', async () => applyRegenLook(next, prefs));
       await this.step(job, 'save', () => this.decks.save(deckId, next, actor, admin));
+    });
+  }
+
+  /** The same client and brief, written into another template's slides; the deck as it was stays as a version. */
+  private async rewriteInTemplate(deck: Deck, input: BuilderInput, wishes: string, actor: ActorRef, admin: boolean): Promise<BuildJob> {
+    const tpl = await this.decks.getTemplate(input.templateId!);
+    const draft = await this.draftFrom(input, actor);
+    const steps = [
+      { key: 'version', label: 'Keeping the current version' },
+      { key: 'strategy', label: 'Planning the pitch' },
+      ...this.slideSteps(draft),
+      { key: 'refs', label: 'Picking references from the library' },
+      { key: 'save', label: 'Saving the deck' },
+    ];
+    // What the deck says now is the best source there is: it may have been edited since the brief.
+    const now = deck.slides
+      .filter((s) => !s.hidden)
+      .map((s) => `### ${s.label}\n${slideText(s.content)}`)
+      .join('\n\n')
+      .slice(0, 24000);
+    return this.startJob('regenerate', steps, async (job) => {
+      job.deckId = deck.id;
+      await this.step(job, 'version', () => this.decks.saveVersion(deck.id, `Before writing it in “${tpl.title}”`.slice(0, 80), actor));
+      const context = `${buildContext(input, deck.research)}\n\n## The deck so far (same client: keep its facts, recommendation and wording where it fits)\n${now}`;
+      const strategy = await this.step(job, 'strategy', () => this.planPitch(context, wishes || 'Keep the pitch the deck makes now.'));
+      const slides = await this.writeDraft(job, draft, input, context, `## Pitch plan\n${JSON.stringify(strategy, null, 2)}`, wishes || undefined);
+      await this.step(job, 'save', async () => {
+        const latest = await this.decks.get(deck.id);
+        const next = await this.dress({ ...latest, theme: draft.deck.theme, templateId: tpl.id, slides }, draft.tpl, input);
+        return this.decks.save(deck.id, next, actor, admin);
+      });
     });
   }
 
@@ -706,17 +819,19 @@ ${JSON.stringify(fill.view, null, 2)}`,
     return { ...slide, content };
   }
 
-  /** Top-rated library references for the client's industry: 3 primary, then secondary and tertiary. */
-  private async fillReferences(slide: Slide, input: BuilderInput): Promise<Slide> {
-    const service: ServiceLine = slide.service === 'design' ? 'design' : 'tech';
+  /** Top-rated library references for the client's industry (any industry when it has too few). */
+  private async pickReferences(input: BuilderInput, service: ServiceLine): Promise<ReferenceItem[]> {
     const usable = (list: ReferenceItem[]) => list.filter((r) => r.shotStatus === 'ready' && r.sectionUrl);
     let items = input.client.industry ? usable(await this.refs.list({ industry: input.client.industry, service })) : [];
     if (items.length < 3) {
       const more = usable(await this.refs.list({ service })).filter((r) => !items.some((i) => i.id === r.id));
       items = [...items, ...more];
     }
-    items.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.createdAt.localeCompare(a.createdAt));
-    const picked = items.slice(0, 9);
+    return items.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.createdAt.localeCompare(a.createdAt)).slice(0, 9);
+  }
+
+  /** The references slide: 3 primary, then secondary and tertiary. */
+  private fillReferences(slide: Slide, input: BuilderInput, picked: ReferenceItem[]): Slide {
     const refs: ContentNode[] = picked.map((item, i) =>
       refContent(item, i < 3 ? 'primary' : i < 6 ? 'secondary' : 'tertiary'),
     );
@@ -841,7 +956,7 @@ function buildContext(input: BuilderInput, research?: ClientResearch): string {
   const parts = [
     `## Client\nName: ${input.client.name}\nIndustry: ${input.client.industry || 'unknown'}\nWebsite: ${
       input.client.website || 'none'
-    }\nRelationship with COdesign: ${input.relationship}\nServices in this pitch: ${input.services.join(', ')}`,
+    }\nRelationship with COdesign: ${input.relationship}\nServices in this pitch: ${input.services.map((x) => (x === 'design' ? 'creative (brand, UX and UI design)' : x)).join(', ')}`,
   ];
   if (input.brief) parts.push(`## Brief from the client\n${input.brief}`);
   if (input.notes) parts.push(`## PM notes\n${input.notes}`);

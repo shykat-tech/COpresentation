@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReferenceItem } from '@pm-deck/shared';
 import { api, type ReferenceFacets, type ReferenceFilters } from '@/lib/api';
+import { useKept } from '@/lib/deleteLater';
 
 /** Library items for the given filters; refreshes while any screenshot is still being taken. */
 export function useReferences(filters: ReferenceFilters) {
-  const [items, setItems] = useState<ReferenceItem[] | null>(null);
+  const [all, setItems] = useState<ReferenceItem[] | null>(null);
+  const items = useKept('reference', all);
   const [facets, setFacets] = useState<ReferenceFacets | null>(null);
   const [error, setError] = useState<string | null>(null);
   const key = JSON.stringify(filters);
@@ -53,7 +55,6 @@ export function useReferences(filters: ReferenceFilters) {
     },
     [loadFacets],
   );
-  const drop = useCallback((id: string) => setItems((list) => list?.filter((i) => i.id !== id) ?? null), []);
 
-  return { items, facets, error, reload: load, replace, drop };
+  return { items, facets, error, reload: load, replace };
 }

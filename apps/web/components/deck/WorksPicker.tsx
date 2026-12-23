@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ExternalLink, Search } from 'lucide-react';
 import { workInsertIndex, workSlides, type Deck, type Slide, type WorkItem } from '@pm-deck/shared';
 import { api } from '@/lib/api';
+import { useKept } from '@/lib/deleteLater';
 import { WorkThumb } from '@/components/works/WorkThumb';
 import { cls } from './elements';
 
@@ -28,7 +29,8 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (on: boolean) 
  * cover and gallery slides after the other case studies; off removes them.
  */
 export function WorksPicker({ deck, onDeck, onGoTo }: { deck: Deck; onDeck: (next: Deck) => void; onGoTo?: (id: string) => void }) {
-  const [works, setWorks] = useState<WorkItem[] | null>(null);
+  const [all, setWorks] = useState<WorkItem[] | null>(null);
+  const works = useKept('work', all);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState('');
 

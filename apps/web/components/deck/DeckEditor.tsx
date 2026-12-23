@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { PanelRight } from 'lucide-react';
 import { DEFAULT_TRANSITION, blankSlide, canEditTemplate, slideSteps, stripDecor, visibleSlides, withDecor, type Slide } from '@pm-deck/shared';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme';
@@ -36,6 +37,10 @@ import { SpeakerNotes } from './editor/SpeakerNotes';
 import { StageNav, ZoomControl } from './editor/CanvasControls';
 import { useSimilarOffer } from './editor/useSimilarOffer';
 import { SimilarBar } from './editor/SimilarBar';
+import { useDeckUndo } from './editor/useDeckUndo';
+import { useDeckAi } from './editor/useDeckAi';
+import { DeckBar } from './editor/DeckBar';
+import { BulkBar } from './editor/BulkBar';
 
 /**
  * The deck editor: deck rail + drawer, top bar, canvas (the open slide), filmstrip, slide inspector, and the dialogs
@@ -57,7 +62,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
   /** Phones get the slides as previews to check and present (PhoneDeck): the canvas needs ≥ 720px. */
   const phone = usePhone();
   const { zoom, setZoom, zoomTo, zoomStep, scrollRef } = useCanvasZoom();
-  const [theme, setTheme] = useTheme();
+  const [, setTheme] = useTheme();
 
   const [notesOpen, setNotesOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
@@ -71,6 +76,8 @@ export function DeckEditor({ deckId }: { deckId: string }) {
   const [regenOpen, setRegenOpen] = useState(false);
   /** The right panel's slot for the selection's settings (EditBar portals them there). */
   const [selSlot, setSelSlot] = useState<HTMLElement | null>(null);
+  /** The middle of the top bar: the open slide's tools (Insert, layers, undo…) go there. */
+  const [toolSlot, setToolSlot] = useState<HTMLElement | null>(null);
   const comments = useComments(deckId, commentsOn);
   const openComments = (comments.items ?? []).filter((c) => !c.parentId && !c.resolved).length;
   const [adding, setAdding] = useState(false);
@@ -103,7 +110,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
   }, []);
   const [rightOpen, setRightOpen] = useState(true);
   useEffect(() => {
-    // Below 1100px the slide panel floats over the canvas: start with it closed there (the top bar opens it).
+    // Below 1100px the slide panel floats over the canvas: start with it closed there (the tab on the canvas's right edge opens it).
     if (window.matchMedia('(max-width: 1099px)').matches) setRightOpen(false);
     try {
       const t = localStorage.getItem('co-deck-tab');
@@ -140,6 +147,24 @@ export function DeckEditor({ deckId }: { deckId: string }) {
   const ops = useSlideOps({ persist, deckRef, flushSlide, currentId: current?.id, open: setCurrentId });
   /** "Same design for the other section breaks?" after a design change on the open slide. */
   const similar = useSimilarOffer({ deck, current: mode === 'edit' ? current : undefined, deckRef, flushSlide, persist, me: meRef, canEdit });
+
+  /** Slides picked in the filmstrip (Ctrl / Shift-click, checkboxes): bulk edit and Ask AI work on them. */
+  const [pickedRaw, setPicked] = useState<string[]>([]);
+  const picked = useMemo(() => (deck ? pickedRaw.filter((id) => deck.slides.some((s) => s.id === id)) : []), [deck, pickedRaw]);
+  const flushOpen = useCallback(() => flushSlide.current?.(), [flushSlide]);
+  const undoable = useDeckUndo(persist, flushOpen);
+  const deckAi = useDeckAi({ deckRef, flushSlide, flushAll, persist, remember: undoable.remember, isAdmin });
+  const [askSignal, setAskSignal] = useState(0);
+  /** A change to several slides at once, with one Undo. */
+  const bulk = useCallback(
+    (change: () => void, text: string) => {
+      flushOpen();
+      const before = deckRef.current;
+      change();
+      if (before && deckRef.current && deckRef.current !== before) undoable.remember(before, deckRef.current, text);
+    },
+    [deckRef, flushOpen, undoable],
+  );
 
   // ---------- live editing ----------
   const live = useDeckLive({
@@ -191,6 +216,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
         return;
       }
       if (isTyping(e.target) || historyOpen || adding) return;
+      if (e.key === 'Escape' && mode === 'edit') setPicked([]);
       if (e.key === '?' && mode === 'edit') {
         e.preventDefault();
         setKeysOpen((o) => !o);
@@ -311,7 +337,31 @@ export function DeckEditor({ deckId }: { deckId: string }) {
           onArtSelect={setArtSel}
           onShowArt={() => reveal({ slide: true, setting: 'line-art' }, false)}
           onBackgroundSelect={() => reveal({ slide: true, setting: 'scene' }, false)}
+          onAiPatch={(patch, before) => {
+            ops.patchSlide(current.id, patch);
+            const d = deckRef.current;
+            if (d) undoable.remember({ ...d, slides: d.slides.map((s) => (s.id === before.id ? before : s)) }, d, 'Ask AI changed this slide');
+          }}
+          onRemoved={(removed, here) =>
+            ops.undo.offer(removed.text, () => {
+              if (here()) return;
+              // Another slide is open by now: put it back in the deck and go there.
+              flushOpen();
+              persist((d) => ({
+                ...d,
+                slides: d.slides.map((s) => (s.id === current.id ? { ...s, content: stripDecor(removed.restore(withDecor(s.content, s.block)), s.block) } : s)),
+              }));
+              setCurrentId(current.id);
+            })
+          }
+          deckAi={{
+            ask: (t, scope) => void deckAi.ask(t, scope === 'picked' ? picked : undefined),
+            picked: picked.length,
+            busy: !!deckAi.run,
+            openSignal: askSignal,
+          }}
           panelSlot={selSlot}
+          toolSlot={toolSlot}
           onMoreSettings={() => {
             reveal({ slide: true }, false);
             showSection('.inspector', '.sel-pane');
@@ -347,7 +397,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
             deck={deck}
             tab={deckTab}
             onTab={setDeckTab}
-            onDeck={persist}
+            onDeck={ops.changeDeck}
             beforeChange={flushAll}
             onGoTo={goTo}
             onPreview={previewTransition}
@@ -371,13 +421,10 @@ export function DeckEditor({ deckId }: { deckId: string }) {
             commentsOn={commentsOn}
             openComments={openComments}
             onToggleComments={() => setCommentsOn((o) => !o)}
-            theme={theme}
-            setTheme={setTheme}
             onPresent={(withPresenter) => void present(withPresenter)}
             onFind={() => setFindOpen(true)}
             onKeys={() => setKeysOpen(true)}
-            rightOpen={rightOpen}
-            onToggleRight={() => setRightOpen((o) => !o)}
+            toolSlot={setToolSlot}
             onShare={() => setShareOpen(true)}
             onRegenerate={() => setRegenOpen(true)}
           />
@@ -386,8 +433,17 @@ export function DeckEditor({ deckId }: { deckId: string }) {
               {stage}
             </div>
             <SamePlaceNote peers={live.peers} slideId={current.id} />
-            {!preview && <SimilarBar key={current.id} offer={similar.offer} slide={current} />}
+            {!preview && (deckAi.run || undoable.change) ? (
+              <DeckBar run={deckAi.run} onStop={deckAi.stop} change={undoable.change} onDismiss={undoable.dismiss} />
+            ) : (
+              !preview && <SimilarBar key={current.id} offer={similar.offer} slide={current} />
+            )}
             <ZoomControl zoom={zoom} zoomTo={zoomTo} onFit={() => setZoom(1)} />
+            {canEdit && !rightOpen && !commentsOn && (
+              <button type="button" className="panel-tab" onClick={() => setRightOpen(true)} title="Show slide settings" aria-label="Show slide settings">
+                <PanelRight size={15} />
+              </button>
+            )}
           </div>
           <SpeakerNotes
             key={current.id}
@@ -398,7 +454,29 @@ export function DeckEditor({ deckId }: { deckId: string }) {
             onChange={(notes) => ops.patchSlide(current.id, { notes: notes || undefined })}
           />
           <StageNav index={index} total={navList.length} onStep={step} onPresent={() => void present()} />
+          {canEdit && picked.length > 1 && (
+            <BulkBar
+              deck={deck}
+              picked={picked}
+              onPick={setPicked}
+              onPatch={(patch, label) => bulk(() => ops.patchMany(picked, patch), `Changed the ${label} of ${picked.length} slides`)}
+              onSlides={(fn, label) =>
+                bulk(() => persist((d) => ({ ...d, slides: d.slides.map((s) => (picked.includes(s.id) ? fn(s) : s)) })), `Changed the ${label} on ${picked.length} slides`)
+              }
+              onSetShown={(shown) => bulk(() => ops.setShown(picked, shown), `${shown ? 'Showed' : 'Hid'} ${picked.length} slides`)}
+              onDuplicate={() => bulk(() => ops.duplicateSlides(picked), `Duplicated ${picked.length} slides`)}
+              onDelete={() => ops.deleteSlides(picked)}
+              onAsk={() => {
+                setGridOpen(false);
+                setAskSignal((n) => n + 1);
+              }}
+            />
+          )}
           <SlideStrip
+            picked={picked}
+            onPick={canEdit ? setPicked : undefined}
+            onMoveMany={(ids, to) => bulk(() => ops.moveSlides(ids, to), `Moved ${ids.length} slides`)}
+            working={deckAi.run?.working}
             deck={deck}
             visible={visible}
             currentId={current.id}
@@ -444,10 +522,11 @@ export function DeckEditor({ deckId }: { deckId: string }) {
             onSetShown={(shown) => ops.setShown(current.id, shown)}
             onSlide={(patch) => ops.patchSlide(current.id, patch)}
             onSettings={(patch) => persist((d) => ({ ...d, settings: { ...d.settings, ...patch } }))}
-            onAllSlides={ops.patchAll}
+            onBackgroundOnAll={() => bulk(() => ops.backgroundOnAll(current.id), `Same background on all ${deck.slides.length} slides`)}
             onDeck={persist}
             onDuplicate={() => ops.duplicateSlide(current.id)}
             onDelete={() => ops.deleteSlide(current.id)}
+            onUndo={ops.undo.offer}
             onClose={() => setRightOpen(false)}
             art={artSel}
             selSlot={setSelSlot}
@@ -466,6 +545,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
             download: () => void exp.download(),
             downloadPdf: () => void exp.downloadPdf(),
             history: () => setHistoryOpen(true),
+            regenerate: deck.template ? undefined : () => setRegenOpen(true),
             addSlide: () => addSlide(),
             duplicateSlide: () => ops.duplicateSlide(current.id),
             find: () => setFindOpen(true),
@@ -511,7 +591,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
         />
       )}
       {historyOpen && (
-        <HistoryDrawer deck={deck} onClose={() => setHistoryOpen(false)} beforeChange={flushAll} onRestored={store.restored} />
+        <HistoryDrawer deck={deck} onClose={() => setHistoryOpen(false)} beforeChange={flushAll} onRestored={(d) => (ops.undo.clear(), store.restored(d))} />
       )}
       {regenOpen && (
         <RegenerateDialog
@@ -519,6 +599,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
           beforeChange={flushAll}
           onLook={persist}
           onDone={(d) => {
+            ops.undo.clear();
             store.restored(d);
             store.announceRef.current();
           }}

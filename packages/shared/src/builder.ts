@@ -149,6 +149,8 @@ export interface RegeneratePrefs {
   /** Rewrite the client-specific slides with Claude (otherwise only the look changes). */
   rewrite: boolean;
   tone?: RegenTone;
+  /** Write the deck anew in this template (its slides replace the deck's; needs `rewrite`). */
+  templateId?: string;
   /** Free-form instructions for the rewrite ("shorter", "focus on mobile", …). */
   instructions?: string;
   brandColor?: string;
@@ -174,6 +176,7 @@ export function cleanRegenPrefs(raw: unknown): RegeneratePrefs {
   const fonts = p.fonts && typeof p.fonts === 'object' ? (p.fonts as Record<string, unknown>) : null;
   return {
     rewrite: p.rewrite === true,
+    templateId: typeof p.templateId === 'string' && /^[a-z0-9-]{1,80}$/i.test(p.templateId) ? p.templateId : undefined,
     tone: pick(p.tone, REGEN_TONES.map((t) => t.id)),
     instructions: typeof p.instructions === 'string' ? p.instructions.trim().slice(0, 2000) || undefined : undefined,
     brandColor: typeof p.brandColor === 'string' && HEX.test(p.brandColor) ? p.brandColor : undefined,

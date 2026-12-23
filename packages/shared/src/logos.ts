@@ -156,3 +156,10 @@ export function withLibraryClients(deck: Deck, logos: LogoItem[], industry: stri
     }),
   };
 }
+
+/** A client on the clientele slide that shows nothing: what its tile draws (the logo, else the name) is switched off. */
+export function clientOff(client: unknown): boolean {
+  const c = (client ?? {}) as { name?: { hidden?: boolean }; logo?: { src?: string; hidden?: boolean } };
+  const shown = c.logo?.src ? c.logo : c.name;
+  return !shown || !!shown.hidden;
+}

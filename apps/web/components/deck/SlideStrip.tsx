@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from 're
 import {
   ArrowLeft,
   ArrowRight,
+  Check,
   ClipboardCopy,
   ClipboardPaste,
   Copy,
@@ -54,6 +55,13 @@ export interface SlideStripProps {
   onToggleGrid?: () => void;
   /** Start / rename (name) or end (undefined) a section at this slide. */
   onSection?: (id: string, name: string | undefined) => void;
+  /** Slides picked for bulk edit (Ctrl / Shift-click, the checkbox under a thumbnail). */
+  picked?: string[];
+  onPick?: (ids: string[]) => void;
+  /** Move several slides so they start before index `to` (indexes in deck.slides). */
+  onMoveMany?: (ids: string[], to: number) => void;
+  /** Slides Ask AI is rewriting now. */
+  working?: string[];
   /** Give the other slides of this slide's type (body: of its block) this slide's design. */
   onApplySimilar?: (id: string) => void;
 }
@@ -76,7 +84,30 @@ export function SlideStrip({
   onToggleGrid,
   onSection,
   onApplySimilar,
+  picked = [],
+  onPick,
+  onMoveMany,
+  working,
 }: SlideStripProps) {
+  /** Where a Shift-click range starts. */
+  const anchor = useRef<string | null>(null);
+  const toggle = (id: string) => {
+    // The first pick takes the open slide along: that is what "this one too" means.
+    const base = picked.length ? picked : id === currentId ? [] : [currentId];
+    anchor.current = id;
+    onPick?.(base.includes(id) ? base.filter((x) => x !== id) : [...base, id]);
+  };
+  const thumbClick = (id: string, e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) => {
+    if (onPick && (e.ctrlKey || e.metaKey)) return toggle(id);
+    if (onPick && e.shiftKey) {
+      const list = deck.slides.map((s) => s.id);
+      const [a, b] = [list.indexOf(anchor.current ?? currentId), list.indexOf(id)].sort((x, y) => x - y);
+      return onPick(list.slice(Math.max(0, a), b + 1));
+    }
+    anchor.current = id;
+    if (picked.length) onPick?.([]);
+    onSelect(id);
+  };
   const thumbW = grid ? GRID_W : THUMB_W;
   /** The section whose name is being typed (slide id). */
   const [naming, setNaming] = useState<string | null>(null);
@@ -245,6 +276,8 @@ export function SlideStrip({
                 'strip-item',
                 s.id === currentId && 'on',
                 shownAt < 0 && 'off',
+                picked.includes(s.id) && 'is-picked',
+                working?.includes(s.id) && 'is-working',
                 drag === i && 'is-dragging',
                 drop === i && drag !== null && 'drop-before',
                 drop === i + 1 && i === n - 1 && drag !== null && 'drop-after',
@@ -273,7 +306,9 @@ export function SlideStrip({
                 const at = dropIndex(e, i);
                 // Removing the dragged slide first shifts later positions left by one.
                 const to = at > from ? at - 1 : at;
-                if (to !== from) onMove(from, to);
+                const moved = deck.slides[from]?.id;
+                if (moved && picked.length > 1 && picked.includes(moved) && onMoveMany) onMoveMany(picked, at);
+                else if (to !== from) onMove(from, to);
                 setDrag(null);
                 setDrop(null);
               }}
@@ -306,10 +341,10 @@ export function SlideStrip({
                 role="button"
                 tabIndex={0}
                 className="strip-thumb"
-                onClick={() => onSelect(s.id)}
+                onClick={(e) => thumbClick(s.id, e)}
                 onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onSelect(s.id))}
                 aria-current={s.id === currentId ? 'true' : undefined}
-                aria-label={shownAt < 0 ? `${s.label} (${hiddenNote(s)})` : s.label}
+                aria-label={`${s.label}${shownAt < 0 ? ` (${hiddenNote(s)})` : ''}${picked.includes(s.id) ? ', picked' : ''}`}
                 title={shownAt < 0 ? `${s.label} · ${hiddenNote(s)}` : s.label}
               >
                 <Thumb deck={deck} slide={s} visible={visible} number={shownAt + 1 || i + 1} width={thumbW} />
@@ -323,7 +358,32 @@ export function SlideStrip({
                 )}
               </div>
               <div className="strip-meta">
-                <span className="strip-num">{shownAt >= 0 ? shownAt + 1 : '–'}</span>
+                {/* The number turns into a checkbox on hover, and stays one while picking: nothing covers the slide. */}
+                <span className={cls('strip-lead', onPick && 'can-pick', picked.length > 0 && 'is-picking')}>
+                  <span className="strip-num">{shownAt >= 0 ? shownAt + 1 : '–'}</span>
+                  {onPick && (
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={picked.includes(s.id)}
+                      className={cls('strip-check', picked.includes(s.id) && 'on')}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (e.shiftKey) thumbClick(s.id, e);
+                        else if (picked.length) toggle(s.id);
+                        else {
+                          anchor.current = s.id;
+                          onPick([s.id]);
+                        }
+                      }}
+                      aria-label={`Pick ${s.label} for bulk edit`}
+                      title="Pick several slides to change them together (Ctrl / Shift-click works too)"
+                    >
+                      <Check size={11} strokeWidth={3} />
+                    </button>
+                  )}
+                </span>
                 <span className="strip-label">{s.label}</span>
                 {!readOnly && (
                   <>

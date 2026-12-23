@@ -7,13 +7,14 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, CircleAlert, ImageUp, LayoutTemplate, Loader2, Search, Sparkles, Trash2, Wand2 } from 'lucide-react';
 import type { BuilderInput, ClientResearch, Relationship, ResearchDepth, ServiceLine } from '@pm-deck/shared';
 import { api, type ReferenceFacets } from '@/lib/api';
+import { useUndo } from '@/lib/undo';
 import { merged, STARTER } from '@/components/library/parts';
 import { JobSteps, ResearchEditor } from './parts';
 import { useJob } from './useJob';
 import { RichText } from '../app/RichText';
 import { TemplatePicker } from '../templates/TemplatePreview';
 import { BriefFiles } from './BriefFiles';
-import { useTemplates } from '@/lib/templates';
+import { startTemplate, useTemplates } from '@/lib/templates';
 
 const STEPS = ['Client', 'Research', 'Brief', 'Generate'] as const;
 
@@ -76,6 +77,7 @@ export function Wizard() {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const set = (patch: Partial<State>) => setS((x) => ({ ...x, ...patch }));
   const setInput = (patch: Partial<BuilderInput>) => setS((x) => ({ ...x, input: { ...x.input, ...patch } }));
+  const undo = useUndo();
   const setClient = (patch: Partial<BuilderInput['client']>) =>
     setS((x) => ({ ...x, input: { ...x.input, client: { ...x.input.client, ...patch } } }));
 
@@ -181,7 +183,7 @@ export function Wizard() {
         {
           ...s.input,
           brandColor: s.input.brandColor || undefined,
-          templateId: s.input.design === 'ai' ? 'codesign-template' : (s.input.templateId ?? 'codesign-template'),
+          templateId: s.input.design === 'ai' ? 'codesign-template' : startTemplate(templates, s.input.templateId),
           designHint: s.input.design === 'ai' ? s.input.designHint?.trim() || undefined : undefined,
         },
         s.research,
@@ -207,7 +209,7 @@ export function Wizard() {
   if (!loaded) return <div className="loading">Loading…</div>;
 
   const researching = research.job?.status === 'running';
-  const templateId = s.input.templateId ?? 'codesign-template';
+  const templateId = startTemplate(templates, s.input.templateId);
   const templateName = templates?.find((t) => t.id === templateId)?.title ?? 'COdesign';
   const generating = generate.job?.status === 'running' || (s.generateJob && !generate.job && !generate.error);
   const industries = merged(facets?.industries, STARTER.industries);
@@ -282,7 +284,7 @@ export function Wizard() {
                 {(['tech', 'design'] as ServiceLine[]).map((svc) => (
                   <Switch
                     key={svc}
-                    label={svc === 'tech' ? 'Tech' : 'Design'}
+                    label={svc === 'tech' ? 'Tech' : 'Creative'}
                     hint={svc === 'tech' ? 'Web, apps, e-commerce' : 'Brand, art direction'}
                     checked={s.input.services.includes(svc)}
                     onChange={() => toggleService(svc)}
@@ -334,7 +336,11 @@ export function Wizard() {
                     <button type="button" className="tool-btn" onClick={() => logoRef.current?.click()} disabled={logoBusy}>
                       {logoBusy ? <Loader2 size={14} className="spin" /> : <ImageUp size={14} />} Replace
                     </button>
-                    <button type="button" className="tool-btn" onClick={() => setClient({ logo: undefined })} aria-label="Remove logo">
+                    <button type="button" className="tool-btn" onClick={() => {
+                        const { logo } = s.input.client;
+                        setClient({ logo: undefined });
+                        undo.offer('Removed the client logo', () => setClient({ logo }));
+                      }} aria-label="Remove logo">
                       <Trash2 size={14} /> Remove
                     </button>
                   </div>
@@ -501,7 +507,7 @@ export function Wizard() {
               <dt>Pitch</dt>
               <dd>
                 {RELATIONSHIPS.find((r) => r.id === s.input.relationship)?.name} ·{' '}
-                {s.input.services.map((x) => (x === 'tech' ? 'Tech' : 'Design')).join(' + ')}
+                {s.input.services.map((x) => (x === 'tech' ? 'Tech' : 'Creative')).join(' + ')}
               </dd>
             </div>
             <div>
@@ -576,7 +582,7 @@ export function Wizard() {
               </span>
             </label>
           ) : (
-            <TemplatePicker value={s.input.templateId ?? 'codesign-template'} onChange={(id) => setInput({ templateId: id })} />
+            <TemplatePicker value={templateId} onChange={(id) => setInput({ templateId: id })} />
           )}
           <p className="fine-note">
             <Sparkles size={13} /> Claude writes the client-specific slides. COdesign’s own slides stay as they are, references come

@@ -1,0 +1,129 @@
+/* =========================================================================
+   FIXED PAGES + PAGE PICTURES
+   `Slide.bg`: a picture (and film grain) behind any slide. `Slide.fixed`: pages drawn to exact places
+   (the Graphite and Line templates): 16:9 on every screen, scaled as a whole, sizes in % of the slide.
+   ========================================================================= */
+
+.slide-pic {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.slide-pic img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+}
+
+.fixed-fit {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.fixed-page {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  transform-origin: center;
+}
+.thumb .slide-shell {
+  height: 100%;
+}
+.fixed-page > .slide {
+  width: 100% !important;
+  height: 100% !important;
+  aspect-ratio: auto;
+}
+
+/* ---------- texts with their own size (TextStyle.size) ---------- */
+.slide .t.t-sized {
+  --fs: var(--fz);
+}
+@container (max-width: 719.98px) {
+  .slide:not(.is-fixed) .t.t-sized {
+    --fs: clamp(13px, calc(var(--fz) * 2.4), 44px);
+  }
+}
+/* Letters keep their proportions at every size, so lines break where they do on the original page. */
+.slide.is-fixed {
+  text-rendering: geometricPrecision;
+}
+/* On a fixed page nothing but the text's own style decides how it looks. */
+.slide.is-fixed .slide-inner {
+  padding: 0;
+  overflow: visible;
+}
+.slide.is-fixed .free-layer > .t,
+.slide.is-fixed .free-layer > .el-link > .t {
+  margin: 0 !important;
+  padding: 0;
+  max-width: none;
+  text-transform: none;
+  letter-spacing: 0;
+  text-wrap: wrap;
+  overflow-wrap: normal;
+}
+.slide.is-fixed .free-layer > .t-title {
+  text-wrap: balance;
+}
+.slide.is-fixed .t.t-grad-on {
+  padding-bottom: 0.18em;
+}
+
+/* ---------- designed tables (TableElement.design) ---------- */
+.el-table.tb-designed {
+  height: auto !important;
+  overflow: visible;
+}
+.el-table.tb-designed table {
+  height: auto;
+  border-collapse: collapse;
+  border: 0.0677cqw solid var(--tb-border, transparent);
+}
+.el-table.tb-designed :is(td, th),
+.el-table.tb-designed tr:first-child th {
+  padding: var(--tb-pad);
+  background: transparent;
+  color: inherit;
+  font-weight: inherit;
+  line-height: var(--tb-lh, 1.5);
+  vertical-align: var(--tb-va, middle);
+  border: 0;
+  border-bottom: 0.0677cqw solid var(--tb-line, transparent);
+  border-radius: 0 !important;
+  overflow-wrap: break-word;
+}
+.el-table.tb-designed tr:last-child > * {
+  border-bottom: 0;
+}
+
+/* the slide panel's page picture row */
+.page-pic {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.page-pic img {
+  width: 44px;
+  height: 25px;
+  margin-right: 4px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+.page-pic img.is-off {
+  opacity: 0.35;
+}
+
+/* PDF: a hairline shows round the box of a gradient text where the gradient reaches its edge. Stop it just short. */
+.print-deck .slide :is(.t-grad-on, .display, .cover-title, .divider-title, .contact-title) {
+  background-size: calc(100% - 4px) calc(100% - 8px);
+  background-position: 2px 4px;
+  background-repeat: no-repeat;
+}

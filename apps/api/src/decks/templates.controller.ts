@@ -16,6 +16,19 @@ export class TemplatesController {
     return this.decks.listTemplates();
   }
 
+  /** Starter templates an admin removed. */
+  @Get('removed')
+  @MinRole('admin')
+  removed() {
+    return this.decks.listTemplates(true);
+  }
+
+  @Post(':id/restore')
+  @MinRole('admin')
+  restore(@Param('id') id: string) {
+    return this.decks.restoreTemplate(id);
+  }
+
   @Get(':id')
   get(@Param('id') id: string) {
     return this.decks.getTemplate(id);

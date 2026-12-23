@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { BrandKit, Deck } from '@pm-deck/shared';
 import { api } from './api';
+import { useKept } from './deleteLater';
 
 let cache: BrandKit[] | null = null;
 let loading: Promise<BrandKit[]> | null = null;
@@ -26,7 +27,7 @@ export function useBrandKits(): BrandKit[] | null {
       subs.delete(setKits);
     };
   }, []);
-  return kits;
+  return useKept('kit', kits);
 }
 
 export function setBrandKits(next: BrandKit[]) {

@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, ImagePlus, Loader2, Plus, X } from 'lucide-react';
-import { WIDGET_PRESETS, type CompareData, type OptionsData, type PricingData, type PricingItem, type StepperData, type WidgetPreset } from '@pm-deck/shared';
+import { ArrowDown, ArrowUp, ChevronRight, ImagePlus, Loader2, Plus, X } from 'lucide-react';
+import { WIDGET_PRESETS, isHexColor, type WidgetDataObject, type WidgetValue, type CompareData, type OptionsData, type PricingData, type PricingItem, type StepperData, type WidgetPreset } from '@pm-deck/shared';
 import { imageSrc, pickImage } from '@/lib/images';
 import { cls } from './elements';
 
@@ -272,6 +272,120 @@ function OptionsEditor({ data, set }: { data: OptionsData; set: (d: OptionsData)
           </>
         )}
       />
+    </div>
+  );
+}
+
+// ---------- any interactive element with a data block ----------
+
+/** "includesLabel" → "Includes label", "addOns" → "Add ons". */
+const nice = (key: string) => {
+  const t = key.replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').toLowerCase();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+const singular = (key: string) => nice(key).replace(/ies$/, 'y').replace(/(ch|sh|x)es$/, '$1').replace(/([^s])s$/, '$1').toLowerCase();
+/** What an item in a list is called: its first text. */
+const itemTitle = (v: WidgetValue): string =>
+  typeof v === 'object' && v && !Array.isArray(v) ? String(Object.values(v).find((x) => typeof x === 'string' && x && !isHexColor(x)) ?? '') : '';
+
+/** One value (or list, or group) of a widget's data as fields. */
+function DataField({ name, value, set, max }: { name: string; value: WidgetValue; set: (v: WidgetValue) => void; max: number }) {
+  if (value === null) return null;
+  if (typeof value === 'boolean')
+    return (
+      <label className="wd-inline">
+        <span>{nice(name)}</span>
+        <input type="checkbox" checked={value} onChange={(e) => set(e.target.checked)} />
+      </label>
+    );
+  if (isHexColor(value))
+    return (
+      <label className="wd-color">
+        <span>{nice(name)}</span>
+        <input type="color" value={value.slice(0, 7)} onChange={(e) => set(e.target.value)} />
+      </label>
+    );
+  if (typeof value === 'number')
+    return (
+      <label className="wd-field">
+        <span>{nice(name)}</span>
+        <F label={nice(name)} type="number" value={value} onCommit={(v) => Number.isFinite(Number(v)) && set(Number(v))} />
+      </label>
+    );
+  if (typeof value === 'string')
+    return (
+      <label className="wd-field">
+        <span>{nice(name)}</span>
+        <F label={nice(name)} value={value} multiline={value.length > 44 || value.includes('\n')} onCommit={set} />
+      </label>
+    );
+  if (Array.isArray(value)) {
+    if (!value.length) return null;
+    const plain = value.every((v) => typeof v !== 'object');
+    return (
+      <div className="wd-group">
+        <span className="wd-sub">{nice(name)}</span>
+        <List<{ v: WidgetValue }>
+          items={value.map((v) => ({ v }))}
+          max={max}
+          addLabel={`Add ${/^[aeiou]/.test(singular(name)) ? 'an' : 'a'} ${singular(name)}`}
+          make={() => ({ v: structuredClone(value[value.length - 1]) })}
+          set={(items) => set(items.map((x) => x.v))}
+          render={(it, put, i) =>
+            plain ? (
+              isHexColor(it.v) ? (
+                <input type="color" value={it.v.slice(0, 7)} aria-label={`${nice(name)} ${i + 1}`} onChange={(e) => put({ v: e.target.value })} />
+              ) : (
+                <F
+                  label={`${nice(name)} ${i + 1}`}
+                  value={it.v as string | number}
+                  type={typeof it.v === 'number' ? 'number' : 'text'}
+                  multiline={typeof it.v === 'string' && it.v.length > 44}
+                  onCommit={(v) => put({ v: typeof it.v === 'number' ? Number(v) || 0 : v })}
+                />
+              )
+            ) : (
+              <details className="wd-fold">
+                <summary>
+                  <ChevronRight size={13} />
+                  <span>{itemTitle(it.v) || `${nice(singular(name))} ${i + 1}`}</span>
+                </summary>
+                <DataGroup value={it.v as WidgetDataObject} set={(v) => put({ v })} />
+              </details>
+            )
+          }
+        />
+      </div>
+    );
+  }
+  return (
+    <div className="wd-group">
+      <span className="wd-sub">{nice(name)}</span>
+      <DataGroup value={value} set={set} words={name === 'labels' || name === 'names'} />
+    </div>
+  );
+}
+
+/** `words`: the keys are the original words themselves (a drawing's labels), shown as they are. */
+function DataGroup({ value, set, words }: { value: WidgetDataObject; set: (v: WidgetDataObject) => void; words?: boolean }) {
+  return (
+    <div className="wd-group">
+      {Object.entries(value).map(([k, v]) =>
+        words && typeof v === 'string' ? (
+          <F key={k} label={k} value={v} onCommit={(x) => set({ ...value, [k]: x })} />
+        ) : (
+          <DataField key={k} name={k} value={v} max={24} set={(x) => set({ ...value, [k]: x })} />
+        ),
+      )}
+    </div>
+  );
+}
+
+/** Everything an interactive element shows (its data block), as a form: words, numbers, colors and lists. */
+export function WidgetForm({ data, onChange }: { data: WidgetDataObject; onChange: (d: WidgetDataObject) => void }) {
+  return (
+    <div className="wd">
+      <DataGroup value={data} set={onChange} />
     </div>
   );
 }

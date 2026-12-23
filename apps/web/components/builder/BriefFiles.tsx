@@ -4,6 +4,7 @@ import { useRef, useState, type DragEvent } from 'react';
 import { ChevronDown, FileImage, FileSpreadsheet, FileText, Loader2, Paperclip, Presentation, RotateCcw, Upload, X } from 'lucide-react';
 import { BRIEF_FILE_ACCEPT, BRIEF_FILE_BYTES, BRIEF_FILES_MAX, type BriefFile } from '@pm-deck/shared';
 import { api } from '@/lib/api';
+import { useUndo } from '@/lib/undo';
 
 interface Pending {
   key: string;
@@ -28,6 +29,7 @@ export function BriefFiles({
   onChange: (fn: (files: BriefFile[]) => BriefFile[]) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const undo = useUndo();
   const [pending, setPending] = useState<Pending[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [over, setOver] = useState(false);
@@ -115,7 +117,11 @@ export function BriefFiles({
                   <button type="button" className="tool-btn ghost" onClick={() => setOpen(shown ? null : f.id)} aria-expanded={shown}>
                     What Claude read <ChevronDown size={14} />
                   </button>
-                  <button type="button" className="icon-btn" title="Remove" aria-label={`Remove ${f.name}`} onClick={() => onChange((list) => list.filter((x) => x.id !== f.id))}>
+                  <button type="button" className="icon-btn" title="Remove" aria-label={`Remove ${f.name}`} onClick={() => {
+                      const at = files.indexOf(f);
+                      onChange((list) => list.filter((x) => x.id !== f.id));
+                      undo.offer(`Removed “${f.name}”`, () => onChange((list) => [...list.slice(0, at), f, ...list.slice(at)]));
+                    }}>
                     <X size={15} />
                   </button>
                 </div>

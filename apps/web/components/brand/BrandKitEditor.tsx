@@ -4,9 +4,10 @@ import { useRef, useState } from 'react';
 import { ImagePlus, Loader2, Plus, Trash2, X } from 'lucide-react';
 import type { BrandKit, BrandKitInput } from '@pm-deck/shared';
 import { api } from '@/lib/api';
+import { useUndo } from '@/lib/undo';
+import { deleteLater } from '@/lib/deleteLater';
 import { uploadFile } from '@/lib/images';
 import { FontSelect } from '@/components/controls';
-import { confirmDialog } from '@/lib/dialog';
 
 /** Create or edit a brand kit: name, colors, heading / text fonts, logos. */
 export function BrandKitEditor({
@@ -17,12 +18,13 @@ export function BrandKitEditor({
 }: {
   kit: BrandKit | null;
   onSaved: (k: BrandKit) => void;
-  onDeleted: (id: string) => void;
+  onDeleted: () => void;
   onClose: () => void;
 }) {
   const [name, setName] = useState(kit?.name ?? '');
   const [colors, setColors] = useState(kit?.colors ?? [{ name: 'Primary', hex: '#2f6bff' }]);
   const [fonts, setFonts] = useState(kit?.fonts ?? {});
+  const undo = useUndo();
   const [logos, setLogos] = useState(kit?.logos ?? []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,16 +41,10 @@ export function BrandKitEditor({
       setBusy(false);
     }
   };
-  const remove = async () => {
-    if (!kit || !(await confirmDialog({ title: `Delete the brand kit “${kit.name}”?`, message: 'Decks that used it keep their colors and fonts.', confirmLabel: 'Delete kit' }))) return;
-    setBusy(true);
-    try {
-      await api.deleteBrandKit(kit.id);
-      onDeleted(kit.id);
-    } catch (err) {
-      setError((err as Error).message);
-      setBusy(false);
-    }
+  const remove = () => {
+    if (!kit) return;
+    deleteLater({ kind: 'kit', id: kit.id, path: `/brand-kits/${kit.id}`, text: `Deleted the brand kit “${kit.name}”` });
+    onDeleted();
   };
 
   return (
@@ -95,7 +91,11 @@ export function BrandKitEditor({
                       setColors(colors.map((x, j) => (j === i ? { ...x, hex: v.startsWith('#') ? v : `#${v}` } : x)));
                     }}
                   />
-                  <button type="button" className="icon-btn" onClick={() => setColors(colors.filter((_, j) => j !== i))} aria-label="Remove color">
+                  <button type="button" className="icon-btn" onClick={() => {
+                      const was = colors[i];
+                      setColors(colors.filter((_, j) => j !== i));
+                      undo.offer('Removed the color', () => setColors((l) => [...l.slice(0, i), was, ...l.slice(i)]));
+                    }} aria-label="Remove color">
                     <Trash2 size={15} />
                   </button>
                 </div>
@@ -132,7 +132,11 @@ export function BrandKitEditor({
                     placeholder="e.g. White version"
                     onChange={(e) => setLogos(logos.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
                   />
-                  <button type="button" className="icon-btn" onClick={() => setLogos(logos.filter((_, j) => j !== i))} aria-label="Remove logo">
+                  <button type="button" className="icon-btn" onClick={() => {
+                      const was = logos[i];
+                      setLogos(logos.filter((_, j) => j !== i));
+                      undo.offer('Removed the logo', () => setLogos((l) => [...l.slice(0, i), was, ...l.slice(i)]));
+                    }} aria-label="Remove logo">
                     <Trash2 size={15} />
                   </button>
                 </div>

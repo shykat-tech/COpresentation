@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Moon, Plus, Search, Sun } from 'lucide-react';
 import { LOGO_SCOPES, type LogoItem, type LogoScope } from '@pm-deck/shared';
 import { api } from '@/lib/api';
+import { useKept } from '@/lib/deleteLater';
 import { SideNav } from '@/components/app/SideNav';
 import { useAuth } from '@/lib/auth';
 import { LogoEditor, SCOPE_LABEL } from '@/components/logos/LogoEditor';
@@ -12,7 +13,8 @@ import { useInkTone } from '@/lib/logos';
 
 export default function LogosPage() {
   const canEdit = useAuth().can('pm');
-  const [logos, setLogos] = useState<LogoItem[] | null>(null);
+  const [all, setLogos] = useState<LogoItem[] | null>(null);
+  const logos = useKept('logo', all);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [scope, setScope] = useState<LogoScope | ''>('');
@@ -93,10 +95,7 @@ export default function LogosPage() {
             setLogos((list) => [...(list ?? []).filter((x) => x.id !== l.id), l].sort((a, b) => a.name.localeCompare(b.name)));
             setOpen(null);
           }}
-          onDeleted={(id) => {
-            setLogos((list) => list?.filter((x) => x.id !== id) ?? null);
-            setOpen(null);
-          }}
+          onDeleted={() => setOpen(null)}
           onClose={() => setOpen(null)}
         />
       )}

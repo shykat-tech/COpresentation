@@ -261,6 +261,7 @@ export function applyTemplateDesign(deck: Deck, raw: TemplateDesign): Deck {
   const layers = [...new Set<StyleLayer>(['regular', ...[d.title, d.section, d.closing, ...d.body].map((l) => l.style)])];
   let n = 0;
   const slides = deck.slides.map((s) => {
+    if (s.fixed) return s; // drawn to exact places: its colors belong together
     const type: SlideType = slideType(s);
     const look = type === 'body' ? d.body[n++ % d.body.length] : d[type];
     return styleHeadings(lookSlide(s, look, d), d);

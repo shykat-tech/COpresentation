@@ -6,6 +6,18 @@ import {
   WIDGET_RULES,
   cleanTemplateDesign,
   widgetBrief,
+  DECK_PLAN_RULES,
+  DECK_PLAN_SCHEMA,
+  cleanDeckPlan,
+  type DeckOutlineSlide,
+  type DeckPlan,
+  cleanPreset,
+  fitWidgetData,
+  readWidgetData,
+  writeWidgetData,
+  type WidgetDataObject,
+  type ScenePreset,
+  type Slide,
   type MockupDevice,
   type WidgetLook,
   type TemplateDesign,
@@ -92,6 +104,8 @@ export interface EditSlideRequest {
   layout?: Record<string, { x?: number; y?: number; w?: number; h?: number }>;
   /** The slide's colors and fonts, for interactive elements built for it. */
   look?: Partial<WidgetLook>;
+  /** The slide's own settings now (page, accent, style, scene, transition, type), which the answer may change. */
+  slide?: Record<string, unknown>;
 }
 
 /**
@@ -104,8 +118,50 @@ export interface EditSlideResult {
   build?: { prompt: string; box: { x: number; y: number; w: number; h: number } }[];
   rebuild?: { path: string; prompt: string }[];
   hidden?: string[];
+  /** The slide's settings that change (page, accent, style, scene, transition). */
+  slide?: SlidePatch;
+  /** Free elements (`_free.N`) moved or resized: their new box, % of the slide. */
+  move?: Record<string, { x: number; y: number; w?: number; h?: number }>;
   note?: string;
 }
+
+export interface EditDeckRequest {
+  /** The deck's slides in short (`deckOutline`). */
+  slides: DeckOutlineSlide[];
+  /** Only these slides may change (picked in the filmstrip); unset = the whole deck. */
+  scope?: string[];
+  instruction: string;
+  /** Client, brief, look now… */
+  context?: Record<string, unknown>;
+}
+
+export type SlidePatch = Pick<Partial<Slide>, 'surface' | 'surfaceColor' | 'accent' | 'style' | 'transition'> & { scenePreset?: ScenePreset };
+
+/** The slide settings Claude may change, reduced to known values. */
+export function cleanSlidePatch(raw: unknown): SlidePatch | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  const pick = <T extends string>(v: unknown, list: readonly T[]) => (list.includes(v as T) ? (v as T) : undefined);
+  const color = typeof r.surfaceColor === 'string' && /^#[0-9a-f]{6}$/i.test(r.surfaceColor) ? r.surfaceColor : undefined;
+  const surface = color ? 'custom' : pick(r.surface, ['deck', 'dark', 'light', 'brand'] as const);
+  const out: SlidePatch = {
+    ...(surface ? { surface } : {}),
+    ...(color ? { surfaceColor: color } : {}),
+  };
+  const accent = pick(r.accent, ['neutral', 'brand'] as const);
+  const style = pick(r.style, ['auto', 'regular', 'premium', 'immersive'] as const);
+  const transition = pick(r.transition, ['cut', 'fade', 'push', 'zoom'] as const);
+  const scenePreset = pick(r.scene, ['aurora', 'silk', 'mesh', 'drift', 'halo'] as const);
+  if (accent) out.accent = accent;
+  if (style) out.style = style;
+  if (transition) out.transition = transition;
+  if (scenePreset) out.scenePreset = scenePreset;
+  return Object.keys(out).length ? out : undefined;
+}
+
+const SLIDE_SETTINGS = `surface ("dark" | "light" | "brand" | "deck" = the deck's page), surfaceColor (a hex page color instead), accent ("neutral" |
+  "brand"), style ("regular" | "premium" = glass and glow | "immersive" = a moving background), scene (the moving background:
+  "aurora" | "silk" | "mesh" | "drift" | "halo"; needs style "immersive"), transition ("cut" | "fade" | "push" | "zoom")`;
 
 const SLIDE_SYSTEM = `You edit one slide of a COdesign client pitch deck as a whole.
 COdesign is a Dhaka-based design and technology studio. Decks are calm, confident and easy to read.
@@ -113,7 +169,8 @@ You receive the slide's elements as JSON keyed by path, some context, and the us
 Change only what the instruction needs; leave everything else out of your answer.
 Return ONLY JSON: {"edits": [{"path": "<a path from the input>", "element": <the full updated element, same "kind">}],
 "add": [{"build": "<what to build>", "box": {"x": 0, "y": 0, "w": 0, "h": 0}}],
-"hide": ["<a path from the input>"], "rebuild": [{"path": "<a widget path>", "change": "<what to change>"}], "note": "<optional>"}.
+"hide": ["<a path from the input>"], "rebuild": [{"path": "<a widget path>", "change": "<what to change>"}],
+"move": {"<a _free path>": {"x": 0, "y": 0}}, "slide": {}, "note": "<optional>"}.
 Every key is optional. No prose, no code fences. Never invent paths.
 - "edits": change elements' words and looks.
 - "add" (at most 2): an INTERACTIVE element (a canvas) built for this slide: anything the audience can play with or that
@@ -125,12 +182,25 @@ Every key is optional. No prose, no code fences. Never invent paths.
   "box" = where it goes, in % of the slide (x, y = top-left; w, h = size; a 16:9 slide, so h 100 = w 56). Use
   "layout" (each element's box in %) to place it: over the elements it replaces (list those in "hide"), or in free
   space; never over the title or text that stays. Keep 4% from the slide edges.
+  When a title or text stays on the slide, say in "build" not to repeat it; when the new element brings its own title,
+  put the slide's title and subtitle in "hide". Never show the same title twice.
 - "hide": switch off elements the new one replaces, or that the user asks to remove (they can be switched on again).
-- "rebuild": change an existing interactive element (kind "widget" in the input) as asked.
-You cannot move or resize existing elements, change the background, layout or slide colors. When the instruction (or
-part of it) needs that, do what you can and say in "note", in one short friendly sentence, what you could not do and
-how the user can do it in the editor (e.g. "Drag the title to move it", "Background: Slide panel → Look"). Never use
-"note" to describe edits you made: leave it out whenever you could do everything asked.
+  When it replaces a whole group (a logo wall, a list), hide every element of that group, names and logos alike. A
+  logo wall's grid lines, boxes and "+ Add" buttons aren't elements: they go once all its clients are hidden, so when
+  asked to remove an empty grid behind something, hide every client still in it. If none is left, say in "note" that
+  the "+" buttons and editing pills only show in the editor.
+- "rebuild": change how an existing interactive element (kind "widget" in the input) works or looks. When only its words,
+  numbers, prices, colors or list items change and it comes with "data", put it in "edits" instead: {"path", "element":
+  {"kind": "widget", "data": <the whole data object, same keys, with your changes; lists may grow or shrink>}}.
+- "move": {"<path>": {"x", "y", "w", "h"}} moves or resizes free elements only (paths that start with "_free."), in % of the
+  slide, w and h optional. Use "layout" for where things are now; elements with the same "group" belong to one card: move
+  them together by the same distance. Keep everything on the slide and nothing overlapping.
+- "slide": the slide's own settings, only what changes: ${SLIDE_SETTINGS}.
+  On a page whose elements are all "_free." the text colors follow a switch between light and dark by themselves.
+You cannot move or resize elements of the slide's layout (paths that don't start with "_free."). When the instruction (or
+part of it) needs that or something else you can't do, do what you can and say in "note", in one short friendly sentence,
+what you could not do and how the user can do it in the editor (e.g. "Drag the title to move it"). Never use "note" to
+describe edits you made: leave it out whenever you could do everything asked.
 Rules per kind:
 - text: keep "role". "value" = the words: keep roughly the original length unless asked otherwise. No markdown.
   Keep {tokens} such as {client} or {n} unless the user asks to replace them.
@@ -140,6 +210,7 @@ Rules per kind:
 - lineart: "name" must be one of: ${LINEART_NAMES.join(', ')}.
 - image: you may change "alt" and "frame" (none, or a photo scene: ${DEVICE_SCENES.map((d) => `scene:${d.id} = ${d.label}`).join(', ')}). Keep "src".
 - shape: you may change "fill" and "stroke" (a hex color, "accent", "fg" or "").
+- table: "rows" (an array of rows of cell texts; the first row is the header; keep the number of columns).
 Keep the slide coherent: titles, body text and labels should read as one voice.`;
 
 const SYSTEM = `You edit one element of a COdesign client pitch deck.
@@ -241,8 +312,6 @@ export class AiService {
       throw new BadRequestException('element and instruction are required');
     }
     const original = req.element;
-    if (original.kind === 'widget')
-      throw new BadRequestException('Ask AI can’t change interactive HTML yet. Edit its code instead.');
     // Never ship uploaded image bytes to the model.
     const forModel =
       original.kind === 'image' && original.src.startsWith('data:')
@@ -276,6 +345,32 @@ export class AiService {
     return this.validate(original, this.parse(text));
   }
 
+  /** Plan a change across the deck from one instruction: what applies directly, and one instruction per slide for the rest. */
+  async editDeck(req: EditDeckRequest): Promise<DeckPlan> {
+    const instruction = typeof req?.instruction === 'string' ? req.instruction.trim().slice(0, 3000) : '';
+    const slides = (Array.isArray(req?.slides) ? req.slides : []).filter((s) => s && typeof s.id === 'string').slice(0, 200);
+    if (!instruction || !slides.length) throw new BadRequestException('slides and instruction are required');
+    const all = slides.map((s) => s.id);
+    const scope = Array.isArray(req.scope) ? req.scope.filter((id) => all.includes(id)) : [];
+    const raw = await this.json<unknown>({
+      system: DECK_PLAN_RULES,
+      schema: DECK_PLAN_SCHEMA,
+      effort: 'low',
+      maxTokens: 16000,
+      content: JSON.stringify({
+        slides,
+        ...(scope.length ? { onlyTheseSlides: scope } : {}),
+        context: Object.fromEntries(
+          Object.entries(req.context ?? {})
+            .filter(([, v]) => typeof v === 'string' && v)
+            .map(([k, v]) => [k, (v as string).slice(0, 4000)]),
+        ),
+        instruction: scope.length ? `${instruction}\n(Only the slides in onlyTheseSlides may change; the others are there for context.)` : instruction,
+      }),
+    });
+    return cleanDeckPlan(raw, all, scope);
+  }
+
   /**
    * Edit a whole slide from one instruction. Claude answers with element replacements by path; each is
    * checked like a single-element edit (same kind, safe fields only). Returns only the elements that changed.
@@ -291,7 +386,7 @@ export class AiService {
     // What Claude needs to see: content only (no layout, animation or uploaded image bytes).
     const forModel = Object.fromEntries(
       entries.map(([path, el]) => {
-        const { box: _b, anim: _a, lock: _l, show: _s, hidden: _h, link: _k, ...rest } = el as DeckElement & Record<string, unknown>;
+        const { box: _b, anim: _a, lock: _l, show: _s, hidden: _h, link: _k, design: _d, ...rest } = el as DeckElement & Record<string, unknown>;
         const lean = { ...rest } as Record<string, unknown>;
         if (el.kind === 'image') {
           lean.src = el.src.startsWith('data:') ? '[uploaded image]' : el.src;
@@ -302,7 +397,11 @@ export class AiService {
         }
         if (el.kind === 'text') delete lean.rich;
         // An interactive element by name only: its code would crowd out the rest ("rebuild" changes it).
-        if (el.kind === 'widget') return [path, { kind: 'widget', name: el.name || 'Interactive', builtIn: !!el.preset }];
+        if (el.kind === 'widget') {
+          const data = el.preset?.data ?? readWidgetData(el.html);
+          const fits = data && JSON.stringify(data).length < 9000;
+          return [path, { kind: 'widget', name: el.name || 'Interactive', ...(el.preset ? { builtIn: true } : {}), ...(fits ? { data } : {}) }];
+        }
         return [path, lean];
       }),
     );
@@ -317,6 +416,7 @@ export class AiService {
           content: JSON.stringify({
             elements: forModel,
             layout: cleanLayout(req.layout, input),
+            slide: req.slide && typeof req.slide === 'object' ? JSON.parse(JSON.stringify(req.slide).slice(0, 1500).replace(/[^}]*$/, '') || '{}') : undefined,
             context: Object.fromEntries(
               Object.entries(req.context ?? {})
                 .filter(([, v]) => typeof v === 'string' && v)
@@ -332,13 +432,13 @@ export class AiService {
       .map((b) => (b.type === 'text' ? b.text : ''))
       .join('')
       .trim();
-    const raw = this.parse(text) as { edits?: unknown; note?: unknown; add?: unknown; hide?: unknown; rebuild?: unknown };
+    const raw = this.parse(text) as { edits?: unknown; note?: unknown; add?: unknown; hide?: unknown; rebuild?: unknown; move?: unknown; slide?: unknown };
     const edits = Array.isArray(raw.edits) ? raw.edits : [];
     const out: Record<string, DeckElement> = {};
     for (const e of edits as { path?: unknown; element?: unknown }[]) {
       const path = typeof e?.path === 'string' ? e.path : '';
       const original = input[path];
-      if (!original || !isElement(original) || original.kind === 'widget' || !e.element || typeof e.element !== 'object') continue;
+      if (!original || !isElement(original) || !e.element || typeof e.element !== 'object') continue;
       try {
         // Missing "kind" means the same kind; a different kind is refused by validate().
         const next = this.validate(original, { kind: original.kind, ...(e.element as object) });
@@ -366,8 +466,18 @@ export class AiService {
       }))
       .filter((r) => r.prompt && input[r.path]?.kind === 'widget')
       .slice(0, 2);
+    const move: NonNullable<EditSlideResult['move']> = {};
+    for (const [path, b] of Object.entries((raw.move && typeof raw.move === 'object' ? raw.move : {}) as Record<string, Record<string, unknown>>)) {
+      if (!path.startsWith('_free.') || !input[path] || !b || typeof b !== 'object') continue;
+      const n = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v * 100) / 100)) : undefined);
+      const [x, y, w, h] = [n(b.x, -20, 98), n(b.y, -20, 98), n(b.w, 1, 120), n(b.h, 0.1, 120)];
+      if (x !== undefined && y !== undefined) move[path] = { x, y, ...(w ? { w } : {}), ...(h ? { h } : {}) };
+    }
+    const slide = cleanSlidePatch(raw.slide);
     return {
       elements: out,
+      ...(Object.keys(move).length ? { move } : {}),
+      ...(slide ? { slide } : {}),
       ...(build.length ? { build } : {}),
       ...(rebuild.length ? { rebuild } : {}),
       ...(hidden.length ? { hidden } : {}),
@@ -585,7 +695,7 @@ Return ONLY JSON: {"index": <number>, "label": "<2-5 word section name, e.g. Imm
 
   /** Write (or change) an interactive element: one self-contained HTML document in the slide's look. */
   async widget(req: WidgetRequest): Promise<{ html: string; name: string }> {
-    const prompt = typeof req?.prompt === 'string' ? req.prompt.trim().slice(0, 3000) : '';
+    const prompt = typeof req?.prompt === 'string' ? req.prompt.trim().slice(0, 10_000) : '';
     if (!prompt) throw new BadRequestException('Describe the interactive element you want');
     const current = typeof req.html === 'string' && req.html.trim() ? req.html.slice(0, 120_000) : '';
     const color = (v: unknown, d: string) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : d);
@@ -813,9 +923,16 @@ Return ONLY JSON: {"index": <number>, "label": "<2-5 word section name, e.g. Imm
           autoplay: typeof r.autoplay === 'boolean' ? r.autoplay : original.autoplay,
           loop: typeof r.loop === 'boolean' ? r.loop : original.loop,
         };
-      case 'widget':
-        // Its code is the PM's (or a template's): Ask AI leaves it as it is.
-        return original;
+      case 'widget': {
+        // Its content only (the data block, in the shape its code reads); the code itself changes through "rebuild".
+        if (original.preset) {
+          const preset = cleanPreset({ kind: original.preset.kind, data: r.data });
+          return preset && r.data ? { ...original, preset } : original;
+        }
+        const now = readWidgetData(original.html);
+        if (!now || !r.data) return original;
+        return { ...original, html: writeWidgetData(original.html, fitWidgetData(now, r.data) as WidgetDataObject) };
+      }
     }
   }
 }

@@ -12,6 +12,8 @@ import {
   type WorkItem,
 } from '@pm-deck/shared';
 import { api } from '@/lib/api';
+import { useUndo } from '@/lib/undo';
+import { deleteLater } from '@/lib/deleteLater';
 import { uploadFile } from '@/lib/images';
 import { LAYOUTS } from '@/components/deck/layouts';
 import { cls } from '@/components/deck/elements';
@@ -144,7 +146,7 @@ export function WorkEditor({
 }: {
   work: WorkItem | null;
   onSaved: (w: WorkItem) => void;
-  onDeleted: (id: string) => void;
+  onDeleted: () => void;
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState<Draft>(() =>
@@ -169,6 +171,7 @@ export function WorkEditor({
   const [uploading, setUploading] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
 
+  const undo = useUndo();
   const set = (patch: Partial<Draft>) => {
     setDraft((d) => ({ ...d, ...patch }));
     setDirty(true);
@@ -247,16 +250,10 @@ export function WorkEditor({
     }
   };
 
-  const remove = async () => {
-    if (!work || !(await confirmDialog({ title: `Delete ${work.name}?`, message: 'It leaves the works library. Decks that already show it keep their slides.', confirmLabel: 'Delete work' }))) return;
-    setBusy('delete');
-    try {
-      await api.deleteWork(work.id);
-      onDeleted(work.id);
-    } catch (err) {
-      setError((err as Error).message);
-      setBusy(null);
-    }
+  const remove = () => {
+    if (!work) return;
+    deleteLater({ kind: 'work', id: work.id, path: `/works/${work.id}`, text: `Deleted “${work.name}”` });
+    onDeleted();
   };
 
   const anyUpload = uploading.size > 0;
@@ -331,7 +328,11 @@ export function WorkEditor({
             busy={uploading.has('cover')}
             emptyLabel="Add cover image (devices mockup or photo)"
             onFiles={(files) => upload('cover', files.slice(0, 1), (url) => set({ cover: url }))}
-            onClear={() => set({ cover: '' })}
+            onClear={() => {
+              const { cover } = draft;
+              set({ cover: '' });
+              undo.offer('Removed the cover picture', () => setDraft((d) => (d.cover ? d : { ...d, cover })));
+            }}
           />
           <div className="mini-picker" role="radiogroup" aria-label="Cover template">
             {WORK_COVER_LAYOUTS.map((l) => (
@@ -363,9 +364,9 @@ export function WorkEditor({
                 <button
                   type="button"
                   className="tool-btn"
-                  onClick={async () => {
-                    if (g.images.length && !(await confirmDialog({ title: 'Remove this gallery page?', message: 'Its pictures are taken out of this work.', confirmLabel: 'Remove' }))) return;
+                  onClick={() => {
                     set({ galleries: draft.galleries.filter((x) => x.id !== g.id) });
+                    undo.offer(`Removed gallery page ${gi + 1}`, () => setDraft((d) => ({ ...d, galleries: d.galleries.some((x) => x.id === g.id) ? d.galleries : [...d.galleries.slice(0, gi), g, ...d.galleries.slice(gi)] })));
                   }}
                 >
                   <Trash2 size={14} /> Remove page
@@ -414,7 +415,13 @@ export function WorkEditor({
                         }),
                       )
                     }
-                    onClear={() => setGallery(g.id, { images: g.images.map((s, j) => (j === i ? '' : s)) })}
+                    onClear={() => {
+                      const was = g.images[i];
+                      setGallery(g.id, { images: g.images.map((s, j) => (j === i ? '' : s)) });
+                      undo.offer('Removed the picture', () =>
+                        setDraft((d) => ({ ...d, galleries: d.galleries.map((x) => (x.id === g.id && !x.images[i] ? { ...x, images: x.images.map((s, j) => (j === i ? was : s)) } : x)) })),
+                      );
+                    }}
                   />
                 ))}
               </div>

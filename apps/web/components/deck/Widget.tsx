@@ -125,7 +125,7 @@ export function Widget({ p, className }: { p: string; className?: string }) {
     <Selectable
       p={p}
       el={el}
-      className={cls('el-widget', live && 'is-live', className)}
+      className={cls('el-widget', live && 'is-live', el.invert && 'is-inverted', className)}
       style={{ '--wg-ar': String(ratio) } as CSSProperties}
     >
       <span className="widget-screen" ref={screen}>

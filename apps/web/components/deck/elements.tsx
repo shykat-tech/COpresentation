@@ -237,6 +237,8 @@ export function textStyle(st: TextStyle | undefined): {
   const style: CSSProperties = {};
   const v = style as Record<string, string | number>;
   if (st.scale && st.scale !== 1) v['--ts'] = st.scale;
+  if (st.size) v['--fz'] = `${st.size}cqw`;
+  if (st.stretch) style.fontStretch = `${st.stretch}%`;
   if (st.color) {
     v['--tc'] = st.color;
     v['--tc-end'] = `color-mix(in srgb, ${st.color} 45%, transparent)`;
@@ -275,6 +277,7 @@ export function textStyle(st: TextStyle | undefined): {
     style,
     className: cls(
       st.color && 't-colored',
+      !!st.size && 't-sized',
       st.gradient === true && 't-grad-on',
       st.gradient === false && 't-grad-off',
       !!st.outline && st.hollow && 't-hollow',

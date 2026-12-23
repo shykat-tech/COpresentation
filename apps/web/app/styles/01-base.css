@@ -422,7 +422,7 @@ code {
   position: relative;
 }
 .stage-frame .stage {
-  width: min(100cqw - 48px, calc((100cqh - 94px) * 1.7778));
+  width: min(100cqw - 48px, calc((100cqh - 40px) * 1.7778));
 }
 .slide-shell {
   display: flex;
@@ -440,25 +440,6 @@ code {
 }
 
 /* ---------- edit bar ---------- */
-
-.editbar-slot {
-  position: relative;
-  z-index: 20;
-  height: 50px;
-}
-.editbar-slot > .editbar {
-  position: absolute;
-  inset: 0 0 auto;
-  box-shadow: 0 18px 40px -18px rgb(0 0 0 / calc(0.7 * var(--shade)));
-}
-@media (max-width: 760px) {
-  .editbar-slot {
-    height: auto;
-  }
-  .editbar-slot > .editbar {
-    position: static;
-  }
-}
 .editbar {
   display: flex;
   align-items: center;
@@ -469,9 +450,6 @@ code {
   border: 1px solid var(--ui-line);
   background: var(--ui-panel);
   flex-wrap: wrap;
-}
-.editbar-target {
-  min-width: 0;
 }
 .chip {
   display: inline-flex;

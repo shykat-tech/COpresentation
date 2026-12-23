@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { MockupDevice, MockupItem } from '@pm-deck/shared';
 import { api } from './api';
+import { useKept } from './deleteLater';
 
 // ---------- Finding the screen in a photo ----------
 
@@ -499,7 +500,7 @@ export function useMockupLibrary(enabled = true): MockupItem[] | null {
       listeners = listeners.filter((f) => f !== on);
     };
   }, [enabled]);
-  return list;
+  return useKept('mockup', list);
 }
 
 /** After a change on the Mockups page: everyone using the library sees the new list. */

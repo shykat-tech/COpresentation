@@ -1,0 +1,208 @@
+/* =========================================================================
+   EDITOR · ONE BAR
+   The top bar and the canvas tools are one slim, flat line over the canvas: no box, no fills, so the slide is what
+   stands out. Only Present is filled. Left = the deck, middle = the canvas tools (EditBar, a portal into
+   .topbar-tools), right = search, comments, more, Share, Present. The slide panel holds its own toggle; hidden, a
+   small tab waits on the canvas's right edge (in its 24px gutter, never over the slide).
+   ========================================================================= */
+.editor .topbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 16px;
+  position: relative;
+  z-index: 20;
+  height: 34px;
+  margin-bottom: -4px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+/* an open pop-up or menu sits above Ask AI, the floating bar and the canvas tools */
+.editor .topbar:has(details[open], .dl-scrim) {
+  z-index: 45;
+}
+.editor .topbar .icon-btn,
+.editor .topbar .bar-btn,
+.editor .topbar .present-btn {
+  height: 30px;
+}
+.editor .topbar .icon-btn {
+  width: 30px;
+}
+
+/* ---- left: the deck ---- */
+.editor .topbar-start {
+  gap: 4px;
+  padding: 0;
+}
+.editor .topbar-title {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  margin: 0 2px;
+}
+.editor .topbar-title .tpl-badge {
+  flex: none;
+  margin: 0;
+}
+.editor .topbar .save-state {
+  padding: 0 4px;
+}
+/* all is well: just the check; anything else says what's going on */
+.editor .topbar .save-state.is-saved > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.editor .topbar .review-pill {
+  height: 26px;
+  padding: 0 8px;
+  border-color: transparent;
+  background: none;
+  color: var(--ui-soft);
+  font-weight: 500;
+}
+.editor .topbar .review-pill:hover {
+  background: rgb(var(--tint) / 0.07);
+  color: var(--ui-fg);
+}
+
+/* ---- middle: the canvas tools ---- */
+.topbar-tools {
+  display: flex;
+  justify-content: center;
+}
+.editor .editbar.editbar-top {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  animation: none;
+}
+.editor .editbar-top .tool-btn,
+.editor .editbar-top .tog,
+.editor .editbar.editbar-top .box-pop > summary.tool-btn {
+  height: 30px;
+}
+.editor .editbar.editbar-top .insert-pop > summary.tool-btn {
+  margin: 0;
+  background: none;
+  color: var(--ui-fg);
+  font-weight: 500;
+  filter: none;
+}
+.editor .editbar.editbar-top .insert-pop > summary.tool-btn:hover {
+  background: rgb(var(--tint) / 0.07);
+}
+.editor .editbar.editbar-top .insert-pop[open] > summary.tool-btn {
+  background: var(--sel-fill);
+}
+.editor .editbar-top .editbar-actions {
+  gap: 0;
+}
+
+/* ---- right: Share is text, Present the one filled button ---- */
+.editor .topbar-actions {
+  justify-content: flex-end;
+  gap: 2px;
+}
+.editor .topbar .bar-btn {
+  padding: 0 10px;
+  border-color: transparent;
+  background: none;
+  font-weight: 500;
+}
+.editor .topbar .bar-btn:hover {
+  background: rgb(var(--tint) / 0.07);
+}
+.editor .topbar .present-btn {
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+/* ---- narrower: words go before tools ---- */
+@container topbar (max-width: 900px) {
+  .topbar .editbar-top .box-pop:not(.insert-pop) > summary.tool-btn,
+  .topbar .bar-btn {
+    font-size: 0 !important;
+    gap: 0 !important;
+  }
+}
+@container topbar (max-width: 760px) {
+  .topbar .editbar-top .insert-pop > summary.tool-btn,
+  .topbar .review-pill {
+    font-size: 0 !important;
+    gap: 0 !important;
+  }
+  .topbar .review-pill em {
+    display: none;
+  }
+}
+
+/* ---- the slide panel's own toggle ---- */
+.editor .inspector .panel-hide {
+  flex: none;
+  margin-left: -8px;
+  color: var(--ui-soft);
+}
+/* pinned while the settings scroll, so the panel can be hidden from anywhere in it */
+.editor .inspector .slide-head {
+  display: contents;
+}
+.editor .inspector .slide-head > .psec-head {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+/* section titles and jumps (settings search, "Selected") stop below it */
+.editor .inspector .insp-title {
+  top: 54px;
+}
+.editor .inspector :is(.psec, [data-setting]) {
+  scroll-margin-top: 54px;
+}
+.panel-tab {
+  position: absolute;
+  z-index: 24;
+  top: 14px;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--glass-line);
+  border-right: 0;
+  border-radius: 8px 0 0 8px;
+  background: var(--glass-sheen), var(--glass);
+  color: var(--ui-soft);
+}
+.panel-tab:hover {
+  background: var(--sel-fill);
+  color: var(--ui-fg);
+}
+
+/* ---- Insert menu: as tall as its content, scrolling inside a short window ---- */
+.editbar-top .insert-pop > .pop-panel {
+  max-height: calc(100dvh - 64px);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  background: var(--pop-sheen), var(--pop-glass);
+  -webkit-backdrop-filter: var(--pop-blur);
+  backdrop-filter: var(--pop-blur);
+}
+.editbar-top .insert-pop > .pop-panel::before {
+  content: none;
+}
+.editbar-top .insert-pop .shape-tile {
+  aspect-ratio: auto;
+  height: 40px;
+}

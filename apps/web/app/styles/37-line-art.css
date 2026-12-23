@@ -95,10 +95,6 @@ textarea.field.scene-code-src.art-src {
     linear-gradient(currentColor, currentColor) 3px 8px / 11px 1.5px no-repeat;
   opacity: 0.9;
 }
-/* an open edit-bar pop-up sits above Ask AI and the canvas tools */
-.editbar-slot:has(details[open]) {
-  z-index: 40;
-}
 /* own drawings in another viewBox keep the built-ins' line weight (--la-k = viewBox width / 200) */
 .lineart path {
   stroke-width: calc(1.1 * var(--la-k, 1) * var(--la-w, 1));

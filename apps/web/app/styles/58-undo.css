@@ -1,0 +1,98 @@
+/* =========================================================================
+   UNDO: "Deleted … · Undo 10" after every delete (lib/undo.tsx). App pages: bottom center; the editor: under its top
+   bar, clear of Ask AI, the canvas bars and the filmstrip.
+   ========================================================================= */
+.undo-host {
+  position: fixed;
+  z-index: 400;
+  left: 50%;
+  bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+body:has(.editor) .undo-host {
+  top: 54px;
+  bottom: auto;
+}
+.undo-toast {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 5px 5px 5px 14px;
+  overflow: hidden;
+  border: 1px solid var(--ui-line-strong);
+  border-radius: 12px;
+  background: var(--ui-panel);
+  box-shadow: 0 16px 40px -14px rgb(0 0 0 / calc(0.8 * var(--shade)));
+  color: var(--ui-fg);
+  font-family: var(--font-app);
+  font-size: 13px;
+  pointer-events: auto;
+  animation: undo-in 0.2s ease both;
+}
+.undo-toast > svg {
+  flex: none;
+  color: var(--ui-muted);
+}
+.undo-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.undo-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  margin-left: 6px;
+  padding: 0 8px 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: rgb(var(--tint) / 0.1);
+  color: var(--ui-fg);
+  font: inherit;
+  font-weight: 600;
+}
+.undo-btn:hover {
+  background: rgb(var(--tint) / 0.16);
+}
+.undo-btn b {
+  min-width: 18px;
+  color: var(--ui-muted);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.undo-left {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--ui-primary);
+  transform-origin: left;
+  animation: undo-left linear both;
+}
+@keyframes undo-left {
+  to {
+    transform: scaleX(0);
+  }
+}
+@keyframes undo-in {
+  from {
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .undo-toast {
+    animation: none;
+  }
+}

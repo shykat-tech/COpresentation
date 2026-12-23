@@ -35,6 +35,10 @@ import type {
   LinkStats,
   ShareLink,
   TemplateSummary,
+  DeckOutlineSlide,
+  DeckPlan,
+  ScenePreset,
+  Slide,
 } from '@pm-deck/shared';
 import { accessToken, SESSION_ENDED } from './session';
 
@@ -122,10 +126,14 @@ export const api = {
   getDeck: (id: string) => request<Deck>(`/decks/${id}`),
   saveDeck: (deck: Deck) => request<Deck>(`/decks/${deck.id}`, { method: 'PUT', body: JSON.stringify(deck) }),
   duplicateDeck: (id: string) => request<Deck>(`/decks/${id}/duplicate`, { method: 'POST' }),
-  deleteDeck: (id: string) => request<{ ok: true }>(`/decks/${id}`, { method: 'DELETE' }),
   resetDeck: (id: string) => request<Deck>(`/decks/${id}/reset`, { method: 'POST' }),
   /** Templates: listed and made here; opened, saved and deleted as decks (/decks/:id). */
+  /** Delete for good: called by deleteLater() (lib/deleteLater.ts) once its 10-second undo has passed. */
+  remove: (path: string) => request<{ ok: true }>(path, { method: 'DELETE' }),
   listTemplates: () => request<TemplateSummary[]>('/templates'),
+  /** Starter templates taken off the list (admins). */
+  removedTemplates: () => request<TemplateSummary[]>('/templates/removed'),
+  restoreTemplate: (id: string) => request<{ ok: true }>(`/templates/${encodeURIComponent(id)}/restore`, { method: 'POST' }),
   getTemplate: (id: string) => request<Deck>(`/templates/${encodeURIComponent(id)}`),
   createTemplate: (body: { from?: string; title?: string; description?: string }) =>
     request<Deck>('/templates', { method: 'POST', body: JSON.stringify(body) }),
@@ -152,6 +160,8 @@ export const api = {
     context?: Record<string, string | undefined>;
     layout?: Record<string, { x: number; y: number; w: number; h: number }>;
     look?: WidgetLook;
+    /** The slide's settings now (page, style, accent, scene, transition). */
+    slide?: Record<string, unknown>;
   }) =>
     request<{
       elements: Record<string, DeckElement>;
@@ -161,8 +171,15 @@ export const api = {
       rebuild?: { path: string; prompt: string }[];
       /** Elements the new ones replace: switched off once they are in. */
       hidden?: string[];
+      /** Free elements moved or resized (new place in % of the slide). */
+      move?: Record<string, { x: number; y: number; w?: number; h?: number }>;
+      /** Slide settings that change. */
+      slide?: Partial<Slide> & { scenePreset?: ScenePreset };
       note?: string;
     }>('/ai/edit-slide', { method: 'POST', body: JSON.stringify(body) }),
+  /** One instruction for the whole deck, or the slides in `scope`: a plan for the editor to carry out. */
+  editDeck: (body: { slides: DeckOutlineSlide[]; scope?: string[]; instruction: string; context?: Record<string, string | undefined> }) =>
+    request<DeckPlan>('/ai/edit-deck', { method: 'POST', body: JSON.stringify(body) }),
   /** Mockup library: Claude finds every screen in a photo whose screens aren't see-through (largest first). */
   findScreen: (body: { image: string; width: number; height: number }) =>
     request<{ found: boolean; screens: { device: MockupDevice; quad: [number, number][] }[]; note?: string }>('/ai/find-screen', {
@@ -228,13 +245,11 @@ export const api = {
   /** Back to the automatic picture. */
   resetReferenceImage: (id: string) => request<ReferenceItem>(`/references/${id}/image`, { method: 'DELETE' }),
   recaptureReference: (id: string) => request<ReferenceItem>(`/references/${id}/recapture`, { method: 'POST' }),
-  deleteReference: (id: string) => request<{ ok: true }>(`/references/${id}`, { method: 'DELETE' }),
 
   listMockups: () => request<MockupItem[]>('/mockups'),
   createMockup: (body: MockupInput) => request<MockupItem>('/mockups', { method: 'POST', body: JSON.stringify(body) }),
   updateMockup: (id: string, patch: MockupInput) =>
     request<MockupItem>(`/mockups/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
-  deleteMockup: (id: string) => request<{ ok: true }>(`/mockups/${id}`, { method: 'DELETE' }),
 
   // Team: names for @mentions and reviewers.
   team: () => request<{ id: string; name: string; role: Role }[]>('/team'),
@@ -244,7 +259,6 @@ export const api = {
   createBrandKit: (input: BrandKitInput) => request<BrandKit>('/brand-kits', { method: 'POST', body: JSON.stringify(input) }),
   updateBrandKit: (id: string, input: BrandKitInput) =>
     request<BrandKit>(`/brand-kits/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
-  deleteBrandKit: (id: string) => request<{ ok: true }>(`/brand-kits/${id}`, { method: 'DELETE' }),
 
   // Comments
   listComments: (deckId: string) => request<DeckComment[]>(`/decks/${encodeURIComponent(deckId)}/comments`),
@@ -252,8 +266,6 @@ export const api = {
     request<DeckComment>(`/decks/${encodeURIComponent(deckId)}/comments`, { method: 'POST', body: JSON.stringify(input) }),
   updateComment: (deckId: string, id: string, patch: { resolved?: boolean; body?: string }) =>
     request<DeckComment>(`/decks/${encodeURIComponent(deckId)}/comments/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
-  deleteComment: (deckId: string, id: string) =>
-    request<{ ok: true }>(`/decks/${encodeURIComponent(deckId)}/comments/${id}`, { method: 'DELETE' }),
 
   // Share links + viewer analytics
   listLinks: (deckId: string) => request<ShareLink[]>(`/decks/${encodeURIComponent(deckId)}/links`),
@@ -261,8 +273,6 @@ export const api = {
     request<ShareLink>(`/decks/${encodeURIComponent(deckId)}/links`, { method: 'POST', body: JSON.stringify({ label }) }),
   updateLink: (deckId: string, id: string, patch: { active?: boolean; label?: string }) =>
     request<ShareLink>(`/decks/${encodeURIComponent(deckId)}/links/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
-  deleteLink: (deckId: string, id: string) =>
-    request<{ ok: true }>(`/decks/${encodeURIComponent(deckId)}/links/${id}`, { method: 'DELETE' }),
   linkStats: (deckId: string, id: string) => request<LinkStats>(`/decks/${encodeURIComponent(deckId)}/links/${id}/stats`),
   openShare: (token: string) => request<{ deck: Deck; linkId: string }>(`/share/${encodeURIComponent(token)}`),
 
@@ -275,10 +285,8 @@ export const api = {
   addWork: (body: WorkInput) => request<WorkItem>('/works', { method: 'POST', body: JSON.stringify(body) }),
   updateWork: (id: string, patch: WorkInput) =>
     request<WorkItem>(`/works/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
-  deleteWork: (id: string) => request<{ ok: true }>(`/works/${id}`, { method: 'DELETE' }),
   listLogos: () => request<LogoItem[]>('/logos'),
   addLogo: (body: LogoInput) => request<LogoItem>('/logos', { method: 'POST', body: JSON.stringify(body) }),
   updateLogo: (id: string, patch: LogoInput) =>
     request<LogoItem>(`/logos/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
-  deleteLogo: (id: string) => request<{ ok: true }>(`/logos/${id}`, { method: 'DELETE' }),
 };

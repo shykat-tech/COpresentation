@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import {
   stripDecor,
@@ -49,11 +50,28 @@ import {
 import { api } from '@/lib/api';
 import { BLOCKS } from './blocks';
 import { SlideContext, type SlideCtx } from './context';
-import { EditBar, lookOf } from './EditBar';
-import { AskAI } from './AskAI';
+import { EditBar, itemName, lookOf } from './EditBar';
+import { freeIndex, removedBy, removedItems, type Removed } from './editor/takeBack';
+import { AskAI, type DeckAsk } from './AskAI';
+import {
+  addFree,
+  aiContext,
+  aiError,
+  answerPatch,
+  applyAnswer,
+  askable,
+  buildId,
+  buildingDoc,
+  endBuild,
+  isStaleBuild,
+  pxSize,
+  slideSettings,
+  startBuild,
+} from '@/lib/askAi';
 import { cls, FreeLayer, T } from './elements';
 import { cardVars } from './cards';
 import { newFreeElement, type InsertKind } from './insert';
+import { FixedFit, SlidePictureLayer } from './FixedPage';
 import { ImmersiveBackdrop } from './ImmersiveBackdrop';
 import { backdropProps, slideTheme } from './theme';
 import { CutProgress, type CutWork } from './CutProgress';
@@ -252,8 +270,16 @@ export interface SlideViewProps {
   onShowArt?: () => void;
   /** The slide's background got selected on the canvas (the editor brings its settings forward). */
   onBackgroundSelect?: () => void;
+  /** Ask AI changed the slide's settings (page, style, scene…); `before` = the slide as it was, for Undo. */
+  onAiPatch?: (patch: Partial<Slide>, before: Slide) => void;
+  /** Something was deleted on this slide: offer an undo. `here` takes it back while the slide is still open (false = it isn't). Returns a function that closes the offer. */
+  onRemoved?: (removed: Removed, here: () => boolean) => () => void;
+  /** Ask AI beyond this slide: the slides picked in the filmstrip, or the whole deck. */
+  deckAi?: DeckAsk;
   /** The right panel's slot for the selection's settings (null while it is closed). */
   panelSlot?: HTMLElement | null;
+  /** Where the canvas tools go (the middle of the top bar). */
+  toolSlot?: HTMLElement | null;
   /** Show the selection's settings in the right panel (the floating bar's panel button). */
   onMoreSettings?: () => void;
 }
@@ -426,6 +452,20 @@ function slideText(node: ContentNode, out: string[] = []): string[] {
   return out;
 }
 
+const DELETED: Record<DeckElement['kind'], string> = {
+  text: 'text',
+  image: 'picture',
+  button: 'button',
+  icon: 'icon',
+  lineart: 'line art',
+  shape: 'shape',
+  table: 'table',
+  chart: 'chart',
+  embed: 'embed',
+  widget: 'interactive element',
+};
+const deletedText = (els: unknown[]) => (els.length === 1 && isElement(els[0]) ? `Deleted the ${DELETED[els[0].kind]}` : `Deleted ${els.length} elements`);
+
 export function SlideView({
   deck,
   slide,
@@ -445,8 +485,12 @@ export function SlideView({
   onArtSelect,
   onShowArt,
   panelSlot,
+  toolSlot,
   onMoreSettings,
   onBackgroundSelect,
+  onAiPatch,
+  onRemoved,
+  deckAi,
 }: SlideViewProps) {
   // The editable slide keeps a local working copy (fast while dragging) that autosaves into the deck.
   // The copy includes the template's decorations (logo, rules, labels, footer: decor.ts); only the ones
@@ -572,16 +616,47 @@ export function SlideView({
     setHistoryTick((n) => n + 1);
   }, []);
 
+  /** Undo offers still on screen for deletes on this slide. */
+  const offers = useRef<{ stale: Removed['stale']; close: () => void }[]>([]);
+  const live = useRef(false);
+  useEffect(() => {
+    live.current = true;
+    return () => void (live.current = false);
+  }, []);
+  const onRemovedRef = useRef(onRemoved);
+  onRemovedRef.current = onRemoved;
+  const quiet = useRef(false);
+  const offerUndo = useCallback((r: Removed | null) => {
+    if (!r || quiet.current) return;
+    const close = onRemovedRef.current?.(r, () => {
+      if (!live.current) return false;
+      replaceRef.current(r.restore(draftRef.current));
+      return true;
+    });
+    if (close) offers.current.push({ stale: r.stale, close });
+  }, []);
+  // Ctrl+Z (or anything else) brought it back already: its Undo goes.
+  useEffect(() => {
+    offers.current = offers.current.filter((o) => {
+      if (!o.stale(draft)) return true;
+      o.close();
+      return false;
+    });
+  }, [draft]);
+
   /** Write into the working copy. Transient writes (live dragging) don't add an undo step; the gesture took one at its start. */
   const update = useCallback(
     (path: string, value: ContentNode, transient = false) => {
-      if (!transient) snapshot();
+      if (!transient) {
+        snapshot();
+        offerUndo(removedBy(draftRef.current, path, value, (a) => (a === 'items' && slide.block === 'awards' ? 'award' : itemName(a).toLowerCase())));
+      }
       const next = setAt(draftRef.current, path, value);
       draftRef.current = next;
       setDraft(next);
       setError(null);
     },
-    [snapshot],
+    [snapshot, offerUndo, slide.block],
   );
 
   /** Replace the whole working copy (item and free-element operations) as one undo step. */
@@ -595,6 +670,9 @@ export function SlideView({
     },
     [snapshot],
   );
+
+  const replaceRef = useRef(replace);
+  replaceRef.current = replace;
 
   /** Opacity of the selection (elements and whole cards), one undo step per gesture; see EditActions.opacity. */
   const setOpacity = (value: number, live = false) => {
@@ -801,7 +879,9 @@ export function SlideView({
         replace(duplicateItem(cur, lv.array, lv.index));
         setSelected(retarget(selected, lv.path, lv.array, lv.index + 1));
       } else if (op === 'remove') {
-        replace(removeItem(cur, lv.array, lv.index));
+        const next = removeItem(cur, lv.array, lv.index);
+        if (next !== cur) offerUndo(removedItems(cur, [{ array: lv.array, index: lv.index }], [], `Deleted the ${itemName(lv.array).toLowerCase()}`));
+        replace(next);
         setSelected(null);
       } else {
         const to = lv.index + (op === 'up' ? -1 : 1);
@@ -811,7 +891,7 @@ export function SlideView({
       setMulti([]);
       setEditingPath(null);
     },
-    [levels, selected, replace],
+    [levels, selected, replace, offerUndo],
   );
 
   const freeList = () => (getAt(draftRef.current, FREE_KEY) as DeckElement[] | undefined) ?? [];
@@ -863,6 +943,7 @@ export function SlideView({
     const next = { ...draftRef.current };
     if (list.length) next[FREE_KEY] = list;
     else delete next[FREE_KEY];
+    offerUndo(removedItems(draftRef.current, [{ array: FREE_KEY, index: i }], [], deletedText([getAt(draftRef.current, selected)])));
     replace(next);
     setSelected(null);
     setMulti([]);
@@ -890,9 +971,10 @@ export function SlideView({
         else delete el.hidden;
         next = setAt(next, p, el);
       }
+      if (hidden) offerUndo(removedItems(draftRef.current, [], group(), deletedText(group().map((p) => getAt(draftRef.current, p)))));
       replace(next);
     },
-    [group, replace],
+    [group, replace, offerUndo],
   );
 
   const setLock = useCallback(
@@ -1106,6 +1188,8 @@ export function SlideView({
 
   const cutSelection = (): boolean => {
     if (!copySelection()) return false;
+    // Cut isn't a delete: it is on the clipboard.
+    quiet.current = true;
     if (selectedItem) itemOp(0, 'remove');
     else if (isFree && !elementLocked) removeFree();
     else if (!elementLocked) {
@@ -1113,6 +1197,7 @@ export function SlideView({
       setSelected(null);
       setMulti([]);
     }
+    quiet.current = false;
     return true;
   };
 
@@ -1739,7 +1824,7 @@ export function SlideView({
         element,
         instruction,
         // Research + brief from the deck builder keep edits grounded in what we know about the client.
-        context: aiContext(content),
+        context: aiContext(deck, slide, content),
       });
       // AI rewrites the content; where the element sits, its animation, link, lock… stay the PM's choice.
       const next = keepMeta(res.element, element);
@@ -1759,24 +1844,6 @@ export function SlideView({
     }
   };
 
-  /** A failed AI request, in words a PM can act on. */
-  const aiError = (e: unknown) => {
-    const m = e instanceof Error ? e.message : '';
-    if (!m || /failed to fetch|network/i.test(m)) return 'Couldn’t reach the server. Check your connection and try again.';
-    return m;
-  };
-
-  /** What the AI knows about the deck besides the slide (shared by element and slide edits). */
-  const aiContext = (c: Content) => ({
-    client: deck.client.name,
-    industry: deck.client.industry,
-    block: slide.block,
-    slideText: slideText(c).join(' | ').slice(0, 2000),
-    research: deck.research?.summary,
-    brief: deck.brief?.slice(0, 3000),
-    brand: deck.theme.brand.primary,
-  });
-
   /**
    * Ask AI about the whole slide: every visible, unlocked element goes along; the answer replaces elements by
    * path (layout, animation, links and locks stay), as one undo step. Changed elements get the afterglow.
@@ -1790,23 +1857,22 @@ export function SlideView({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per slide opened
   }, [slide.id, editable]);
 
-  const askSlide = async (instruction: string) => {
+  const askSlide = async (instruction: string, only?: string[]) => {
     const base = draftRef.current;
-    const elements: Record<string, DeckElement> = {};
-    walkElements(base, (el, path) => {
-      if (el.hidden || (el.lock && !(el.lock === 'admin' && isAdmin))) return;
-      // Automatic texts (slide number, item number, totals) aren't the AI's to rewrite.
-      if (el.kind === 'text' && /^\{\w+\}$/.test(el.value.trim())) return;
-      // Something still being built isn't there yet.
-      if (el.kind === 'widget' && buildId(el)) return;
-      elements[path] = el;
-    });
-    if (!Object.keys(elements).length) return;
+    const elements = askable(base, isAdmin, only);
+    if (!Object.keys(elements).length) {
+      void notify({ title: 'Nothing to change', message: only ? 'What you selected is locked or empty.' : 'This slide has nothing Ask AI can change yet.', tone: 'info' });
+      return;
+    }
     setBusy(true);
     setError(null);
-    setAiSlide(true);
     if (aiTimer.current) clearTimeout(aiTimer.current);
-    setAi(null);
+    // A selection glows itself; the whole slide glows round its edge.
+    if (only) setAi({ paths: only, done: false });
+    else {
+      setAi(null);
+      setAiSlide(true);
+    }
     try {
       // Where each element sits (% of the slide), so new interactive elements land in free space or over what they replace.
       const layout: Record<string, { x: number; y: number; w: number; h: number }> = {};
@@ -1824,52 +1890,32 @@ export function SlideView({
           };
         }
       }
-      const res = await api.editSlide({ elements, instruction, context: aiContext(base), layout, look: lookOf(node) });
-      // Apply onto the current draft: edits made meanwhile stay, unless the AI rewrote the same element.
-      let next = draftRef.current;
-      const changed: string[] = [];
-      for (const [path, el] of Object.entries(res.elements ?? {})) {
-        const cur = getAt(next, path);
-        if (!isElement(cur) || cur.kind !== el.kind) continue;
-        const merged = keepMeta(el, cur);
-        if (merged.kind === 'image' && cur.kind === 'image' && cur.crop && merged.src === cur.src) merged.crop = cur.crop;
-        next = setAt(next, path, merged);
-        changed.push(path);
-      }
-      // What new interactive elements replace: switched off (a ghost in the editor, can be switched on again).
-      for (const path of res.hidden ?? []) {
-        const cur = getAt(next, path);
-        if (!isElement(cur) || cur.hidden) continue;
-        next = setAt(next, path, { ...cur, hidden: true });
-        changed.push(path);
-      }
-      // New interactive elements: a "building" placeholder where Claude placed each, filled in by its own request.
       const look = lookOf(node);
-      const builds = (res.build ?? []).map((b) => ({ ...b, id: Math.random().toString(36).slice(2, 10) }));
-      builds.forEach((b) => BUILDING.add(b.id));
-      if (builds.length) {
-        const list = (getAt(next, FREE_KEY) as DeckElement[] | undefined) ?? [];
-        let z = 0;
-        walkElements(next, (e) => (z = Math.max(z, e.box?.z ?? 0)));
-        const fresh = builds.map(
-          (b, i) => ({ kind: 'widget', name: 'Building…', html: buildingDoc(b.id, look), box: { ...b.box, z: z + 1 + i } }) as DeckElement,
-        );
-        next = setAt(next, FREE_KEY, [...list, ...fresh]);
-        changed.push(...fresh.map((_, i) => `${FREE_KEY}.${list.length + i}`));
-      }
-      // The AI says what it couldn't do (move things, change the background…) in a note.
-      if (!changed.length && !res.rebuild?.length)
-        void notify({
-          title: 'Nothing changed',
-          message: res.note || 'Ask AI found nothing to change on this slide. Try saying which text and how, e.g. “make the title shorter”.',
-          tone: 'info',
-        });
-      else {
-        replace(next);
+      const res = await api.editSlide({ elements, instruction, context: aiContext(deck, slide, base), layout, look, slide: only ? undefined : slideSettings(slide) });
+      // Applied onto the current draft: edits made meanwhile stay, unless the AI rewrote the same element.
+      const done = applyAnswer(deck, slide, draftRef.current, res);
+      // New interactive elements: a "building" placeholder where Claude placed each, filled in by its own request.
+      const builds = (res.build ?? []).map((b) => ({ ...b, id: startBuild() }));
+      const added = addFree(
+        done.content,
+        builds.map((b) => ({ kind: 'widget', name: 'Building…', html: buildingDoc(b.id, look), box: b.box }) as DeckElement),
+      );
+      const changed = [...done.changed, ...added.paths];
+      const patch = only ? null : answerPatch(slide, res);
+      if (changed.length) {
+        replace(added.content);
         setAi({ paths: changed, done: true });
         aiTimer.current = setTimeout(() => setAi(null), 1400);
-        if (res.note) void notify({ title: 'Done, with a note from Ask AI', message: res.note, tone: 'info' });
-      }
+      } else setAi(null);
+      if (patch) onAiPatch?.(patch, { ...slide, content: stripDecor(base, slide.block) });
+      // The AI says what it couldn't do in a note.
+      if (!changed.length && !patch && !res.rebuild?.length)
+        void notify({
+          title: 'Nothing changed',
+          message: res.note || `Ask AI found nothing to change ${only ? 'in your selection' : 'on this slide'}. Try saying which text and how, e.g. “make the title shorter”.`,
+          tone: 'info',
+        });
+      else if (res.note) void notify({ title: 'Done, with a note from Ask AI', message: res.note, tone: 'info' });
       // Build / change the interactive elements: one request each, the placeholder (or old version) stays until done.
       const at = (find: (el: DeckElement) => boolean) => {
         const list = (getAt(draftRef.current, FREE_KEY) as DeckElement[] | undefined) ?? [];
@@ -1879,10 +1925,9 @@ export function SlideView({
       const failed: string[] = [];
       await Promise.all([
         ...builds.map(async (b) => {
-          const mark = (el: DeckElement) => el.kind === 'widget' && buildId(el) === b.id;
-          const size = { w: Math.round((b.box.w / 100) * 1280), h: Math.round((b.box.h / 100) * 720) };
+          const mark = (el: DeckElement) => buildId(el) === b.id;
           try {
-            const w = await api.aiWidget({ prompt: b.prompt, look, size });
+            const w = await api.aiWidget({ prompt: b.prompt, look, size: pxSize(b.box) });
             const path = at(mark);
             const cur = path && getAt(draftRef.current, path);
             if (path && isElement(cur) && cur.kind === 'widget') replace(setAt(draftRef.current, path, { ...cur, html: w.html, name: w.name }));
@@ -1906,9 +1951,8 @@ export function SlideView({
           const cur = getAt(draftRef.current, r.path);
           if (!isElement(cur) || cur.kind !== 'widget') return;
           if (!cur.html) return void failed.push(`${cur.name || 'A built-in element'} is changed in its panel (or with Code first)`);
-          const size = { w: Math.round(((cur.box?.w ?? 60) / 100) * 1280), h: Math.round(((cur.box?.h ?? 60) / 100) * 720) };
           try {
-            const w = await api.aiWidget({ prompt: r.prompt, html: cur.html, look, size });
+            const w = await api.aiWidget({ prompt: r.prompt, html: cur.html, look, size: pxSize(cur.box) });
             const now = getAt(draftRef.current, r.path);
             if (isElement(now) && now.kind === 'widget') replace(setAt(draftRef.current, r.path, { ...now, html: w.html, name: w.name || now.name }));
           } catch (e) {
@@ -1916,21 +1960,25 @@ export function SlideView({
           }
         }),
       ]);
-      builds.forEach((b) => BUILDING.delete(b.id));
+      builds.forEach((b) => endBuild(b.id));
       if (failed.length) void notify({ title: 'The interactive part didn’t work', message: failed[0] });
     } catch (e) {
+      setAi(null);
       void notify({ title: 'Ask AI couldn’t change this slide', message: aiError(e) });
     } finally {
       setBusy(false);
       setAiSlide(false);
     }
   };
+  /** The selection for Ask AI: one element is rewritten on its own; cards, several elements and demos as part of the slide. */
+  const askSelection = (instruction: string) =>
+    element && !elementLocked && !multi.length && element.kind !== 'widget' ? ask(instruction) : askSlide(instruction, [selected!, ...multi]);
 
   // A click outside the slide (the canvas around it, the top bar, the filmstrip…) drops the selection, the
   // background's too. Editor chrome that works on the selection keeps it: edit bar, Ask AI, rulers, panels, dialogs.
   useEffect(() => {
     if (!editable) return;
-    const KEEP = '.editbar, .editbar-slot, .float-bar, .ask-ai-dock, .rulers, .panel, .modal-backdrop, .drawer-backdrop, [role="dialog"], [role="menu"], [role="listbox"]';
+    const KEEP = '.editbar, .float-bar, .ask-ai-dock, .rulers, .panel, .modal-backdrop, .drawer-backdrop, [role="dialog"], [role="menu"], [role="listbox"]';
     const onDown = (e: PointerEvent) => {
       const t = e.target as Element | null;
       const s = slideRef.current;
@@ -1951,6 +1999,7 @@ export function SlideView({
     if (!selected) return;
     if (elementLocked) return;
     const prev = element;
+    offerUndo(removedBy(draftRef.current, selected, el as unknown as ContentNode, itemName));
     let next = setAt(draftRef.current, selected, el);
     if (multi.length && prev?.kind === 'text' && el.kind === 'text') {
       const a = prev.style ?? {};
@@ -2166,18 +2215,26 @@ export function SlideView({
     if (selectedItem) return itemOp(0, 'remove');
     let next = draftRef.current;
     const gone: number[] = [];
+    const off: string[] = [];
     for (const p of selPaths) {
       const n = getAt(next, p);
       if (!isElement(n) || (n.lock && !(n.lock === 'admin' && isAdmin))) continue;
-      const parts = p.split('.');
-      if (parts[0] === FREE_KEY && parts.length === 2) gone.push(Number(parts[1]));
-      else next = setAt(next, p, { ...n, hidden: true } as DeckElement);
+      const free = freeIndex(p);
+      if (free !== null) gone.push(free);
+      else {
+        off.push(p);
+        next = setAt(next, p, { ...n, hidden: true } as DeckElement);
+      }
     }
     if (gone.length) {
       const list = ((getAt(next, FREE_KEY) as DeckElement[] | undefined) ?? []).filter((_, i) => !gone.includes(i));
       next = { ...next };
       if (list.length) next[FREE_KEY] = list;
       else delete next[FREE_KEY];
+    }
+    if (gone.length || off.length) {
+      const was = draftRef.current;
+      offerUndo(removedItems(was, gone.map((index) => ({ array: FREE_KEY, index })), off, deletedText([...gone.map((i) => getAt(was, `${FREE_KEY}.${i}`)), ...off.map((p) => getAt(was, p))])));
     }
     replace(next);
     setSelected(null);
@@ -2341,7 +2398,9 @@ export function SlideView({
           label: 'Hide',
           icon: <EyeOff size={14} />,
           onClick: () => {
+            quiet.current = true;
             act.setHidden(true);
+            quiet.current = false;
             setSelected(null);
             setMulti([]);
           },
@@ -2359,16 +2418,15 @@ export function SlideView({
     !!selected &&
     (editingPath === selected || editingPath === `${selected}.text` || editingPath.startsWith(`${selected}.rows.`));
   const Block = BLOCKS[slide.block];
-  const showBar = editable;
   const cards = cardVars(slide.cards);
 
   return (
     <SlideContext.Provider value={ctx}>
       <div className="slide-shell">
-        {showBar && (
-          // Fixed one-row slot: when the bar wraps it floats over the slide instead of pushing it down,
-          // so the slide never shifts under the pointer while you select or drag.
-          <div className="editbar-slot">
+        {/* In the middle of the top bar, not over the slide: the canvas keeps the height. */}
+        {editable &&
+          toolSlot &&
+          createPortal(
             <EditBar
               path={selected}
               element={element}
@@ -2396,27 +2454,36 @@ export function SlideView({
               slideRef={slideRef}
               panelSlot={panelSlot}
               onMore={onMoreSettings}
-              slideKind={{ type: slideType(slide), label: slideTypeLabel(slideType(slide)), block: slide.label }}
-            />
-          </div>
-        )}
+            />,
+            toolSlot,
+          )}
         {editable && (
           <AskAI
             slideRef={slideRef}
-            element={element && !elementLocked ? element : null}
-            targetKey={element && !elementLocked && selected ? `el:${selected}` : 'slide'}
+            selection={selected && !(elementLocked && !multi.length) ? { count: multi.length + 1, element: multi.length ? null : element } : null}
+            targetKey={selected && !elementLocked ? `el:${selected}:${multi.length}` : 'slide'}
+            slideType={slideTypeLabel(slideType(slide))}
+            picked={deckAi?.picked ?? 0}
+            deckBusy={deckAi?.busy ?? false}
+            openSignal={deckAi?.openSignal ?? 0}
             busy={busy}
-            onAsk={(t) => (element && !elementLocked ? ask(t) : askSlide(t))}
+            onAsk={(scope, t) => {
+              if (scope === 'selection') void askSelection(t);
+              else if (scope === 'slide') void askSlide(t);
+              else deckAi?.ask(t, scope);
+            }}
           />
         )}
         <div className={cls('slide-wrap', showRulers && 'has-rulers')}>
+        <FixedFit on={!!slide.fixed && !editable} background={scene && sceneOutside ? undefined : theme.scene.background}>
         <section
           className={cls(
             'slide',
-            deck.theme.skin && `skin-${deck.theme.skin}`,
+            slide.fixed ? 'is-fixed' : deck.theme.skin && `skin-${deck.theme.skin}`,
             `lvl-${layer}`,
             `tone-${theme.tone}`,
             theme.accentBrand && 'accent-brand',
+            theme.glowBrand && 'glow-brand',
             `block-${slide.block}`,
             `layout-${layoutOf(slide).variant}`,
             !layoutOf(slide).borders && 'no-borders',
@@ -2446,6 +2513,7 @@ export function SlideView({
           }}
           data-slide={slide.id}
         >
+          {slide.bg?.src && <SlidePictureLayer bg={slide.bg} />}
           {scene && !sceneOutside && <ImmersiveBackdrop {...scene} still={still} />}
           {layer !== 'regular' && <div className="glow" aria-hidden />}
           {layer !== 'regular' && <div className="grain" aria-hidden />}
@@ -2453,10 +2521,12 @@ export function SlideView({
             <Block />
             <FreeLayer />
           </div>
-          <footer className="slide-foot">
-            <T p="deco.footLabel" as="span" className="foot-label" />
-            <T p="deco.footNum" as="span" className="foot-num" />
-          </footer>
+          {!slide.fixed && (
+            <footer className="slide-foot">
+              <T p="deco.footLabel" as="span" className="foot-label" />
+              <T p="deco.footNum" as="span" className="foot-num" />
+            </footer>
+          )}
           {croppingEl && selected && (
             <CropOverlay
               slideRef={slideRef}
@@ -2544,6 +2614,7 @@ export function SlideView({
           )}
           {slide.hidden && editable && <div className="hidden-flag">Hidden from the deck</div>}
         </section>
+        </FixedFit>
         {showRulers && (
           <Rulers slideRef={slideRef} selected={selected} guides={rulers.guides} onGuides={rulers.setGuides} />
         )}
@@ -2575,25 +2646,4 @@ export function SlideView({
       </div>
     </SlideContext.Provider>
   );
-}
-
-/** Builds running in this tab (ids in the placeholders' first line). */
-const BUILDING = new Set<string>();
-/** A placeholder's build id: only from its own first line, so a finished widget never counts as one. */
-const buildId = (el: DeckElement) => (el.kind === 'widget' ? /^<!-- building:(\w+) -->/.exec(el.html)?.[1] : undefined);
-const isStaleBuild = (el: DeckElement) => {
-  const id = buildId(el);
-  return !!id && !BUILDING.has(id);
-};
-
-/** What a new interactive element shows while Claude builds it (in the slide's colors); `id` finds it again. */
-function buildingDoc(id: string, look: { bg: string; fg: string; accent: string; body: string }): string {
-  return `<!-- building:${id} --><!doctype html><html><head><meta charset="utf-8"><style>
-html,body{margin:0;height:100%;background:transparent;color:${look.fg};font:500 15px ${look.body}}
-body{display:grid;place-items:center}
-.b{display:grid;justify-items:center;gap:14px;padding:24px 28px;border-radius:16px;border:1px dashed color-mix(in srgb,${look.fg} 30%,transparent)}
-i{width:26px;height:26px;border-radius:50%;border:2.5px solid color-mix(in srgb,${look.accent} 30%,transparent);border-top-color:${look.accent};animation:s .9s linear infinite}
-small{opacity:.6;font-size:12px}
-@keyframes s{to{transform:rotate(360deg)}}
-</style></head><body><div class="b"><i></i>Claude is building it…<small>about a minute</small></div></body></html>`;
 }

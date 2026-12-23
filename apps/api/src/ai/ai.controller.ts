@@ -1,5 +1,5 @@
 import { Body, Controller, Post } from '@nestjs/common';
-import { AiService, EditElementRequest, EditSlideRequest, FindScreenRequest, LineArtRequest, SceneRequest, TemplateDesignRequest, WidgetRequest } from './ai.service';
+import { AiService, EditDeckRequest, EditElementRequest, EditSlideRequest, FindScreenRequest, LineArtRequest, SceneRequest, TemplateDesignRequest, WidgetRequest } from './ai.service';
 
 @Controller('ai')
 export class AiController {
@@ -14,6 +14,12 @@ export class AiController {
   @Post('edit-slide')
   async editSlide(@Body() body: EditSlideRequest) {
     return this.ai.editSlide(body);
+  }
+
+  /** One instruction for the whole deck (or the picked slides): returns a plan the editor carries out. */
+  @Post('edit-deck')
+  async editDeck(@Body() body: EditDeckRequest) {
+    return this.ai.editDeck(body);
   }
 
   /** Mockup library: find the screen in a device photo whose screen isn't see-through. */

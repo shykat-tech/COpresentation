@@ -7,6 +7,7 @@ import {
   REGEN_TONES,
   applyRegenLook,
   fontFamily,
+  hasPrices,
   hasRegenLook,
   normalizeDeck,
   type Deck,
@@ -42,7 +43,12 @@ export function RegenerateDialog({
   onDone: (deck: Deck) => void;
   onClose: () => void;
 }) {
-  const writable = deck.slides.filter((s) => (GENERATED_SLIDE_IDS as readonly string[]).includes(s.id) && !s.hidden);
+  const writable = deck.slides.filter(
+    (s) =>
+      !s.hidden &&
+      (s.fixed ? (s.fill?.mode ?? 'write') === 'write' && !hasPrices(s) : (GENERATED_SLIDE_IDS as readonly string[]).includes(s.id)),
+  );
+  const pages = writable.some((s) => s.fixed);
   const [prefs, setPrefs] = useState<RegeneratePrefs>({ rewrite: writable.length > 0 });
   const [jobId, setJobId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -129,7 +135,9 @@ export function RegenerateDialog({
                 <Switch
                   label="Rewrite the text with AI"
                   hint={
-                    writable.length
+                    pages
+                      ? `${writable.length} pages written for this client, in the same design. COdesign’s own pages and pages with your prices are kept.`
+                      : writable.length
                       ? `${writable.length} client slides: cover, brief, tone, recommendation, sitemap, tech stack, timeline. A timeline with your prices is kept.`
                       : 'This deck has none of the generated slides left.'
                   }

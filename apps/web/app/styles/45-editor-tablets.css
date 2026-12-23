@@ -6,7 +6,7 @@
    ========================================================================= */
 @media (min-width: 761px) {
   .stage-frame .stage {
-    width: max(720px, calc(min(100cqw - 48px, calc((100cqh - 94px) * 1.7778)) * var(--zoom, 1)));
+    width: max(720px, calc(min(100cqw - 48px, calc((100cqh - 40px) * 1.7778)) * var(--zoom, 1)));
   }
 }
 @media (min-width: 761px) and (max-width: 960px) {
@@ -33,23 +33,12 @@
     padding: 24px 8px 12px 24px;
   }
   .stage-frame .stage {
-    width: max(720px, calc(min(100cqw - 32px, calc((100cqh - 94px) * 1.7778)) * var(--zoom, 1)));
+    width: max(720px, calc(min(100cqw - 32px, calc((100cqh - 40px) * 1.7778)) * var(--zoom, 1)));
   }
 }
 /* 761–800px: the 720px slide is a little wider than the canvas: let it scroll sideways */
 @media (min-width: 761px) and (max-width: 800px) {
   .editor .stage-frame:not(.is-zoomed) .stage-scroll {
     overflow-x: auto;
-  }
-}
-
-/* the slide panel's close button: only where the panel floats over the canvas and covers the top bar's toggle */
-.panel-close {
-  display: none;
-}
-@media (max-width: 1099px) {
-  .inspector .panel-close {
-    display: inline-grid;
-    margin-left: 4px;
   }
 }

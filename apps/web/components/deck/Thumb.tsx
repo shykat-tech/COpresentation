@@ -1,6 +1,6 @@
 'use client';
 
-import { memo } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import type { Deck, Slide } from '@pm-deck/shared';
 import { SlideView } from './SlideView';
 
@@ -16,15 +16,29 @@ interface ThumbProps {
   number: number;
   /** Rendered width in px. */
   width: number;
+  /** Draw it right away, on screen or not (the PDF's pages). */
+  eager?: boolean;
 }
 
-function ThumbView({ deck, slide, visible, number, width }: ThumbProps) {
+function ThumbView({ deck, slide, visible, number, width, eager = false }: ThumbProps) {
   const scale = width / BASE_W;
+  // A long deck has dozens of real slides in the strip (some with live demos): each is drawn once it comes near.
+  const ref = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(eager);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || near) return;
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && setNear(true), { rootMargin: '500px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [near]);
   return (
-    <div className="thumb" style={{ width, height: BASE_H * scale }} aria-hidden>
-      <div className="thumb-inner" style={{ width: BASE_W, height: BASE_H, transform: `scale(${scale})` }}>
-        <SlideView deck={deck} slide={slide} visible={visible} editable={false} number={number} goTo={noop} still />
-      </div>
+    <div className="thumb" ref={ref} style={{ width, height: BASE_H * scale }} aria-hidden>
+      {near && (
+        <div className="thumb-inner" style={{ width: BASE_W, height: BASE_H, transform: `scale(${scale})` }}>
+          <SlideView deck={deck} slide={slide} visible={visible} editable={false} number={number} goTo={noop} still />
+        </div>
+      )}
     </div>
   );
 }

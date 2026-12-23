@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { FREE_KEY, STARTER_TEMPLATE_IDS, type Deck, type Slide, type TemplateSummary } from '@pm-deck/shared';
 import { api } from './api';
+import { useKept } from './deleteLater';
 
 /** The templates library, loaded once per page (with a reload after changes). */
 export function useTemplates() {
@@ -19,7 +20,14 @@ export function useTemplates() {
       live = false;
     };
   }, [n]);
-  return { templates, setTemplates, error, reload: () => setN((x) => x + 1) };
+  return { templates: useKept('template', templates), error, reload: () => setN((x) => x + 1) };
+}
+
+/** The template to start from: `id` while it is on the list, else the house one, else the first there is. */
+export function startTemplate(templates: TemplateSummary[] | null, id?: string): string {
+  const [house] = STARTER_TEMPLATE_IDS;
+  if (!templates?.length) return id ?? house;
+  return [id, house].find((x) => templates.some((t) => t.id === x)) ?? templates[0].id;
 }
 
 const fetched = new Map<string, Promise<Deck | null>>();
@@ -39,11 +47,11 @@ export const hasWidget = (s: Slide) =>
   Array.isArray(s.content[FREE_KEY]) && (s.content[FREE_KEY] as { kind?: string }[]).some((el) => el?.kind === 'widget');
 
 /**
- * Live slides PMs can add to a deck (Add slide): the interactive slides of the deck's own template, then of the
- * other starter templates. Loaded when asked (they're large), once per page visit.
+ * Pages PMs can add to a deck (Add slide) as the template made them: every page of a page template (Graphite, Line) and
+ * the interactive slides of the others; the deck's own template first. Loaded when asked (they're large), once per visit.
  */
 export function useLiveSlides(deck: Deck, open: boolean) {
-  const [groups, setGroups] = useState<{ id: string; title: string; slides: Slide[] }[]>([]);
+  const [groups, setGroups] = useState<{ id: string; title: string; client: string; slides: Slide[] }[]>([]);
   useEffect(() => {
     if (!open) return;
     let live = true;
@@ -52,8 +60,9 @@ export function useLiveSlides(deck: Deck, open: boolean) {
       if (!live) return;
       setGroups(
         list
-          .filter((t): t is Deck => !!t)
-          .map((t) => ({ id: t.id, title: t.title, slides: t.slides.filter((s) => !s.hidden && hasWidget(s)) }))
+          // A removed template's pages stay only for the decks made from it.
+          .filter((t): t is Deck => !!t && (!t.template?.removed || t.id === deck.templateId))
+          .map((t) => ({ id: t.id, title: t.title, client: t.client.name, slides: t.slides.filter((s) => (s.fixed ? !s.hidden : !s.hidden && hasWidget(s))) }))
           .filter((g) => g.slides.length),
       );
     });

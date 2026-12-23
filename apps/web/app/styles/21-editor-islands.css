@@ -51,17 +51,7 @@
   border-radius: 14px;
 }
 
-/* ---- edit bar: a pill that fits its tools, centred over the slide ---- */
-.editor .editbar-slot {
-  height: 52px;
-}
-.editor .editbar-slot > .editbar {
-  left: 50%;
-  right: auto;
-  width: max-content;
-  max-width: 100%;
-  translate: -50% 0;
-}
+/* ---- edit bar ---- */
 .editor .editbar {
   border: 1px solid var(--isl-line);
   background: var(--isl-bg);

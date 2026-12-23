@@ -18,7 +18,7 @@ function Library() {
   const params = useSearchParams();
   const openId = params.get('ref');
   const [filters, setFilters] = useState<ReferenceFilters>({});
-  const { items, facets, error, replace, drop } = useReferences(filters);
+  const { items, facets, error, replace } = useReferences(filters);
   const set = (patch: ReferenceFilters) => setFilters((f) => ({ ...f, ...patch }));
 
   const open = useCallback(
@@ -107,9 +107,9 @@ function Library() {
             onChange={(e) => set({ service: e.target.value })}
             aria-label="Service"
           >
-            <option value="">Tech &amp; design</option>
+            <option value="">Tech &amp; creative</option>
             <option value="tech">Tech</option>
-            <option value="design">Design</option>
+            <option value="design">Creative</option>
           </select>
           <select
             className="field"
@@ -156,10 +156,7 @@ function Library() {
             replace(i);
             setExtra((x) => x?.map((e) => (e.id === i.id ? i : e)) ?? null);
           }}
-          onDelete={(id) => {
-            drop(id);
-            open(null);
-          }}
+          onDelete={() => open(null)}
           onClose={() => open(null)}
         />
       )}

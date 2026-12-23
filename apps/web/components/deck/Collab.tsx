@@ -31,6 +31,7 @@ import {
   type Slide,
 } from '@pm-deck/shared';
 import { api } from '@/lib/api';
+import { deleteLater, useKept } from '@/lib/deleteLater';
 import { getSupabase } from '@/lib/session';
 import { cls } from './elements';
 import { confirmDialog } from '@/lib/dialog';
@@ -158,7 +159,10 @@ function CommentInput({
 // ---------- Comments: state ----------
 
 export function useComments(deckId: string, on: boolean) {
-  const [items, setItems] = useState<DeckComment[] | null>(null);
+  const [all, setItems] = useState<DeckComment[] | null>(null);
+  const kept = useKept('comment', all);
+  // Replies go with their comment.
+  const items = useMemo(() => kept?.filter((c) => !c.parentId || kept.some((x) => x.id === c.parentId)) ?? null, [kept]);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(
     () =>
@@ -189,10 +193,14 @@ export function useComments(deckId: string, on: boolean) {
     const c = await api.updateComment(deckId, id, p);
     setItems((l) => (l ?? []).map((x) => (x.id === id ? c : x)));
   };
-  const remove = async (id: string) => {
-    await api.deleteComment(deckId, id);
-    setItems((l) => (l ?? []).filter((x) => x.id !== id && x.parentId !== id));
-  };
+  const remove = (id: string) =>
+    deleteLater({
+      kind: 'comment',
+      id,
+      path: `/decks/${encodeURIComponent(deckId)}/comments/${id}`,
+      text: all?.some((c) => c.parentId === id) ? 'Deleted the comment and its replies' : 'Deleted the comment',
+      onDone: load,
+    });
   return { items, error, add, patch, remove, reload: load };
 }
 export type CommentsState = ReturnType<typeof useComments>;
@@ -344,9 +352,9 @@ function CommentRow({
             <button
               type="button"
               className="cmt-del"
-              onClick={async (e) => {
+              onClick={(e) => {
                 e.stopPropagation();
-                if (await confirmDialog({ title: 'Delete this comment?', message: c.parentId ? undefined : 'Its replies are deleted too.', confirmLabel: 'Delete' })) onDelete();
+                onDelete();
               }}
               aria-label="Delete comment"
             >
@@ -575,9 +583,12 @@ const dur = (ms: number) => {
 };
 
 export function ShareDialog({ deck, onClose, readOnly }: { deck: Deck; onClose: () => void; readOnly: boolean }) {
-  const [links, setLinks] = useState<ShareLink[] | null>(null);
+  const [allLinks, setLinks] = useState<ShareLink[] | null>(null);
+  const links = useKept('link', allLinks);
   const [error, setError] = useState<string | null>(null);
-  const [label, setLabel] = useState(`${deck.client.name} team`);
+  /** Who the next link is for: the client's team for the deck's first link, then empty, so no two links share a name by accident. */
+  const [label, setLabel] = useState('');
+  const labelRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const [stats, setStats] = useState<LinkStats | null>(null);
@@ -585,9 +596,12 @@ export function ShareDialog({ deck, onClose, readOnly }: { deck: Deck; onClose: 
   useEffect(() => {
     api
       .listLinks(deck.id)
-      .then(setLinks)
+      .then((list) => {
+        setLinks(list);
+        if (!list.length) setLabel((cur) => cur || `${deck.client.name} team`);
+      })
       .catch((e) => setError((e as Error).message));
-  }, [deck.id]);
+  }, [deck.id, deck.client.name]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -595,11 +609,15 @@ export function ShareDialog({ deck, onClose, readOnly }: { deck: Deck; onClose: 
   }, [onClose]);
 
   const create = async () => {
+    const name = label.trim();
+    if (!name || busy) return;
     setBusy(true);
     setError(null);
     try {
-      const l = await api.createLink(deck.id, label);
+      const l = await api.createLink(deck.id, name);
       setLinks((x) => [l, ...(x ?? [])]);
+      setLabel('');
+      labelRef.current?.focus();
       await navigator.clipboard?.writeText(url(l)).catch(() => {});
       setCopied(l.id);
     } catch (e) {
@@ -632,12 +650,27 @@ export function ShareDialog({ deck, onClose, readOnly }: { deck: Deck; onClose: 
           ) : (
             <>
               {!readOnly && (
-                <div className="share-new">
-                  <input className="field" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Who is it for? e.g. CEO, Marketing team" />
-                  <button type="button" className="primary-btn" onClick={create} disabled={busy}>
+                <form
+                  className="share-new"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void create();
+                  }}
+                >
+                  <label htmlFor="share-for">Who is this link for?</label>
+                  <input
+                    id="share-for"
+                    ref={labelRef}
+                    className="field"
+                    value={label}
+                    onChange={(e) => setLabel(e.target.value)}
+                    placeholder="e.g. CEO, Marketing team"
+                    autoComplete="off"
+                  />
+                  <button type="submit" className="primary-btn" disabled={busy || !label.trim()}>
                     {busy ? <Loader2 size={14} className="spin" /> : <Plus size={14} />} New link
                   </button>
-                </div>
+                </form>
               )}
               <ul className="share-list">
                 {links === null && !error && <li className="cmt-empty">Loading…</li>}
@@ -694,9 +727,8 @@ export function ShareDialog({ deck, onClose, readOnly }: { deck: Deck; onClose: 
                             type="button"
                             className="icon-btn"
                             onClick={async () => {
-                              if (!(await confirmDialog({ title: `Delete the link “${l.label}”?`, message: 'It stops working for anyone who has it, and its viewing stats are removed.', confirmLabel: 'Delete link' }))) return;
-                              await api.deleteLink(deck.id, l.id);
-                              setLinks((x) => (x ?? []).filter((y) => y.id !== l.id));
+                              if (!(await confirmDialog({ title: `Delete the link “${l.label}”?`, message: 'It stops working for anyone who has it, and its viewing stats are removed. You get 10 seconds to undo.', confirmLabel: 'Delete link' }))) return;
+                              deleteLater({ kind: 'link', id: l.id, path: `/decks/${encodeURIComponent(deck.id)}/links/${l.id}`, text: `Deleted the link “${l.label}”` });
                             }}
                             aria-label="Delete link"
                           >

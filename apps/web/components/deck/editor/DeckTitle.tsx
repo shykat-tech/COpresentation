@@ -3,14 +3,25 @@
 import { useEffect, useRef, useState } from 'react';
 
 /** The deck's name in the top bar: click to rename it in place (as in Figma). Enter or clicking away saves, Esc cancels. */
-export function DeckTitle({ title, editable, onRename }: { title: string; editable: boolean; onRename: (title: string) => void }) {
+export function DeckTitle({
+  title,
+  hint,
+  editable,
+  onRename,
+}: {
+  title: string;
+  /** Said in the tooltip under the name (who made the deck). */
+  hint?: string;
+  editable: boolean;
+  onRename: (title: string) => void;
+}) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(title);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (editing) input.current?.select();
   }, [editing]);
-  if (!editable) return <strong title={title}>{title}</strong>;
+  if (!editable) return <strong title={hint ? `${title}\n${hint}` : title}>{title}</strong>;
   const done = (save: boolean) => {
     setEditing(false);
     const next = draft.replace(/\s+/g, ' ').trim();
@@ -40,7 +51,7 @@ export function DeckTitle({ title, editable, onRename }: { title: string; editab
     <button
       type="button"
       className="topbar-title-btn"
-      title="Rename the deck"
+      title={`${title}\n${hint ? `${hint} · ` : ''}Click to rename`}
       onClick={() => {
         setDraft(title);
         setEditing(true);

@@ -70,7 +70,7 @@ export function PrintDeck({
       <div className="print-hint">Preparing {slides.length} slides… In the print dialog choose “Save as PDF”.</div>
       {slides.map((s, i) => (
         <section className="print-page" key={s.id}>
-          <Thumb deck={deck} slide={s} visible={slides} number={i + 1} width={1280} />
+          <Thumb deck={deck} slide={s} visible={slides} number={i + 1} width={1280} eager />
         </section>
       ))}
     </div>,

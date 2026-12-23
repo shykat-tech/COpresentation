@@ -5,7 +5,7 @@ import { CircleAlert, ExternalLink, Loader2, Plus, Star } from 'lucide-react';
 import type { NewReferenceInput, ReferenceItem, ServiceLine } from '@pm-deck/shared';
 import type { ReferenceFacets } from '@/lib/api';
 
-export const SERVICE_LABEL: Record<ServiceLine, string> = { tech: 'Tech', design: 'Design' };
+export const SERVICE_LABEL: Record<ServiceLine, string> = { tech: 'Tech', design: 'Creative' };
 
 /** Suggested tags before the library has its own values. */
 export const STARTER = {
@@ -204,7 +204,7 @@ export function AddReferenceForm({
           Service
           <select className="field" value={form.service} onChange={(e) => set({ service: e.target.value as ServiceLine })}>
             <option value="tech">Tech</option>
-            <option value="design">Design</option>
+            <option value="design">Creative</option>
           </select>
         </label>
         <button type="submit" className="save-btn" disabled={busy || !form.url.trim()}>

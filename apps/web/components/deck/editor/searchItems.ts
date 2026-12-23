@@ -10,6 +10,7 @@ export function editorSearchItems({
   download,
   downloadPdf,
   history,
+  regenerate,
   addSlide,
   duplicateSlide,
   find,
@@ -24,6 +25,8 @@ export function editorSearchItems({
   download: () => void;
   downloadPdf: () => void;
   history: () => void;
+  /** Not for templates. */
+  regenerate?: () => void;
   addSlide: () => void;
   duplicateSlide: () => void;
   find: () => void;
@@ -50,6 +53,7 @@ export function editorSearchItems({
     ['Download as PDF', downloadPdf, 'export print'],
     ...(canEdit
       ? ([
+          ...(regenerate ? [['Generate again', regenerate, 'regenerate rewrite tone look redo']] : []),
           ['Version history', history, 'restore undo backup'],
           ['Add a slide', addSlide, 'new template'],
           ['Duplicate this slide', duplicateSlide, 'copy'],

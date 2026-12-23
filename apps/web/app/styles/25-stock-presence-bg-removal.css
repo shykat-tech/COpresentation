@@ -636,43 +636,14 @@
   color: var(--ui-soft);
 }
 
-/* ── Edit bar on one line: EditBar adds .is-compact (labels go, icons + tooltips stay) when the tools don't fit,
-   .is-wrap only if even that is too wide ── */
+/* ── Edit bar on one line ── */
 .editor .editbar {
   flex-wrap: nowrap;
-}
-.editor .editbar.is-wrap {
-  flex-wrap: wrap;
 }
 .editor .editbar > *,
 .editor .editbar .editbar-controls {
   flex-wrap: nowrap;
   flex-shrink: 0;
-}
-.editor .editbar.is-wrap .editbar-controls {
-  flex-wrap: wrap;
-}
-.editor .editbar.is-compact .editbar-controls > .tool-btn,
-.editor .editbar.is-compact .editbar-controls > .box-pop > summary.tool-btn,
-.editor .editbar.is-compact .editbar-controls > * > .box-pop > summary.tool-btn,
-.editor .editbar.is-compact > .box-pop > summary.tool-btn {
-  font-size: 0;
-  gap: 0;
-  padding: 0 9px;
-}
-/* First step: Insert / Layers / Position / Animate / More… lose their labels, the picture tools keep theirs. */
-.editor .editbar.is-tidy > .box-pop > summary.tool-btn,
-.editor .editbar.is-tidy .box-pop:not(.replace-pop):not(.mockup-pop):not(.insert-pop) > summary.tool-btn,
-.editor .editbar.is-tidy .editbar-controls > .tool-btn:not(.keep-label) {
-  font-size: 0;
-  gap: 0;
-  padding: 0 9px;
-}
-.editor .editbar.is-tidy .mockup-pop-current,
-.editor .editbar.is-compact .mockup-pop-current,
-.editor .editbar.is-compact summary.tool-btn > small,
-.editor .editbar.is-compact summary.tool-btn > em {
-  display: none;
 }
 .replace-pop .pop-panel {
   min-width: 280px;

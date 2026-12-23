@@ -6,6 +6,7 @@ import { ArrowRight, Plus, Search, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { deckSummary, sampleDeck, type ActivityItem, type DeckSummary } from '@pm-deck/shared';
 import { api } from '@/lib/api';
+import { deleteLater, useKept } from '@/lib/deleteLater';
 import { SideNav } from '@/components/app/SideNav';
 import { DeckCard } from '@/components/app/DeckCard';
 import { useAuth } from '@/lib/auth';
@@ -37,7 +38,8 @@ function readView(): { owner: Owner; sort: Sort } {
 export default function Home() {
   const { me, can } = useAuth();
   const canEdit = can('pm');
-  const [decks, setDecks] = useState<DeckSummary[] | null>(null);
+  const [allDecks, setDecks] = useState<DeckSummary[] | null>(null);
+  const decks = useKept('deck', allDecks);
   const [activity, setActivity] = useState<ActivityItem[]>([]);
   const [offline, setOffline] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -75,21 +77,18 @@ export default function Home() {
     }
   };
   const remove = async (d: DeckSummary) => {
-    if (!(await confirmDialog({ title: `Delete “${d.title}”?`, message: 'The deck, its slides and its history are removed. This can’t be undone.', confirmLabel: 'Delete deck' }))) return;
-    setBusy(d.id);
-    setActionError(null);
-    try {
-      await api.deleteDeck(d.id);
-      setDecks((list) => list?.filter((x) => x.id !== d.id) ?? null);
-      api
-        .activity(1)
-        .then(setActivity)
-        .catch(() => undefined);
-    } catch (err) {
-      setActionError((err as Error).message);
-    } finally {
-      setBusy(null);
-    }
+    if (!(await confirmDialog({ title: `Delete “${d.title}”?`, message: 'The deck goes with its history, comments and share links. You get 10 seconds to undo.', confirmLabel: 'Delete deck' }))) return;
+    deleteLater({
+      kind: 'deck',
+      id: d.id,
+      path: `/decks/${d.id}`,
+      text: `Deleted “${d.title}”`,
+      onDone: () =>
+        void api
+          .activity(1)
+          .then(setActivity)
+          .catch(() => undefined),
+    });
   };
 
   useEffect(() => {

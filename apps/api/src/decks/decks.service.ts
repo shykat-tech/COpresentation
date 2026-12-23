@@ -53,9 +53,9 @@ const cleanLine = (v: unknown, max: number) =>
     : '';
 
 /** A template's details as a client may send them: the description only (official is the server's). */
-function cleanTemplateInfo(raw: unknown, official: boolean | undefined, seed?: number): TemplateInfo {
+function cleanTemplateInfo(raw: unknown, official: boolean | undefined, seed?: number, removed?: boolean): TemplateInfo {
   const description = cleanLine((raw as TemplateInfo | undefined)?.description, 200);
-  return { ...(official ? { official: true } : {}), ...(description ? { description } : {}), ...(seed ? { seed } : {}) };
+  return { ...(official ? { official: true } : {}), ...(description ? { description } : {}), ...(seed ? { seed } : {}), ...(removed ? { removed } : {}) };
 }
 
 /** e.g. "Doreen Group" → "doreen-group-k3x9". */
@@ -120,7 +120,7 @@ export class DecksService {
     // A deck becomes a template only through POST /templates; a template's official mark is set by admins only.
     if (before?.template) this.assertTemplateEditor(before, actor, admin);
     const { template: _sent, ...rest } = deck;
-    const body: Deck = before?.template ? { ...rest, template: cleanTemplateInfo(deck.template, before.template.official, before.template.seed) } : rest;
+    const body: Deck = before?.template ? { ...rest, template: cleanTemplateInfo(deck.template, before.template.official, before.template.seed, before.template.removed) } : rest;
     // Keep the state from before this burst of edits, so "go back to before I changed that" always works.
     if (before) await this.autoVersion(before, actor);
     // Who created it is the server's record, never the client's: keep it from before (or this person, if new).
@@ -185,8 +185,11 @@ export class DecksService {
   async remove(id: string, actor: ActorRef, admin = true): Promise<{ ok: true }> {
     const deck = await this.get(id);
     if (deck.template) this.assertTemplateEditor(deck, actor, admin);
-    // The starter templates would only come back on the next start: they stay.
-    if (SEED_TEMPLATE_IDS.includes(id)) throw new BadRequestException('COdesign’s starter templates can’t be deleted');
+    // A starter template only leaves the lists: deleted, it would be seeded again, and decks start from the house one.
+    if (deck.template && SEED_TEMPLATE_IDS.includes(id)) {
+      await this.write({ ...deck, template: { ...deck.template, removed: true } });
+      return { ok: true };
+    }
     await this.store.remove(id);
     if (deck.template) return { ok: true };
     await this.activity.record(actor, 'deck.deleted', 'deck', id, { title: deck.title, client: deck.client?.name });
@@ -225,7 +228,7 @@ export class DecksService {
             .add({ deckId: stored.id, name: 'Before the starter template update', auto: false, createdBy: 'COdesign', deck: stored })
             .catch((err) => this.log.warn(`Could not keep ${stored.id} before its update: ${(err as Error).message}`));
         const fresh = seed.build();
-        await this.write({ ...fresh, template: { ...fresh.template, seed: seed.version } });
+        await this.write({ ...fresh, template: { ...fresh.template, seed: seed.version, ...(stored?.template?.removed ? { removed: true } : {}) } });
         this.log.log(`${stored ? 'Updated' : 'Seeded'} the template ${seed.id} (seed ${seed.version})`);
       }
     })().catch((err) => {
@@ -235,9 +238,10 @@ export class DecksService {
     return this.templateSeeded;
   }
 
-  async listTemplates(): Promise<TemplateSummary[]> {
+  /** `removed`: the starter templates an admin took off the list, instead of the ones in use. */
+  async listTemplates(removed = false): Promise<TemplateSummary[]> {
     await this.ensureTemplateSeed();
-    const list = await this.store.templates();
+    const list = (await this.store.templates()).filter((t) => !!t.template?.removed === removed);
     // Starter templates, then other official ones, then the newest.
     return list
       .map((t) => templateSummary(normalizeDeck(t)))
@@ -287,7 +291,16 @@ export class DecksService {
     const tpl = await this.get(id);
     if (!tpl.template) throw new BadRequestException('Not a template');
     if (!official && SEED_TEMPLATE_IDS.includes(tpl.id)) throw new BadRequestException('COdesign’s starter templates stay COdesign templates');
-    return this.write({ ...tpl, template: cleanTemplateInfo(tpl.template, official, tpl.template.seed) });
+    return this.write({ ...tpl, template: cleanTemplateInfo(tpl.template, official, tpl.template.seed, tpl.template.removed) });
+  }
+
+  /** Bring a removed starter template back. Admins only (controller). */
+  async restoreTemplate(id: string): Promise<{ ok: true }> {
+    const tpl = await this.get(id);
+    if (!tpl.template?.removed) throw new BadRequestException('This template isn’t removed');
+    const { removed: _removed, ...template } = tpl.template;
+    await this.write({ ...tpl, template });
+    return { ok: true };
   }
 
   /** A template, whole (builder, Switch template). */

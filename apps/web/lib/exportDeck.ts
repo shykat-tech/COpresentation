@@ -9,7 +9,7 @@ const toDataUrl = (blob: Blob) =>
     r.readAsDataURL(blob);
   });
 
-/** Replace every http(s) image (src fields and the client logo) with an inline data URL. */
+/** Replace every http(s) image and every picture of ours (/templates/…, /clients/…) with an inline data URL. */
 async function inlineImages(deck: Deck): Promise<{ inlined: number; missed: string[] }> {
   const slots: { obj: Record<string, unknown>; key: string; url: string }[] = [];
   const walk = (node: unknown): void => {
@@ -17,7 +17,7 @@ async function inlineImages(deck: Deck): Promise<{ inlined: number; missed: stri
     else if (node && typeof node === 'object') {
       const o = node as Record<string, unknown>;
       for (const [k, v] of Object.entries(o)) {
-        if ((k === 'src' || k === 'logo' || k === 'poster') && typeof v === 'string' && /^https?:\/\//.test(v))
+        if (['src', 'logo', 'poster', 'onLight', 'onDark'].includes(k) && typeof v === 'string' && /^(https?:\/\/|\/(templates|clients)\/)/.test(v))
           slots.push({ obj: o, key: k, url: v });
         else walk(v);
       }

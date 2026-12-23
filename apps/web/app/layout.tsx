@@ -4,6 +4,7 @@ import '@fontsource/poppins/300.css';
 import '@fontsource/poppins/400.css';
 import '@fontsource/poppins/500.css';
 import '@fontsource/poppins/600.css';
+import '@fontsource/poppins/400-italic.css';
 // Font library (packages/shared/src/fonts.ts): bundled, so presenting never needs a font CDN.
 import '@fontsource-variable/inter-tight';
 // The app's own interface font (slides use the deck's fonts).
@@ -36,6 +37,7 @@ import '@fontsource/instrument-serif/400-italic.css';
 import './globals.css';
 import { AuthGate } from '@/lib/auth';
 import { DialogHost } from '@/lib/dialog';
+import { UndoHost } from '@/lib/undo';
 import { AnimatedFavicon } from '@/components/app/AnimatedFavicon';
 import { THEME_BOOT } from '@/lib/theme';
 
@@ -66,6 +68,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AnimatedFavicon />
         <AuthGate>{children}</AuthGate>
         <DialogHost />
+        <UndoHost />
       </body>
     </html>
   );

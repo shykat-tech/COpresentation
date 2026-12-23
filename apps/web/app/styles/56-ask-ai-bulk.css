@@ -1,0 +1,224 @@
+/* ==========================================================================
+   ASK AI REACH · BULK EDIT
+   The chips over the Ask AI field (what the request changes), the deck progress / undo bar, and picking several slides
+   in the filmstrip or the grid with the bulk bar.
+   ========================================================================== */
+
+/* ---------- Ask AI: reach + ideas, over the field ---------- */
+.ask-ai-reach {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: var(--slide-w, 720px);
+  pointer-events: none;
+  animation: similar-in 0.2s ease both;
+}
+.ask-ai-scopes,
+.ask-ai-ideas button {
+  pointer-events: auto;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: rgb(18 18 24 / 0.86);
+  color: rgb(255 255 255 / 0.78);
+  box-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.7);
+}
+.ask-ai-scopes {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+}
+.ask-ai-scope {
+  height: 28px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ask-ai-scope:hover {
+  color: #fff;
+}
+.ask-ai-scope.on {
+  background: rgb(255 255 255 / 0.94);
+  color: #14141a;
+}
+.ask-ai-scope:focus-visible,
+.ask-ai-ideas button:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 1px;
+}
+.ask-ai-ideas {
+  order: -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.ask-ai-ideas button {
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.ask-ai-ideas button:hover {
+  background: rgb(38 38 48 / 0.95);
+  color: #fff;
+}
+
+/* ---------- Ask AI on the deck: progress, then Undo ---------- */
+.deck-bar {
+  overflow: hidden;
+  min-height: 42px;
+}
+.deck-bar-fill {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--ui-primary);
+  transition: width 0.4s ease;
+}
+.deck-bar-note {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0 6px 6px 0;
+  max-width: 60ch;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ui-muted);
+}
+
+/* ---------- picking slides ---------- */
+.strip-item {
+  position: relative;
+}
+/* under the thumbnail, in the slide number's place: on hover, and for every slide while picking */
+.strip-lead {
+  position: relative;
+  flex: none;
+  display: grid;
+  align-items: center;
+  min-width: 18px;
+  height: 100%;
+}
+.strip-lead > * {
+  grid-area: 1 / 1;
+}
+.strip-check {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 5px;
+  border: 1.5px solid rgb(var(--tint) / 0.45);
+  background: rgb(var(--tint) / 0.06);
+  color: transparent;
+  opacity: 0;
+}
+/* easier to hit than it looks */
+.strip-check::after {
+  content: '';
+  position: absolute;
+  inset: -6px -5px;
+}
+.strip-check:hover {
+  border-color: var(--ui-fg);
+}
+.strip-item:hover .strip-check,
+.strip-lead.is-picking .strip-check,
+.strip-check:focus-visible {
+  opacity: 1;
+}
+.strip-item:hover .can-pick .strip-num,
+.strip-lead.is-picking .strip-num,
+.strip-lead:has(.strip-check:focus-visible) .strip-num {
+  opacity: 0;
+}
+.strip-check.on {
+  border-color: var(--ui-primary);
+  background: var(--ui-primary);
+  color: var(--ui-primary-ink);
+}
+.editor .strip-item.is-picked .strip-thumb {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 1px;
+}
+.strip-item.is-working .strip-thumb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  background: linear-gradient(100deg, transparent 25%, rgb(190 170 255 / 0.45) 50%, transparent 75%) 150% 0 / 250% 100% no-repeat;
+  animation: ai-sweep 1.4s linear infinite;
+}
+
+/* ---------- bulk bar (over the filmstrip; over the grid's foot) ---------- */
+.bulk-bar {
+  position: relative;
+  z-index: 41;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 8px 6px 14px;
+  border: 1px solid var(--glass-line, var(--ui-line));
+  border-radius: 12px;
+  background: var(--glass-strong, var(--ui-panel));
+  font-size: 13px;
+  color: var(--ui-fg);
+  animation: similar-in 0.18s ease both;
+}
+.bulk-bar strong {
+  margin-right: 4px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.bulk-bar select.field {
+  width: auto;
+  max-width: 142px;
+  height: 30px;
+}
+.bulk-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--ui-line);
+}
+.bulk-color {
+  width: 30px;
+  height: 30px;
+  padding: 3px;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  background: none;
+}
+.bulk-bar .similar-btn {
+  margin-left: auto;
+}
+.stage-col:has(> .strip.is-grid) > .bulk-bar {
+  position: absolute;
+  left: calc(var(--isl-gap, 10px) + 14px);
+  right: calc(var(--isl-gap, 10px) + 14px);
+  bottom: calc(var(--isl-gap, 10px) + 14px);
+}
+.stage-col:has(> .bulk-bar) > .strip.is-grid .strip-list {
+  padding-bottom: 96px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .strip-item.is-working .strip-thumb::after,
+  .ask-ai-reach,
+  .bulk-bar {
+    animation: none;
+  }
+}

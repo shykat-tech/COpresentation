@@ -14,11 +14,11 @@ import {
   type MockupItem,
 } from '@pm-deck/shared';
 import { api } from '@/lib/api';
+import { deleteLater } from '@/lib/deleteLater';
 import { uploadFile } from '@/lib/images';
 import { eraseScreen, findScreens, photoForAi, sampleScreen, snapScreen, turnCorners } from '@/lib/mockups';
 import { Mockup } from '@/components/deck/Mockup';
 import { cls } from '@/components/deck/elements';
-import { confirmDialog } from '@/lib/dialog';
 
 type Quad = [number, number][];
 /** One screen being edited: corners, device, picked shape (null = as the corners are). */
@@ -50,7 +50,7 @@ export function MockupEditor({
 }: {
   mockup: MockupItem | null;
   onSaved: (m: MockupItem) => void;
-  onDeleted: (id: string) => void;
+  onDeleted: () => void;
   onClose: () => void;
 }) {
   const [label, setLabel] = useState(mockup?.label ?? '');
@@ -315,16 +315,10 @@ export function MockupEditor({
       setBusy(false);
     }
   };
-  const remove = async () => {
-    if (!mockup || !(await confirmDialog({ title: `Delete “${mockup.label}”?`, message: 'It leaves the mockup library. Decks that use it keep their copy.', confirmLabel: 'Delete mockup' }))) return;
-    setBusy(true);
-    try {
-      await api.deleteMockup(mockup.id);
-      onDeleted(mockup.id);
-    } catch (e) {
-      setError((e as Error).message);
-      setBusy(false);
-    }
+  const remove = () => {
+    if (!mockup) return;
+    deleteLater({ kind: 'mockup', id: mockup.id, path: `/mockups/${mockup.id}`, text: `Deleted “${mockup.label}”` });
+    onDeleted();
   };
 
   return (

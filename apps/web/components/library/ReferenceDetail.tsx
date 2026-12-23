@@ -4,14 +4,14 @@ import { useEffect, useRef, useState } from 'react';
 import { CircleAlert, ExternalLink, ImageUp, Loader2, RefreshCw, Sparkles, Trash2, Undo2, X } from 'lucide-react';
 import type { ReferenceItem, ReferencePatch, SectionBox, ServiceLine } from '@pm-deck/shared';
 import { api } from '@/lib/api';
+import { deleteLater } from '@/lib/deleteLater';
 import { prepareImage } from '@/lib/images';
 import { RefThumb, Stars } from './parts';
-import { confirmDialog } from '@/lib/dialog';
 
 interface Props {
   item: ReferenceItem;
   onChange: (item: ReferenceItem) => void;
-  onDelete: (id: string) => void;
+  onDelete: () => void;
   onClose: () => void;
 }
 
@@ -263,16 +263,9 @@ export function ReferenceDetail({ item, onChange, onDelete, onClose }: Props) {
     }
   };
 
-  const remove = async () => {
-    if (!(await confirmDialog({ title: `Delete ${item.siteName}?`, message: 'It leaves the reference library. Decks that already use it keep their image.', confirmLabel: 'Delete reference' }))) return;
-    setBusy('delete');
-    try {
-      await api.deleteReference(item.id);
-      onDelete(item.id);
-    } catch (err) {
-      setError((err as Error).message);
-      setBusy(null);
-    }
+  const remove = () => {
+    deleteLater({ kind: 'reference', id: item.id, path: `/references/${item.id}`, text: `Deleted “${item.siteName}”` });
+    onDelete();
   };
 
   return (
@@ -343,7 +336,7 @@ export function ReferenceDetail({ item, onChange, onDelete, onClose }: Props) {
               onChange={(e) => save({ service: e.target.value as ServiceLine })}
             >
               <option value="tech">Tech</option>
-              <option value="design">Design</option>
+              <option value="design">Creative</option>
             </select>
           </label>
           <div className="lib-field">

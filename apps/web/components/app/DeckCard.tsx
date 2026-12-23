@@ -70,7 +70,7 @@ export function DeckCard({
       <Link href={`/decks/${d.id}`} className="deck-card">
         <div className="deck-thumb" ref={box}>
           {coverDeck && d.cover && near && width > 0 ? (
-            <Thumb deck={coverDeck} slide={d.cover} visible={coverDeck.slides} number={1} width={width} />
+            <Thumb deck={coverDeck} slide={d.cover} visible={coverDeck.slides} number={1} width={width} eager />
           ) : coverDeck ? null : d.client.logo ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={d.client.logo} alt={`${d.client.name} logo`} className="deck-thumb-logo" />

@@ -2,10 +2,9 @@
 
 import {
   createContext,
-  useCallback,
   useContext,
   useEffect,
-  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -16,7 +15,7 @@ import { FloatBar } from './FloatBar';
 import { PageControls, PageSettings } from './PageControls';
 import { PageDialog } from './PageDialog';
 import { WidgetDialog } from './WidgetDialog';
-import { PresetEditor, presetLabel } from './WidgetData';
+import { PresetEditor, WidgetForm, presetLabel } from './WidgetData';
 import {
   AlignCenter,
   Droplet,
@@ -25,8 +24,6 @@ import {
   Blend,
   ImageOff,
   ChevronDown,
-  ChevronsDown,
-  ChevronsUp,
   MonitorSmartphone,
   AlignCenterHorizontal,
   AlignCenterVertical,
@@ -147,6 +144,8 @@ import {
   WIDGET_PRESETS,
   type WidgetLook,
   type WidgetPresetKind,
+  readWidgetData,
+  writeWidgetData,
 } from '@pm-deck/shared';
 import { FontSelect } from '@/components/controls';
 import { cls } from './elements';
@@ -1649,9 +1648,11 @@ const ITEM_NAMES: Record<string, string> = {
   tags: 'Tag',
   sections: 'Section',
   logos: 'Logo',
+  international: 'Client',
+  local: 'Client',
   groups: 'Group',
 };
-const itemName = (array: string) => ITEM_NAMES[array.split('.').pop() ?? ''] ?? 'Item';
+export const itemName = (array: string) => ITEM_NAMES[array.split('.').pop() ?? ''] ?? 'Item';
 
 /** Duplicate / remove / reorder the card, step… the selection sits in; its own card look. */
 function ItemControls({ actions }: { actions: EditActions }) {
@@ -2065,6 +2066,22 @@ export function lookOf(node: HTMLElement | null): WidgetLook {
     display: v('--font-display', "'Poppins', system-ui, sans-serif"),
     body: v('--font-ui', "'Inter Tight Variable', system-ui, sans-serif"),
   };
+}
+
+/** An interactive element's content as a form, read from the data block in its HTML. */
+function WidgetContent({ el, onChange }: { el: WidgetElement; onChange: (el: DeckElement) => void }) {
+  const data = useMemo(() => readWidgetData(el.html), [el.html]);
+  if (!data || !Object.keys(data).length)
+    return (
+      <InlineGroup icon={<SlidersHorizontal size={14} />} name="Content">
+        <p className="wd-sub">Ask AI changes what this shows, or open its code.</p>
+      </InlineGroup>
+    );
+  return (
+    <InlineGroup icon={<SlidersHorizontal size={14} />} name="Content">
+      <WidgetForm data={data} onChange={(d) => onChange({ ...el, html: writeWidgetData(el.html, d) })} />
+    </InlineGroup>
+  );
 }
 
 /** Interactive: its name, how to try it, its data (built-in kinds, in the panel) or its code. */
@@ -2650,8 +2667,6 @@ export interface EditBarProps {
   panelSlot?: HTMLElement | null;
   /** Show the selection's settings in the right panel (opens it). */
   onMore?: () => void;
-  /** The slide's type (title, section, body, closing) and name, shown at the start of the bar. */
-  slideKind?: { type: string; label: string; block?: string };
 }
 
 export function EditBar({
@@ -2679,7 +2694,6 @@ export function EditBar({
   slideRef,
   panelSlot,
   onMore,
-  slideKind,
 }: EditBarProps) {
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -2726,47 +2740,6 @@ export function EditBar({
       setCutting(null);
     }
   };
-  // One line: when the tools don't fit, labels go (icons + tooltips); only if even that is too wide does it wrap.
-  const barRef = useRef<HTMLDivElement>(null);
-  const fit = useCallback(() => {
-    const bar = barRef.current;
-    if (!bar) return;
-    // It may be wider than the slide (a short window = a narrow slide): up to the canvas column, centred on the slide.
-    const col = bar.closest<HTMLElement>('.stage-col');
-    if (col && bar.closest('.editor')) bar.style.maxWidth = `${Math.max(bar.parentElement?.clientWidth ?? 0, col.clientWidth - 32)}px`;
-    bar.classList.remove('is-tidy', 'is-compact', 'is-folded', 'is-wrap');
-    bar.querySelectorAll('[data-over]').forEach((n) => n.removeAttribute('data-over'));
-    const over = () => bar.scrollWidth > bar.clientWidth + 1;
-    // Step by step: secondary labels first, then all labels…
-    for (const step of ['is-tidy', 'is-compact']) {
-      if (!over()) return;
-      bar.classList.add(step);
-    }
-    if (!over()) return;
-    // …then the last tools fold behind “More tools” (they stay in place, so their pop-ups keep working).
-    bar.classList.add('is-folded');
-    const tools: Element[] = [];
-    for (const child of Array.from(bar.children)) {
-      if (child.matches('.editbar-target, .editbar-actions, .editbar-fold')) continue;
-      if (child.matches('.editbar-controls')) tools.push(...Array.from(child.children));
-      else tools.push(child);
-    }
-    for (let i = tools.length - 1; i >= 0 && over(); i--) tools[i].setAttribute('data-over', '');
-    if (over()) bar.classList.add('is-wrap');
-  }, []);
-  /** The folded tools shown on a second row. */
-  const [unfold, setUnfold] = useState(false);
-  useEffect(() => setUnfold(false), [path]);
-  useLayoutEffect(fit);
-  useEffect(() => {
-    const slot = barRef.current?.parentElement;
-    if (!slot) return;
-    const ro = new ResizeObserver(fit);
-    ro.observe(slot);
-    const col = slot.closest('.stage-col');
-    if (col) ro.observe(col);
-    return () => ro.disconnect();
-  }, [fit]);
   // The shared mockup library, for the frame picker (loaded once a picture is selected).
   const library = useMockupLibrary(element?.kind === 'image' || (element?.kind === 'embed' && isPageElement(element)));
   const upload = (file: File | undefined) => {
@@ -3044,6 +3017,7 @@ export function EditBar({
             <PresetEditor preset={element.preset} onChange={(preset) => onChange({ ...element, preset })} />
           </InlineGroup>
         )}
+        {element.kind === 'widget' && !element.preset && <WidgetContent el={element} onChange={onChange} />}
         {element.kind === 'embed' && isPageElement(element) && (
           <InlineGroup icon={<Play size={14} />} name="When presenting">
             <PageSettings el={element} onChange={onChange} />
@@ -3083,17 +3057,7 @@ export function EditBar({
   })();
 
   return (
-    <div className={cls('editbar editbar-top', unfold && 'is-unfolded')} ref={barRef} onMouseDown={(e) => e.stopPropagation()}>
-      <div className="editbar-target">
-        {slideKind && (
-          <span className={`chip slide-type-chip is-${slideKind.type}`} title="This slide’s type: templates style each type. Change it in the slide panel → Type.">
-            {slideKind.label}
-            {slideKind.block && <em>{slideKind.block}</em>}
-          </span>
-        )}
-        {what && <span className="chip" title={path ?? undefined}>{what}</span>}
-      </div>
-
+    <div className="editbar editbar-top" onMouseDown={(e) => e.stopPropagation()}>
       {!typing && !cropping && <InsertMenu actions={actions} slideRef={slideRef} />}
       {!typing && !cropping && <LayersPop actions={actions} selected={path} />}
 
@@ -3137,16 +3101,6 @@ export function EditBar({
           panelSlot,
         )}
 
-      <button
-        type="button"
-        className={cls('tog editbar-fold', unfold && 'on')}
-        onClick={() => setUnfold((u) => !u)}
-        aria-expanded={unfold}
-        title={unfold ? 'Fewer tools' : 'More tools'}
-        aria-label={unfold ? 'Fewer tools' : 'More tools'}
-      >
-        {unfold ? <ChevronsUp size={15} /> : <ChevronsDown size={15} />}
-      </button>
       <div className="editbar-actions">
         {error && (
           <span className="editbar-error" title={error}>

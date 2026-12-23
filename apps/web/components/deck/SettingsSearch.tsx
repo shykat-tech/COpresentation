@@ -37,7 +37,7 @@ export const SETTINGS: { label: string; place: SettingPlace; keywords?: string }
   { label: 'Intro', place: { deck: 'audience', setting: 'intro' }, keywords: 'about hero long short' },
   { label: 'Clientele', place: { deck: 'audience', setting: 'clientele' }, keywords: 'clients logos local international' },
   { label: 'Awards', place: { deck: 'audience', setting: 'awards' }, keywords: 'recognition minimal' },
-  { label: 'Services pitched', place: { deck: 'audience', setting: 'tech' }, keywords: 'tech design' },
+  { label: 'Services pitched', place: { deck: 'audience', setting: 'tech' }, keywords: 'tech creative design team' },
   { label: 'Case studies', place: { deck: 'cases' }, keywords: 'works projects portfolio' },
   // This slide
   { label: 'Slide name', place: { slide: true, setting: 'slide-name' }, keywords: 'rename title label' },

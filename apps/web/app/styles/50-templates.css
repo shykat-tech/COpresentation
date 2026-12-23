@@ -4,15 +4,16 @@
    new-deck wizard); the template badge in the editor's top bar.
    ========================================================================== */
 
-/* ---------- similar slides bar (over the canvas, bottom left) ---------- */
+/* ---------- similar slides bar (over the canvas, bottom left, above the Ask AI pill) ---------- */
 .similar-bar {
   position: absolute;
   left: 24px;
-  bottom: 12px;
+  bottom: calc(var(--ask-top, 0px) + 12px);
   z-index: 26;
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
   max-width: calc(100% - 160px);
   padding: 5px 5px 5px 12px;
   border-radius: 12px;
@@ -185,6 +186,35 @@
 }
 .tlib-card-gap {
   flex: 1;
+}
+.tlib-removed {
+  margin: 0;
+  padding: 0 16px;
+  list-style: none;
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  background: var(--app-glass);
+}
+.tlib-removed li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+}
+.tlib-removed li + li {
+  border-top: 1px solid var(--ui-line);
+}
+.tlib-removed span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.tlib-removed small {
+  color: var(--ui-muted);
+}
+.tlib-removed .tool-btn {
+  flex: none;
 }
 .tlib-card-acts .icon-btn[aria-pressed='true'] {
   color: var(--ui-fg);

@@ -1,3 +1,4 @@
+import { clientWall } from './clientLogos';
 import { DEFAULT_SCENE } from './deck';
 import type {
   AccentMode,
@@ -28,7 +29,6 @@ const img = (alt: string, frame: MockupFrame = 'browser', src = '', href?: strin
 const btn = (label: string, href: string): ButtonElement => ({ kind: 'button', label, href });
 const icon = (name: IconName): IconElement => ({ kind: 'icon', name });
 const art = (name: LineArtName): LineArtElement => ({ kind: 'lineart', name });
-const client = (name: string) => ({ name: t('label', name), logo: img(`${name} logo`, 'none') });
 
 const sc = (preset: ScenePreset, extra: Partial<SceneSettings> = {}): SceneSettings => ({
   ...DEFAULT_SCENE,
@@ -126,21 +126,9 @@ const slides: Slide[] = [
     content: {
       title: t('title', 'Trusted By'),
       subtitle: t('subtitle', 'Some of the brands and conglomerates we work with'),
-      local: [
-        'Prothom Alo',
-        'BRAC',
-        'Toyota · Navana',
-        'Rancon · Rangs',
-        'Shasha Denim',
-        'Desh Group',
-        'Transcom Group',
-        'East Coast Group',
-        'Praava Health',
-        'Sajida Foundation',
-        'Shanta Holdings',
-      ].map(client),
-      international: ['Bata Global'].map(client),
-      logoStyle: 'mono',
+      local: clientWall('local'),
+      international: clientWall('international'),
+      logoStyle: 'original',
     },
   },
   {
@@ -521,11 +509,11 @@ const slides: Slide[] = [
   {
     id: 's-refs-design',
     block: 'references',
-    label: 'Design references',
+    label: 'Creative references',
     service: 'design',
     ...base,
     content: {
-      eyebrow: t('eyebrow', 'Design add-on'),
+      eyebrow: t('eyebrow', 'Creative add-on'),
       title: t('title', 'Brand & art direction references'),
       intro: t('body', 'For the identity refresh that sits alongside the website.'),
       refs: [

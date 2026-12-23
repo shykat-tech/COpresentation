@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ImageUp, Loader2, Trash2, Wand2, X } from 'lucide-react';
 import { LOGO_SCOPES, type LogoInput, type LogoItem, type LogoScope } from '@pm-deck/shared';
 import { api } from '@/lib/api';
+import { useUndo } from '@/lib/undo';
+import { deleteLater } from '@/lib/deleteLater';
 import { prepareImage, uploadFile } from '@/lib/images';
 import { hasClearBackground, inkTone, loadLogos, nameFromFile, trimLogo, useInkTone, whiteVersion } from '@/lib/logos';
 import { cls } from '@/components/deck/elements';
@@ -94,7 +96,7 @@ export function LogoEditor({
   logo: LogoItem | null;
   industries: string[];
   onSaved: (l: LogoItem) => void;
-  onDeleted: (id: string) => void;
+  onDeleted: () => void;
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState<Draft>(() =>
@@ -106,6 +108,7 @@ export function LogoEditor({
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState<'save' | 'delete' | 'light' | 'dark' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const undo = useUndo();
   const set = (patch: Partial<Draft>) => {
     setDraft((d) => ({ ...d, ...patch }));
     setDirty(true);
@@ -197,17 +200,10 @@ export function LogoEditor({
     }
   };
 
-  const remove = async () => {
-    if (!logo || !(await confirmDialog({ title: `Delete ${logo.name}?`, message: 'It leaves the logo library. Decks that show it keep the last version they had.', confirmLabel: 'Delete logo' }))) return;
-    setBusy('delete');
-    try {
-      await api.deleteLogo(logo.id);
-      void loadLogos(true);
-      onDeleted(logo.id);
-    } catch (err) {
-      setError((err as Error).message);
-      setBusy(null);
-    }
+  const remove = () => {
+    if (!logo) return;
+    deleteLater({ kind: 'logo', id: logo.id, path: `/logos/${logo.id}`, text: `Deleted “${logo.name}”` });
+    onDeleted();
   };
 
   return (
@@ -230,7 +226,11 @@ export function LogoEditor({
             busy={busy === 'light'}
             hint="Upload (dark ink)"
             onFile={(f) => upload('light', f)}
-            onClear={() => set({ onLight: '' })}
+            onClear={() => {
+              const was = draft.onLight;
+              set({ onLight: '' });
+              undo.offer('Removed the version for light pages', () => setDraft((d) => (d.onLight ? d : { ...d, onLight: was })));
+            }}
           />
           <LogoSlot
             tone="dark"
@@ -238,7 +238,11 @@ export function LogoEditor({
             busy={busy === 'dark'}
             hint="Upload (light ink)"
             onFile={(f) => upload('dark', f)}
-            onClear={() => set({ onDark: '' })}
+            onClear={() => {
+              const was = draft.onDark;
+              set({ onDark: '' });
+              undo.offer('Removed the version for dark pages', () => setDraft((d) => (d.onDark ? d : { ...d, onDark: was })));
+            }}
           />
         </div>
         {draft.onLight && !draft.onDark && (

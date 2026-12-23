@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { LogoItem } from '@pm-deck/shared';
 import { api } from './api';
+import { useKept } from './deleteLater';
 
 /** The logo library, loaded once per page and shared by every picker (refreshed after a change). */
 let cache: Promise<LogoItem[]> | null = null;
@@ -26,7 +27,7 @@ export function useLogos(enabled = true): [LogoItem[] | null, string | null] {
     loadLogos().then(setLogos, (e) => setError((e as Error).message));
     return () => void listeners.delete(setLogos);
   }, [enabled]);
-  return [logos, error];
+  return [useKept('logo', logos), error];
 }
 
 /**

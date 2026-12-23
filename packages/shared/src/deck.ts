@@ -82,6 +82,7 @@ export type Relationship = 'new' | 'existing' | 'retainer';
 export type IntroMode = 'long' | 'short' | 'custom' | 'off';
 export type ClienteleMode = 'both' | 'local' | 'international' | 'off';
 export type AwardsMode = 'full' | 'minimal' | 'off';
+/** The two teams. Shown as "Tech" and "Creative"; the stored value for Creative is still 'design'. */
 export type ServiceLine = 'tech' | 'design';
 
 // ---------- Elements (editable leaves) ----------
@@ -92,6 +93,10 @@ export type TextRole = 'eyebrow' | 'title' | 'subtitle' | 'body' | 'label' | 'qu
 export interface TextStyle {
   /** Size multiplier on the design size, e.g. 1.2 = 120%. */
   scale?: number;
+  /** Own design size, in % of the slide's width (1.25 = 24px on a 1920 page); unset = the text role's size. */
+  size?: number;
+  /** Letter width in %, for fonts with a width axis (Archivo: 62–125). */
+  stretch?: number;
   color?: string;
   weight?: number;
   italic?: boolean;
@@ -424,6 +429,36 @@ export interface TableElement extends BaseElement {
   /** Text size multiplier (0.6–2). */
   scale?: number;
   align?: 'left' | 'center' | 'right';
+  /** A template's exact table drawing (columns, row fills, rules); replaces `look`. */
+  design?: TableDesign;
+}
+
+/** Sizes are % of the slide's width. */
+export interface TableDesign {
+  size: number;
+  /** Column widths, % of the table. */
+  cols?: number[];
+  aligns?: ('left' | 'center' | 'right')[];
+  pad?: [y: number, x: number];
+  /** Line height (default 1.5). */
+  leading?: number;
+  /** Cell text at the top instead of the middle. */
+  top?: boolean;
+  /** Outline and row rules. */
+  border?: string;
+  line?: string;
+  head?: TableRowLook;
+  /** Body rows, repeated in turn. */
+  rows?: TableRowLook[];
+  /** The last rows (subtotal, VAT, total), in order. */
+  foot?: TableRowLook[];
+}
+export interface TableRowLook {
+  fill?: string;
+  color?: string;
+  weight?: number;
+  /** Row height. */
+  h?: number;
 }
 
 export type ChartType = 'column' | 'bar' | 'line' | 'area' | 'donut' | 'pie';
@@ -493,6 +528,8 @@ export interface WidgetElement extends BaseElement {
    * The document is made from it at render time in the slide's colors and fonts (`presetHtml`); `html` stays empty.
    */
   preset?: import('./widgets').WidgetPreset;
+  /** Colors turned light ↔ dark (a fixed page switched to the other tone). */
+  invert?: boolean;
 }
 
 /** Largest interactive HTML accepted, in characters. */
@@ -661,7 +698,7 @@ export type ContentNode = DeckElement | Content | ContentNode[] | string | numbe
 export interface Slide {
   id: string;
   block: BlockType;
-  /** Which service line this slide belongs to; used by the Tech / Design toggles. */
+  /** Which service line this slide belongs to; used by the Tech / Creative toggles. */
   service?: ServiceLine | 'core';
   /** Name shown in the slide rail. */
   label: string;
@@ -676,6 +713,15 @@ export interface Slide {
   scene: SceneSettings;
   /** Transition into this slide; unset = the deck's transition. */
   transition?: TransitionKind;
+  /** A picture behind the whole slide, over its page color. */
+  bg?: SlidePicture;
+  /**
+   * A page drawn to exact places (the Graphite and Line templates): always 16:9, scaled as a whole on any screen
+   * instead of reflowing, without the template skin or footer.
+   */
+  fixed?: boolean;
+  /** New decks from this template: whether Claude writes this page, and what it is for. Unset on a fixed page = write. */
+  fill?: SlideFill;
   /** Template choices for blocks that offer them (awards, clientele, references…). */
   layout?: SlideLayout;
   /** Look of the cards on this slide (each card can override it with `_card` on its item). */
@@ -687,6 +733,24 @@ export interface Slide {
   /** Speaker notes: only the presenter sees them (presenter view); never in the client export. */
   notes?: string;
   content: Content;
+}
+
+/** What the deck builder does with a template page: Claude writes it, it stays as it is, or it shows library references. */
+export interface SlideFill {
+  mode: 'write' | 'keep' | 'references';
+  /** What the page is for, told to Claude ("The three audiences: what they ask, where they land"). */
+  guide?: string;
+}
+
+export interface SlidePicture {
+  src: string;
+  /** Switched off (the page color shows), kept to switch on again. */
+  hidden?: boolean;
+  /** The page's tone the texts had with this picture, for switching it on again. */
+  tone?: 'dark' | 'light';
+  opacity?: number;
+  /** A second picture over it (film grain). */
+  over?: { src: string; opacity?: number };
 }
 
 export interface SlideLayout {
@@ -797,6 +861,8 @@ export interface TemplateInfo {
   description?: string;
   /** Starter templates: the version of the API's seed it was written from (API-owned; a newer seed refreshes it). */
   seed?: number;
+  /** A starter template an admin removed (API-owned): off every list until brought back; still what a deck falls back on. */
+  removed?: boolean;
 }
 
 // ---------- Reference repo (used by the references block) ----------

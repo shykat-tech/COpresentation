@@ -2,7 +2,7 @@
 
 import { useRef, type CSSProperties, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Play } from 'lucide-react';
-import { embedOf, isPageElement, type ChartElement, type EmbedElement, type TableElement } from '@pm-deck/shared';
+import { embedOf, isPageElement, type ChartElement, type EmbedElement, type TableElement, type TableRowLook } from '@pm-deck/shared';
 import { apiBase } from '@/lib/apiBase';
 import { PageEmbed } from './PageEmbed';
 import { useSlide } from './context';
@@ -25,6 +25,30 @@ export function Table({ p, className }: { p: string; className?: string }) {
   if (el.scale && el.scale !== 1) style['--tb-s'] = el.scale;
   if (el.headFill !== undefined) style['--tb-head'] = el.headFill === '' ? 'transparent' : shapeColor(el.headFill);
   if (el.align) style['--tb-align'] = el.align;
+  const d = el.design;
+  if (d) {
+    style['--fs'] = `${d.size}cqw`;
+    style['--tb-pad'] = d.pad ? `${d.pad[0]}cqw ${d.pad[1]}cqw` : '0.8cqw';
+    style['--tb-va'] = d.top ? 'top' : 'middle';
+    if (d.leading) style['--tb-lh'] = d.leading;
+    if (d.border) style['--tb-border'] = d.border;
+    if (d.line) style['--tb-line'] = d.line;
+  }
+  /** A designed table's row: the header, the closing rows (counted from the end), or the body rows in turn. */
+  const rowLook = (r: number): TableRowLook | undefined => {
+    if (!d) return undefined;
+    if (header && r === 0) return d.head;
+    const foot = d.foot ?? [];
+    const f = r - (el.rows.length - foot.length);
+    if (f >= 0 && r > 0) return foot[f];
+    const body = d.rows ?? [];
+    return body.length ? body[(r - (header ? 1 : 0)) % body.length] : undefined;
+  };
+  const rowStyle = (r: number): CSSProperties | undefined => {
+    const k = rowLook(r);
+    if (!k) return undefined;
+    return { background: k.fill, color: k.color, fontWeight: k.weight, height: k.h ? `${k.h}cqw` : undefined };
+  };
 
   const commit = (node: HTMLElement, r: number, c: number) => {
     const now = ctx.get<TableElement>(p);
@@ -40,11 +64,18 @@ export function Table({ p, className }: { p: string; className?: string }) {
   };
 
   return (
-    <Selectable p={p} el={el} className={cls('el-table', `tb-${el.look ?? 'lines'}`, className)} style={style as CSSProperties}>
+    <Selectable p={p} el={el} className={cls('el-table', d ? 'tb-designed' : `tb-${el.look ?? 'lines'}`, className)} style={style as CSSProperties}>
       <table data-table={p}>
+        {d?.cols && (
+          <colgroup>
+            {Array.from({ length: cols }, (_, c) => (
+              <col key={c} style={{ width: d.cols![c] ? `${d.cols![c]}%` : undefined }} />
+            ))}
+          </colgroup>
+        )}
         <tbody>
           {el.rows.map((row, r) => (
-            <tr key={r}>
+            <tr key={r} style={rowStyle(r)}>
               {Array.from({ length: cols }, (_, c) => {
                 const head = (header && r === 0) || (!!el.headCol && c === 0);
                 const Tag = head ? 'th' : 'td';
@@ -54,6 +85,7 @@ export function Table({ p, className }: { p: string; className?: string }) {
                     key={c}
                     data-cell={`${r}.${c}`}
                     className={cls(on && 'is-typing')}
+                    style={d?.aligns?.[c] ? { textAlign: d.aligns[c] } : undefined}
                     contentEditable={on}
                     suppressContentEditableWarning
                     spellCheck={on}

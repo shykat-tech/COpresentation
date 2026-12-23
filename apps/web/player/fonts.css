@@ -35,6 +35,13 @@
   src: url('@fontsource/poppins/files/poppins-latin-600-normal.woff2') format('woff2');
 }
 @font-face {
+  font-family: 'Poppins';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('@fontsource/poppins/files/poppins-latin-400-italic.woff2') format('woff2');
+}
+@font-face {
   font-family: 'Inter Tight Variable';
   font-style: normal;
   font-display: swap;

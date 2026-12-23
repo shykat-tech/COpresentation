@@ -2,31 +2,49 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import {
+  applyChange,
   applyDesign,
   applyDesignTo,
+  bodyChangeTargets,
   canEditTemplate,
   designKey,
   isSimilar,
+  lookKey,
   similarSlides,
+  slideType,
   type Deck,
   type Slide,
 } from '@pm-deck/shared';
 import { api } from '@/lib/api';
 import { notify } from '@/lib/dialog';
+import { patched } from './patched';
 
 /** How long "Applied · Undo" stays up. */
 const UNDO_MS = 10_000;
 
+/** What changed on one slide, put on another; a fixed page's texts follow a new page color there too. */
+function carry(deck: Deck, was: Slide, from: Slide, to: Slide): Slide {
+  const next = applyChange(was, from, to);
+  if (!to.fixed) return next;
+  const page = { surface: next.surface, surfaceColor: next.surfaceColor };
+  const base = { ...next, surface: to.surface, surfaceColor: to.surfaceColor, bg: to.bg };
+  return patched(deck, base, page);
+}
+
 export interface SimilarOffer {
   /** Slides like the open one whose design differs from it now. */
   targets: Slide[];
+  /** On a body slide: every other body slide, of any kind, that what just changed would alter. */
+  bodyTargets: Slide[];
   /** The bar is up: the open slide's design changed since it was opened, and look-alikes differ. */
   open: boolean;
   /** The deck's template can take the change too (the person may edit it). Null = no template / not allowed. */
   template: { id: string; title: string } | null;
   /** Just applied: the slides as they were, for Undo. */
-  undo: { count: number; before: Slide[] } | null;
+  undo: { count: number; before: Slide[]; allBody: boolean } | null;
   apply: (toTemplate: boolean) => Promise<void>;
+  /** Only what changed, on all the body slides. */
+  applyToBody: (toTemplate: boolean) => Promise<void>;
   undoApply: () => void;
   dismiss: () => void;
 }
@@ -34,7 +52,8 @@ export interface SimilarOffer {
 /**
  * "Apply to similar slides": after the open slide's design changes (not its words), offer to give the same design to
  * every other slide of its type (section breaks, closing…; body slides of the same block). Optionally the deck's
- * template takes it too. Applied changes can be undone for a few seconds; `applyNow` serves the filmstrip menu.
+ * template takes it too. On a body slide the change alone (`applyChange`) can also go to every body slide, whatever its
+ * block. Applied changes can be undone for a few seconds; `applyNow` serves the filmstrip menu.
  */
 export function useSimilarOffer({
   deck,
@@ -53,16 +72,17 @@ export function useSimilarOffer({
   me: { id: string; admin: boolean };
   canEdit: boolean;
 }) {
-  const key = useMemo(() => (current ? designKey(current) : ''), [current]);
+  /** Its whole look, free elements included. */
+  const key = useMemo(() => (current ? lookKey(current) : ''), [current]);
   /** The open slide's design when it was opened (or last applied / dismissed). */
-  const [base, setBase] = useState<{ id: string; key: string } | null>(null);
+  const [base, setBase] = useState<{ id: string; key: string; slide: Slide } | null>(null);
   const [undo, setUndo] = useState<SimilarOffer['undo']>(null);
   const undoTimer = useRef<number | undefined>(undefined);
 
   // A newly opened slide: its design as it is now is the starting point.
   useEffect(() => {
     if (current && base?.id !== current.id) {
-      setBase({ id: current.id, key });
+      setBase({ id: current.id, key, slide: current });
       setUndo(null);
     }
   }, [current, base?.id, key]);
@@ -70,9 +90,14 @@ export function useSimilarOffer({
 
   const changed = !!current && base?.id === current.id && base.key !== key;
   const targets = useMemo(() => {
-    if (!changed || !deck || !current) return [];
+    // Free elements belong to this slide alone: only a change to the design itself is for its look-alikes.
+    if (!changed || !deck || !current || !base || designKey(base.slide) === designKey(current)) return [];
     return similarSlides(deck, current).filter((s) => designKey(applyDesign(current, s)) !== designKey(s));
-  }, [changed, deck, current]);
+  }, [changed, deck, current, base]);
+  const bodyTargets = useMemo(
+    () => (changed && deck && current && base ? bodyChangeTargets(deck, base.slide, current) : []),
+    [changed, deck, current, base],
+  );
 
   // The deck's template, if this person may change it (fetched once per template).
   const templateId = deck && !deck.template ? deck.templateId : undefined;
@@ -83,16 +108,16 @@ export function useSimilarOffer({
     let live = true;
     api
       .getTemplate(templateId)
-      .then((t) => live && canEditTemplate(t, me) && setTemplate({ id: t.id, title: t.title }))
+      .then((t) => live && !t.template?.removed && canEditTemplate(t, me) && setTemplate({ id: t.id, title: t.title }))
       .catch(() => undefined);
     return () => {
       live = false;
     };
   }, [templateId, canEdit, me]);
 
-  const remember = useCallback((before: Slide[]) => {
+  const remember = useCallback((before: Slide[], allBody = false) => {
     window.clearTimeout(undoTimer.current);
-    setUndo({ count: before.length, before });
+    setUndo({ count: before.length, before, allBody });
     undoTimer.current = window.setTimeout(() => setUndo(null), UNDO_MS);
   }, []);
 
@@ -129,10 +154,37 @@ export function useSimilarOffer({
         current.id,
         targets.map((s) => s.id),
       );
-      setBase({ id: current.id, key });
+      setBase({ id: current.id, key, slide: from ?? current });
       if (from && toTemplate && template) await saveToTemplate(from, template.id);
     },
     [current, targets, key, applyFrom, template, saveToTemplate],
+  );
+
+  const applyToBody = useCallback(
+    async (toTemplate: boolean) => {
+      if (!current || !base) return;
+      flushSlide.current?.();
+      const d = deckRef.current;
+      const from = d?.slides.find((s) => s.id === current.id);
+      if (!d || !from) return;
+      const before = bodyChangeTargets(d, base.slide, from);
+      const ids = new Set(before.map((s) => s.id));
+      const was = base.slide;
+      if (before.length) {
+        persist({ ...d, slides: d.slides.map((s) => (ids.has(s.id) ? carry(d, was, from, s) : s)) });
+        remember(before, true);
+      }
+      setBase({ id: from.id, key: lookKey(from), slide: from });
+      if (!toTemplate || !template) return;
+      try {
+        const tpl = await api.getTemplate(template.id);
+        const slides = tpl.slides.map((s) => (slideType(s) === slideType(from) ? carry(tpl, was, from, s) : s));
+        await api.saveDeck({ ...tpl, slides });
+      } catch (err) {
+        void notify({ title: 'The template was not updated', message: (err as Error).message });
+      }
+    },
+    [current, base, deckRef, flushSlide, persist, remember, template],
   );
 
   /** Filmstrip menu: apply a slide's design to its look-alikes without waiting for an edit. */
@@ -149,9 +201,9 @@ export function useSimilarOffer({
         return;
       }
       applyFrom(slideId, ids);
-      if (current?.id === slideId) setBase({ id: slideId, key });
+      if (current?.id === slideId) setBase({ id: slideId, key, slide: current });
     },
-    [deckRef, applyFrom, current?.id, key],
+    [deckRef, applyFrom, current, key],
   );
 
   const undoApply = useCallback(() => {
@@ -163,16 +215,18 @@ export function useSimilarOffer({
   }, [undo, persist]);
 
   const dismiss = useCallback(() => {
-    if (current) setBase({ id: current.id, key });
+    if (current) setBase({ id: current.id, key, slide: current });
     setUndo(null);
   }, [current, key]);
 
   const offer: SimilarOffer = {
     targets,
-    open: canEdit && targets.length > 0,
+    bodyTargets,
+    open: canEdit && (targets.length > 0 || bodyTargets.length > 0),
     template,
     undo,
     apply,
+    applyToBody,
     undoApply,
     dismiss,
   };

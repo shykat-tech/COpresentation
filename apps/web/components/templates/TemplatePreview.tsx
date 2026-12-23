@@ -51,12 +51,12 @@ export function TemplatePreview({ tpl }: { tpl: TemplateSummary }) {
     <div className="tpl-preview" ref={box}>
       {deck && near && width > 0 && main && (
         <>
-          <Thumb deck={deck} slide={main} visible={deck.slides} number={1} width={width} />
+          <Thumb deck={deck} slide={main} visible={deck.slides} number={1} width={width} eager />
           {rest.length > 0 && (
             <div className="tpl-preview-row">
               {rest.map((s, i) => (
                 <div key={s.id} className="tpl-preview-small" title={slideTypeLabel(slideType(s))}>
-                  <Thumb deck={deck} slide={s} visible={deck.slides} number={i + 2} width={small} />
+                  <Thumb deck={deck} slide={s} visible={deck.slides} number={i + 2} width={small} eager />
                   <span>{slideTypeLabel(slideType(s))}</span>
                 </div>
               ))}
