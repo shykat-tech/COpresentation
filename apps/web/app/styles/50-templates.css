@@ -4,29 +4,104 @@
    new-deck wizard); the template badge in the editor's top bar.
    ========================================================================== */
 
-/* ---------- similar slides bar (over the canvas, bottom left, above the Ask AI pill) ---------- */
+/* ---------- messages over the canvas: the "other slides too?" card, Ask AI's progress on the deck, "Changed … · Undo".
+   Bottom center, between the zoom buttons and Ask AI; above the Ask AI field while it is open (--ask-top). ---------- */
 .similar-bar {
   position: absolute;
-  left: 24px;
-  bottom: calc(var(--ask-top, 0px) + 12px);
+  inset: auto 0 calc(var(--ask-top, 0px) + 12px);
   z-index: 26;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
-  max-width: calc(100% - 160px);
-  padding: 5px 5px 5px 12px;
-  border-radius: 12px;
-  border: 1px solid var(--glass-line, var(--ui-line));
-  background: var(--glass-strong, var(--ui-panel));
-  box-shadow: 0 14px 34px -14px rgb(0 0 0 / calc(0.8 * var(--shade)));
-  font-size: 13px;
+  width: fit-content;
+  max-width: max(calc(100% - 290px), 360px);
+  margin-inline: auto;
+  padding: 6px 6px 6px 14px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--ui-primary) 65%, var(--ui-line-strong));
+  background: var(--ui-raise);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--ui-primary) 18%, transparent),
+    0 18px 44px -12px rgb(0 0 0 / calc(0.85 * var(--shade)));
+  font-size: 13.5px;
   color: var(--ui-fg);
-  animation: similar-in 0.22s ease both;
+  animation: similar-pop 0.32s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+@keyframes similar-pop {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
 }
 @keyframes similar-in {
   from {
     transform: translateY(8px);
+  }
+}
+.similar-done {
+  flex: none;
+  color: var(--ui-primary);
+}
+/* the question: an icon, what and why, the answers */
+.similar-ask {
+  gap: 12px 14px;
+  padding: 12px 14px;
+}
+.similar-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--ui-primary);
+  color: var(--ui-primary-ink);
+}
+.similar-words {
+  flex: 1 1 260px;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  line-height: 1.35;
+}
+.similar-words strong {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.similar-words > span,
+.similar-words > .similar-check {
+  font-size: 12.5px;
+  color: var(--ui-fg);
+  opacity: 0.78;
+}
+.similar-words > .similar-check {
+  margin-top: 4px;
+  white-space: normal;
+}
+.similar-words > .similar-check:hover {
+  opacity: 1;
+}
+.similar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+.similar-ask .similar-btn {
+  height: 34px;
+  padding: 0 14px;
+  border-color: var(--ui-line-strong);
+  font-size: 13px;
+}
+.similar-ask .similar-btn.is-primary {
+  border-color: transparent;
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) {
+  .similar-bar {
+    animation: none;
   }
 }
 .similar-text {

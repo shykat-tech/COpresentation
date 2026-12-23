@@ -55,7 +55,7 @@ export function buildingDoc(id: string, look: { fg: string; accent: string; body
 html,body{margin:0;height:100%;background:transparent;color:${look.fg};font:500 15px ${look.body}}
 body{display:grid;place-items:center}
 .b{display:grid;justify-items:center;gap:14px;padding:24px 28px;border-radius:16px;border:1px dashed color-mix(in srgb,${look.fg} 30%,transparent)}
-i{width:26px;height:26px;border-radius:50%;border:2.5px solid color-mix(in srgb,${look.accent} 30%,transparent);border-top-color:${look.accent};animation:s .9s linear infinite}
+i{width:30px;height:30px;border-radius:50%;background:conic-gradient(transparent 8%,#4c84ff,#9a5cff,#f04fa8,#ff8d47);-webkit-mask:radial-gradient(closest-side,transparent 78%,#000 82%);mask:radial-gradient(closest-side,transparent 78%,#000 82%);animation:s 1s linear infinite}
 small{opacity:.6;font-size:12px}
 @keyframes s{to{transform:rotate(360deg)}}
 </style></head><body><div class="b"><i></i>Claude is building it…<small>about a minute</small></div></body></html>`;

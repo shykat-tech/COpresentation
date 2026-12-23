@@ -200,10 +200,11 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   brand lock, enforced on save/restore by `enforceAdminLocks`), image `fx`, text `tracking`/`leading`/`measure`.
   Cards: `slide.cards` (`CardStyle`, Cards panel) + per item `_card` (`CARD_KEY`), drawn by `cards.ts` (`data-cs` tokens:
   only what is set overrides the template). AI edits go through `keepMeta` (box, anim, link, lock… stay).
-  Ask AI = `AskAI.tsx`, a glass pill (blurs the slide) with one AI color (`--ai-c`,
-  lavender): a 2px ring of light travelling round its edge, and a blurred copy of that ring (`.ask-ai-glow`) as its glow, so the light
-  leaks out where the ring is (conic gradients declared on the animating elements themselves, `--ai-angle` animated; faster while working); input = sparkle, text, × then the send arrow on the right; the
-  sparkle in the same color (CSS "ASK AI") at the slide's bottom center (portal into `.stage-frame`). **One Ask AI
+  Ask AI = `AskAI.tsx`, a solid pill in the canvas's bottom right corner (only the sparkle when the slide's footer is under it: `data-compact`; the zoom buttons, bottom left, shrink to "Fit" the same way: `data-tight`) that follows the slide's tone (`--ask-*`: light on a light page, dark on a dark one).
+  The AI has four shades, `--ai-1…4` (blue, violet, pink, amber; deeper on light), used for everything it does: the pill's turning
+  ring, its glow (`.ask-ai-glow`) and sparkle, the element being rewritten (`.is-ai-working`), the slide's edge
+  (`.ai-slide-working`), working thumbnails and the deck progress (`--ai-flow`, `--ai-band`). All of it is in CSS "ASK AI" (`33-ask-ai.css`; gradients with
+  `--ai-angle` are declared on the animating elements themselves) (portal into `.stage-frame`). **One Ask AI
   button for everything**: opened, chips say what it changes (`AskScope`: selection | slide | picked (the slides picked in
   the filmstrip) | deck). The selected element: `ask` → `/ai/edit-element`; several: `askSelection`;
   the whole slide (`askSlide` → `POST /ai/edit-slide`): the slide's visible,
@@ -433,10 +434,10 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   never words, pictures, links, locked or free (`_free`) elements. `applyDesign(from, to)` copies it by path
   (deco via `withDecor`); `designKey(slide)` changes only when the design does. **Similar** = same type, and for body
   slides the same block (`isSimilar`, `similarSlides`). **Apply to similar slides**: `editor/useSimilarOffer` +
-  `SimilarBar` (bottom left of the canvas): after a design change on the open slide, "Same design for the N other
-  section breaks?" → Apply (Undo for 10 s), optional "Also update template" (the deck's `templateId`, if the person may
-  edit it); filmstrip menu "Same design for the other …" does it any time. On a body slide the bar asks "Change all
-  body slides too?": Yes = `applyChange(before, after, to)` on every body slide of any block (only what changed: slide look,
+  `SimilarBar` (a card at the bottom center of the canvas): after a design change on the open slide, "Same design for the N other
+  section breaks?" → Change all N (Undo for 10 s), optional "Also update the template" (the deck's `templateId`, if the person may
+  edit it); filmstrip menu "Same design for the other …" does it any time. On a body slide the card asks "Change the other
+  body slides too?": Change all N = `applyChange(before, after, to)` on every body slide of any block (only what changed: slide look,
   title / subtitle / footer text style, footer place; never positions or layout), "Only the N like this" = the whole design as above. New slides from the Add-slide picker (grouped
   by type) take the design of a similar slide in the deck (`fitToDeck`). **Templates** = decks with `Deck.template`
   {official?, description?} (migration 0012: `decks.template`, `decks.template_id`); their title is the name, their

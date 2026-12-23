@@ -1,107 +1,474 @@
 /* =========================================================================
-   ASK AI · the AI's own surface: a deep pill in both themes with a thin spectrum outline (blue → violet → rose).
-   Hover: the outline slowly turns and the pill lifts; working: it turns faster (the progress cue). No glow, no blur.
+   ASK AI · the AI's own surface, and the AI at work.
+   Four shades (blue, violet, pink, amber: --ai-1…4) run through everything it does: the pill's ring, glow and sparkle,
+   the element being rewritten, the slide's edge, the filmstrip and the deck progress. Light slides use deeper shades.
+   The pill is nearly solid and follows the slide: a light pill on a light page, a dark one on a dark page.
    ========================================================================= */
 @property --ai-angle {
   syntax: '<angle>';
   inherits: false;
   initial-value: 0deg;
 }
-.ask-ai-dock .ask-ai {
-  border: 0;
-  color: #f4f4f6;
-  transition: transform 0.18s var(--ease), box-shadow 0.18s var(--ease);
+:root,
+.slide {
+  --ai-1: 92 148 255;
+  --ai-2: 164 116 255;
+  --ai-3: 255 98 184;
+  --ai-4: 255 158 88;
 }
-/* the outline: a 1px ring cut out of the spectrum */
-.ask-ai-dock .ask-ai::after {
+:root[data-theme='light'],
+.slide.tone-light,
+.stage-frame:has(.slide.tone-light) .ask-ai-dock {
+  --ai-1: 37 99 235;
+  --ai-2: 124 58 237;
+  --ai-3: 219 39 119;
+  --ai-4: 234 98 20;
+}
+/* built where the shades are set: --ai-flow repeats without a seam, --ai-band is one band of light */
+:root,
+.slide,
+.ask-ai-dock {
+  --ai-flow: linear-gradient(90deg, rgb(var(--ai-1)), rgb(var(--ai-2)), rgb(var(--ai-3)), rgb(var(--ai-4)), rgb(var(--ai-3)), rgb(var(--ai-2)), rgb(var(--ai-1)));
+  --ai-band: linear-gradient(
+    105deg,
+    transparent 25%,
+    rgb(var(--ai-1) / 0.55) 38%,
+    rgb(var(--ai-2) / 0.8) 46%,
+    rgb(var(--ai-3) / 0.8) 54%,
+    rgb(var(--ai-4) / 0.55) 62%,
+    transparent 75%
+  );
+}
+
+/* ---------- the pill (a portal into .stage-frame, in the canvas's bottom right corner, level with the zoom buttons) ----------
+   data-compact (AskAI.tsx): the slide's own footer is under it, so only the sparkle shows; the words come back on hover. */
+.ask-ai-dock {
+  --ai-1: 92 148 255;
+  --ai-2: 164 116 255;
+  --ai-3: 255 98 184;
+  --ai-4: 255 158 88;
+  --ask-bg: #17171e; /* solid: the ring is painted behind it */
+  --ask-fg: #f6f6f8;
+  --ask-ink: #16161d; /* text on --ask-fg */
+  --ask-soft: rgb(246 246 248 / 0.76);
+  --ask-line: rgb(255 255 255 / 0.16);
+  --ask-hover: rgb(255 255 255 / 0.08);
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  z-index: 26;
+  pointer-events: none;
+}
+.stage-frame:has(.slide.tone-light) .ask-ai-dock {
+  --ask-bg: #ffffff;
+  --ask-fg: #17171c;
+  --ask-ink: #ffffff;
+  --ask-soft: rgb(23 23 28 / 0.7);
+  --ask-line: rgb(23 23 28 / 0.14);
+  --ask-hover: rgb(23 23 28 / 0.06);
+}
+.ask-ai {
+  pointer-events: auto;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: max-content;
+  height: 36px;
+  /* the ring: the border shows the shades flowing past behind the solid pill (two plain rounded fills: smooth edges) */
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  background:
+    linear-gradient(var(--ask-bg) 0 0) padding-box,
+    var(--ai-flow) 0 0 / 200% 100% border-box;
+  color: var(--ask-fg);
+  box-shadow: 0 10px 26px -12px rgb(0 0 0 / 0.45);
+  animation: ask-pop 0.38s cubic-bezier(0.2, 1.4, 0.4, 1) both, ai-ring-flow 7s linear infinite;
+}
+.ask-ai.is-open {
+  width: min(640px, calc(100cqw - 170px));
+  height: 44px;
+  padding: 0 4px 0 14px;
+  animation: ask-expand 0.34s cubic-bezier(0.2, 0.9, 0.3, 1) both, ai-ring-flow 7s linear infinite;
+}
+.ask-ai.is-busy {
+  border-width: 2px;
+  animation: ai-ring-flow 2.4s linear infinite;
+}
+/* the glow: the same shades, blurred, in step with the ring */
+.ask-ai-glow {
+  position: absolute;
+  inset: -2px;
+  z-index: -1;
+  border-radius: 999px;
+  background: var(--ai-flow) 0 0 / 200% 100%;
+  filter: blur(8px);
+  opacity: 0.5;
+  transition: opacity 0.25s;
+  animation: ai-glow-flow 7s linear infinite;
+  pointer-events: none;
+}
+.ask-ai-dock:hover .ask-ai-glow {
+  opacity: 0.8;
+}
+.ask-ai-dock .ask-ai-glow.is-busy {
+  inset: -6px;
+  filter: blur(14px);
+  opacity: 0.9;
+  animation-duration: 2.4s;
+}
+.ask-ai-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 14px 0 11px;
+  border: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  background: none;
+  color: inherit;
+  font: 600 13px/1 var(--font-ui, system-ui), system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ask-ai-btn:hover {
+  background: var(--ask-hover);
+}
+.ask-ai-btn:focus-visible {
+  outline: 2px solid var(--ask-fg);
+  outline-offset: -5px;
+}
+.ask-ai-label {
+  max-width: 60px;
+  padding-left: 7px;
+  overflow: hidden;
+  transition: max-width 0.22s var(--ease), padding 0.22s var(--ease), opacity 0.18s;
+}
+.ask-ai-dock[data-compact] .ask-ai-btn {
+  padding: 0 9px;
+}
+.ask-ai-dock[data-compact] .ask-ai-btn:not(:hover, :focus-visible) .ask-ai-label {
+  max-width: 0;
+  padding-left: 0;
+  opacity: 0;
+}
+/* a band of light crosses the pill when it appears, and again on hover */
+.ask-ai-btn::after {
   content: '';
   position: absolute;
   inset: 0;
-  z-index: 2;
-  padding: 1px;
+  background: var(--ai-band);
+  opacity: 0.35;
+  transform: translateX(-120%);
+  animation: ai-cross 1.1s 0.35s cubic-bezier(0.4, 0, 0.2, 1) both;
+  pointer-events: none;
+}
+.ask-ai-btn:hover::after {
+  animation: ai-cross-again 0.9s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+/* the sparkle: a gradient of the shades (AskAI.tsx draws the stops) */
+.ask-ai-spark {
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.ask-ai-stop-1 {
+  stop-color: rgb(var(--ai-1));
+}
+.ask-ai-stop-2 {
+  stop-color: rgb(var(--ai-2));
+}
+.ask-ai-stop-3 {
+  stop-color: rgb(var(--ai-3));
+}
+.ask-ai.is-busy .ask-ai-icon {
+  animation: ai-twinkle 1.2s ease-in-out infinite;
+}
+.ask-ai input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: 400 13.5px/1.3 var(--font-ui, system-ui), system-ui, sans-serif;
+  outline: none;
+  animation: fade-in 0.25s 0.12s ease both;
+}
+.ask-ai input::placeholder {
+  color: var(--ask-soft);
+  opacity: 1;
+}
+/* working: what it is doing, the shades flowing through the words */
+.ask-ai-status {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 13.5px/1.4 var(--font-ui, system-ui), system-ui, sans-serif;
+  background: var(--ai-flow) 0 0 / 240px 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: ai-flow 2.4s linear infinite;
+}
+.ask-ai-go,
+.ask-ai-x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.ask-ai-go {
+  background: linear-gradient(135deg, #3f6bff, #8a3ffc 55%, #d42d8f);
+  color: #fff;
+  transition: transform 0.12s;
+}
+.ask-ai-go:not(:disabled):hover {
+  transform: scale(1.06);
+}
+.ask-ai-go:disabled {
+  background: var(--ask-hover);
+  color: var(--ask-soft);
+  cursor: default;
+}
+.ask-ai-x {
+  background: none;
+  color: var(--ask-soft);
+}
+.ask-ai-x:hover {
+  background: var(--ask-hover);
+  color: var(--ask-fg);
+}
+
+/* ---------- at work on the slide ---------- */
+/* the element being rewritten: the shades swirl around it (and run through its words); a last glow when it lands */
+.slide .is-ai-working {
+  border-radius: 6px;
+  animation: ai-swirl 3.2s linear infinite;
+}
+.slide .t.is-ai-working {
+  background: var(--ai-flow) 0 0 / 480px 100% !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  animation: ai-swirl 3.2s linear infinite, ai-flow-wide 2.8s linear infinite;
+}
+.slide .t.is-ai-working * {
+  background: none !important;
+  -webkit-text-fill-color: transparent !important;
+}
+.slide .is-ai-done {
+  border-radius: 6px;
+  animation: ai-land 1.1s ease-out both;
+}
+/* the whole slide: a turning ring, the shades washing in from every side, a band of light crossing the page */
+.slide.ai-slide-working::before,
+.slide.ai-slide-working::after {
+  content: '';
+  position: absolute;
+  inset: 0;
   border-radius: inherit;
+  pointer-events: none;
+}
+.slide.ai-slide-working::before {
+  z-index: 31;
+  padding: 3px;
+  background: conic-gradient(from var(--ai-angle), rgb(var(--ai-1)), rgb(var(--ai-2)), rgb(var(--ai-3)), rgb(var(--ai-4)), rgb(var(--ai-3)), rgb(var(--ai-2)), rgb(var(--ai-1)));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  opacity: 0.7;
-  pointer-events: none;
-  transition: opacity 0.2s;
+  animation: ai-ring-turn 3s linear infinite;
 }
-.ask-ai-dock .ask-ai:not(.is-open) {
-  border-color: transparent;
-  background: linear-gradient(180deg, #1d1d23, #121216);
-  color: #f4f4f6;
+.slide.ai-slide-working::after {
+  z-index: 30;
+  opacity: 0.65;
+  /* a narrow, thin band: the words stay readable under it */
+  background: linear-gradient(105deg, transparent 38%, rgb(var(--ai-1) / 0.16) 44%, rgb(var(--ai-2) / 0.28) 49%, rgb(var(--ai-3) / 0.28) 53%, rgb(var(--ai-4) / 0.16) 57%, transparent 63%);
+  background-size: 250% 100%;
+  animation: ai-wash 6s linear infinite, ai-sweep 2.6s linear infinite;
 }
-.ask-ai-dock .ask-ai:not(.is-open):hover {
-  transform: translateY(-1px);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.1),
-    0 2px 4px rgb(0 0 0 / 0.3),
-    0 18px 40px -14px rgb(0 0 0 / 0.65);
+/* on a pale page the same light reads much stronger */
+.slide.tone-light.ai-slide-working::after {
+  opacity: 0.45;
 }
-.ask-ai-dock .ask-ai:hover::after,
-.ask-ai-dock .ask-ai.is-open::after {
-  opacity: 1;
-  animation: ai-ring-turn 5s linear infinite;
-}
-.ask-ai-dock .ask-ai.is-busy::after {
-  opacity: 1;
-  animation: ai-ring-turn 1.4s linear infinite;
-}
+
 @keyframes ai-ring-turn {
   to {
     --ai-angle: 360deg;
   }
 }
-.ask-ai-dock .ask-ai .ask-ai-btn {
-  font-weight: 500;
-  letter-spacing: 0.005em;
+/* one full period of a 200% wide --ai-flow, whatever the width */
+@keyframes ai-ring-flow {
+  to {
+    background-position: 0 0, 200% 0;
+  }
 }
-.ask-ai-dock .ask-ai .ask-ai-btn:hover,
-[data-theme] .ask-ai-dock .ask-ai:not(.is-open) .ask-ai-btn:hover {
-  background: rgb(255 255 255 / 0.04);
+@keyframes ai-glow-flow {
+  to {
+    background-position: 200% 0;
+  }
 }
-/* open: the same surface as a field */
-.ask-ai-dock .ask-ai.is-open {
-  border: 0;
-  background: linear-gradient(180deg, #1d1d23, #121216);
+@keyframes ai-flow {
+  to {
+    background-position: 240px 0;
+  }
 }
-.ask-ai-dock .ask-ai input {
-  color: #f4f4f6;
+@keyframes ai-flow-wide {
+  to {
+    background-position: 480px 0;
+  }
 }
-.ask-ai-dock .ask-ai input::placeholder {
-  color: rgb(244 244 246 / 0.45);
+@keyframes ai-sweep {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
 }
-.ask-ai-dock .ask-ai-go {
-  color: #121216;
-  transition: transform 0.12s, opacity 0.12s;
+@keyframes ai-cross {
+  to {
+    transform: translateX(120%);
+  }
 }
-.ask-ai-dock .ask-ai-go:not(:disabled):hover {
-  transform: scale(1.06);
+@keyframes ai-cross-again {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(120%);
+  }
 }
-.ask-ai-dock .ask-ai-go:disabled {
-  opacity: 0.28;
+@keyframes ai-twinkle {
+  50% {
+    transform: scale(1.2) rotate(15deg);
+  }
 }
-.ask-ai-dock .ask-ai-x {
-  color: rgb(244 244 246 / 0.5);
+/* edge · left · right: each takes the next shade in turn */
+@keyframes ai-swirl {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1.5px rgb(var(--ai-2)),
+      -14px -5px 34px -2px rgb(var(--ai-1) / 0.55),
+      14px 5px 34px -2px rgb(var(--ai-3) / 0.55);
+  }
+  25% {
+    box-shadow:
+      0 0 0 1.5px rgb(var(--ai-3)),
+      -5px 12px 34px -2px rgb(var(--ai-2) / 0.55),
+      5px -12px 34px -2px rgb(var(--ai-4) / 0.55);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1.5px rgb(var(--ai-4)),
+      14px 5px 34px -2px rgb(var(--ai-3) / 0.55),
+      -14px -5px 34px -2px rgb(var(--ai-1) / 0.55);
+  }
+  75% {
+    box-shadow:
+      0 0 0 1.5px rgb(var(--ai-1)),
+      5px -12px 34px -2px rgb(var(--ai-4) / 0.55),
+      -5px 12px 34px -2px rgb(var(--ai-2) / 0.55);
+  }
 }
-.ask-ai-dock .ask-ai-x:hover {
-  color: #f4f4f6;
-  background: rgb(255 255 255 / 0.08);
+@keyframes ai-land {
+  from {
+    box-shadow:
+      0 0 0 2px rgb(var(--ai-2)),
+      -16px -4px 44px 4px rgb(var(--ai-1) / 0.6),
+      16px 4px 44px 4px rgb(var(--ai-3) / 0.6);
+  }
+  to {
+    box-shadow:
+      0 0 0 2px rgb(var(--ai-2) / 0),
+      -16px -4px 44px 4px rgb(var(--ai-1) / 0),
+      16px 4px 44px 4px rgb(var(--ai-3) / 0);
+  }
 }
-.ask-ai-dock .ask-ai.is-busy::before {
-  background: linear-gradient(100deg, transparent 20%, rgb(255 255 255 / 0.08) 50%, transparent 80%);
-  background-size: 250% 100%;
+/* left · top · right · bottom */
+@keyframes ai-wash {
+  0%,
+  100% {
+    box-shadow:
+      inset 90px 0 110px -70px rgb(var(--ai-1)),
+      inset 0 90px 110px -70px rgb(var(--ai-2)),
+      inset -90px 0 110px -70px rgb(var(--ai-3)),
+      inset 0 -90px 110px -70px rgb(var(--ai-4));
+  }
+  25% {
+    box-shadow:
+      inset 90px 0 110px -70px rgb(var(--ai-4)),
+      inset 0 90px 110px -70px rgb(var(--ai-1)),
+      inset -90px 0 110px -70px rgb(var(--ai-2)),
+      inset 0 -90px 110px -70px rgb(var(--ai-3));
+  }
+  50% {
+    box-shadow:
+      inset 90px 0 110px -70px rgb(var(--ai-3)),
+      inset 0 90px 110px -70px rgb(var(--ai-4)),
+      inset -90px 0 110px -70px rgb(var(--ai-1)),
+      inset 0 -90px 110px -70px rgb(var(--ai-2));
+  }
+  75% {
+    box-shadow:
+      inset 90px 0 110px -70px rgb(var(--ai-2)),
+      inset 0 90px 110px -70px rgb(var(--ai-3)),
+      inset -90px 0 110px -70px rgb(var(--ai-4)),
+      inset 0 -90px 110px -70px rgb(var(--ai-1));
+  }
 }
+@keyframes ask-pop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.85);
+  }
+}
+@keyframes ask-expand {
+  from {
+    width: 150px;
+  }
+}
+/* less motion: the shades stay, standing still */
 @media (prefers-reduced-motion: reduce) {
-  .ask-ai-dock .ask-ai::after,
-  .ask-ai-dock .ask-ai:hover::after,
-  .ask-ai-dock .ask-ai.is-open::after,
-  .ask-ai-dock .ask-ai.is-busy::after {
+  .ask-ai,
+  .ask-ai.is-open,
+  .ask-ai.is-busy,
+  .ask-ai-glow,
+  .ask-ai-dock .ask-ai-glow.is-busy,
+  .ask-ai.is-busy .ask-ai-icon,
+  .ask-ai input,
+  .ask-ai-status,
+  .slide .is-ai-working,
+  .slide .t.is-ai-working,
+  .slide .is-ai-done,
+  .slide.ai-slide-working::before,
+  .slide.ai-slide-working::after {
     animation: none;
   }
-  .ask-ai-dock .ask-ai:not(.is-open):hover {
-    transform: none;
+  .ask-ai-label {
+    transition: none;
+  }
+  .ask-ai-btn::after {
+    display: none;
+  }
+  .slide .is-ai-working {
+    box-shadow:
+      0 0 0 1.5px rgb(var(--ai-2)),
+      -14px -5px 34px -2px rgb(var(--ai-1) / 0.55),
+      14px 5px 34px -2px rgb(var(--ai-3) / 0.55);
+  }
+  .slide.ai-slide-working::after {
+    background: none;
+    box-shadow:
+      inset 90px 0 110px -70px rgb(var(--ai-1)),
+      inset -90px 0 110px -70px rgb(var(--ai-3));
   }
 }
 
@@ -112,250 +479,6 @@
 }
 .editor .stage-frame:not(.is-zoomed) .stage-scroll::-webkit-scrollbar {
   display: none;
-}
-
-/* ---- Ask AI, premium: a soft spectrum aura beneath, gradient sparkle, shimmering label, a light sweep ---- */
-.ask-ai-dock::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  border-radius: 999px;
-  transition: opacity 0.25s;
-  pointer-events: none;
-}
-.ask-ai-dock:has(.ask-ai.is-open)::before {
-  opacity: 0.32;
-}
-.ask-ai-dock:has(.ask-ai.is-busy)::before {
-  animation-duration: 1.4s;
-}
-[data-theme='light'] .ask-ai-dock::before {
-  opacity: 0.5;
-}
-.ask-ai-dock .ask-ai {
-  height: 44px;
-  background:
-    radial-gradient(120% 140% at 50% 130%, rgb(167 139 250 / 0.22), transparent 60%),
-    linear-gradient(180deg, #23232b, #111115);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.14),
-    inset 0 -1px 0 rgb(0 0 0 / 0.4),
-    0 1px 2px rgb(0 0 0 / 0.35),
-    0 16px 36px -14px rgb(0 0 0 / 0.65);
-}
-.ask-ai-dock .ask-ai:not(.is-open),
-.ask-ai-dock .ask-ai.is-open {
-  background:
-    radial-gradient(120% 140% at 50% 130%, rgb(167 139 250 / 0.22), transparent 60%),
-    linear-gradient(180deg, #23232b, #111115);
-}
-.ask-ai-dock .ask-ai .ask-ai-btn {
-  position: relative;
-  gap: 9px;
-  padding: 0 20px 0 15px;
-  font-size: 13.5px;
-  overflow: hidden;
-}
-.ask-ai-spark {
-  position: relative;
-  display: grid;
-  place-items: center;
-  flex: none;
-}
-.ask-ai-label {
-  -webkit-background-clip: text;
-  background-clip: text;
-}
-/* a band of light crosses the pill when it appears, and again on hover */
-.ask-ai-dock .ask-ai .ask-ai-btn::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.16) 50%, transparent 65%);
-  transform: translateX(-120%);
-  animation: ai-sweep-once 1.1s 0.35s cubic-bezier(0.4, 0, 0.2, 1) both;
-  pointer-events: none;
-}
-.ask-ai-dock .ask-ai .ask-ai-btn:hover::after {
-  animation: ai-sweep-hover 0.9s cubic-bezier(0.4, 0, 0.2, 1) both;
-}
-@keyframes ai-sweep-once {
-  from {
-    transform: translateX(-120%);
-  }
-  to {
-    transform: translateX(120%);
-  }
-}
-@keyframes ai-sweep-hover {
-  from {
-    transform: translateX(-120%);
-  }
-  to {
-    transform: translateX(120%);
-  }
-}
-.ask-ai-dock .ask-ai-go {
-  width: 34px;
-  height: 34px;
-  background: linear-gradient(180deg, #ffffff, #e9e7f5);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3), inset 0 -1px 0 rgb(0 0 0 / 0.08);
-}
-@media (prefers-reduced-motion: reduce) {
-  .ask-ai-dock::before,
-  .ask-ai-dock .ask-ai .ask-ai-btn::after,
-  .ask-ai-dock .ask-ai .ask-ai-btn:hover::after {
-    animation: none;
-  }
-  .ask-ai-dock .ask-ai .ask-ai-btn::after {
-    display: none;
-  }
-}
-
-/* ---- Ask AI ring: one solid color, a bright head fading to a tail, travelling round the pill (no spectrum) ---- */
-.ask-ai-dock {
-  --ai-c: 170 155 255; /* the AI color: one lavender, used for the ring, the glow and the sparkle */
-}
-.ask-ai-dock .ask-ai {
-  --ai-ring:
-    conic-gradient(
-      from var(--ai-angle),
-      rgb(var(--ai-c) / 0) 0deg,
-      rgb(var(--ai-c) / 0) 200deg,
-      rgb(var(--ai-c) / 0.35) 290deg,
-      rgb(var(--ai-c) / 1) 352deg,
-      rgb(var(--ai-c) / 0) 360deg
-    ),
-    linear-gradient(rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.1));
-}
-.ask-ai-dock .ask-ai::after,
-.ask-ai-dock .ask-ai:hover::after,
-.ask-ai-dock .ask-ai.is-open::after {
-  opacity: 1;
-  animation: ai-ring-turn 3.2s linear infinite;
-}
-.ask-ai-dock .ask-ai.is-busy::after {
-  animation-duration: 1.1s;
-}
-/* the glow beneath: the same single color */
-.ask-ai-dock::before {
-  background: rgb(var(--ai-c) / 0.9);
-  animation: none;
-}
-.ask-ai-dock:has(.ask-ai.is-busy)::before {
-  opacity: 0.5;
-  animation: ai-glow-pulse 1.4s ease-in-out infinite;
-}
-@keyframes ai-glow-pulse {
-  50% {
-    opacity: 0.25;
-  }
-}
-.ask-ai-dock .ask-ai .ask-ai-icon,
-.ask-ai-dock .ask-ai:not(.is-open) .ask-ai-icon {
-  color: rgb(var(--ai-c));
-  stroke: currentColor;
-  filter: drop-shadow(0 0 6px rgb(var(--ai-c) / 0.5));
-}
-.ask-ai-label {
-  background: none;
-  -webkit-text-fill-color: currentColor;
-}
-@media (prefers-reduced-motion: reduce) {
-  .ask-ai-dock .ask-ai::after,
-  .ask-ai-dock .ask-ai:hover::after,
-  .ask-ai-dock .ask-ai.is-open::after,
-  .ask-ai-dock .ask-ai.is-busy::after,
-  .ask-ai-dock:has(.ask-ai.is-busy)::before {
-    animation: none;
-  }
-}
-/* the ring's gradient lives on the ring itself, so its animated angle applies (an inherited var would freeze it) */
-.ask-ai-dock .ask-ai::after {
-  background:
-    conic-gradient(
-      from var(--ai-angle),
-      rgb(var(--ai-c) / 0) 0deg,
-      rgb(var(--ai-c) / 0) 200deg,
-      rgb(var(--ai-c) / 0.35) 290deg,
-      rgb(var(--ai-c) / 1) 352deg,
-      rgb(var(--ai-c) / 0) 360deg
-    ),
-    linear-gradient(rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.1));
-}
-
-/* ---- Ask AI · glass: a see-through body that blurs the slide, a lavender wash inside that follows the ring, a
-   taller glow beneath. (backdrop-filter is fine here: the pill holds no fixed pop-ups.) ---- */
-.ask-ai-dock .ask-ai,
-.ask-ai-dock .ask-ai:not(.is-open),
-.ask-ai-dock .ask-ai.is-open {
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.18),
-    inset 0 -1px 0 rgb(255 255 255 / 0.04),
-    0 1px 2px rgb(0 0 0 / 0.25),
-    0 14px 34px -14px rgb(0 0 0 / 0.5);
-}
-/* the wash: the ring's color, in the slice of the pill the ring is passing (same turn, same timing) */
-.ask-ai-dock .ask-ai::before,
-.ask-ai-dock .ask-ai.is-busy::before {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  border-radius: inherit;
-  background-size: auto;
-  animation: ai-ring-turn 3.2s linear infinite;
-  pointer-events: none;
-}
-.ask-ai-dock .ask-ai.is-busy::before {
-  animation-duration: 1.1s;
-}
-/* content above the wash */
-.ask-ai-dock .ask-ai > * {
-  position: relative;
-  z-index: 1;
-}
-/* the glow beneath: taller and wider */
-@media (prefers-reduced-motion: reduce) {
-  .ask-ai-dock .ask-ai::before,
-  .ask-ai-dock .ask-ai.is-busy::before {
-    animation: none;
-  }
-}
-/* tuning: more body on light slides, a thicker ring, a wash that clearly follows it, a brighter glow beneath */
-.ask-ai-dock .ask-ai,
-.ask-ai-dock .ask-ai:not(.is-open),
-.ask-ai-dock .ask-ai.is-open {
-  background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.02) 55%, rgb(255 255 255 / 0)),
-    rgb(16 16 22 / 0.68);
-  -webkit-backdrop-filter: blur(18px) saturate(1.6);
-  backdrop-filter: blur(18px) saturate(1.6);
-}
-.ask-ai-dock .ask-ai::after,
-.ask-ai-dock .ask-ai:hover::after,
-.ask-ai-dock .ask-ai.is-open::after {
-  padding: 2px;
-}
-.ask-ai-dock .ask-ai::before,
-.ask-ai-dock .ask-ai.is-busy::before {
-  background: conic-gradient(
-    from var(--ai-angle),
-    rgb(var(--ai-c) / 0) 0deg,
-    rgb(var(--ai-c) / 0) 200deg,
-    rgb(var(--ai-c) / 0.22) 290deg,
-    rgb(var(--ai-c) / 0.75) 350deg,
-    rgb(var(--ai-c) / 0) 360deg
-  );
-  filter: blur(9px);
-  opacity: 0.85;
-}
-.ask-ai-dock::before {
-  inset: 0 6px -20px;
-  filter: blur(24px);
-  opacity: 0.5;
-}
-.ask-ai-dock:hover::before {
-  opacity: 0.65;
 }
 
 /* ---- deck name in the top bar: click to rename (Figma-style: a hover box, then a field the same size) ---- */
@@ -394,180 +517,4 @@
   font-size: 13.5px;
   font-weight: 600;
   line-height: 1.3;
-}
-
-/* ---- Ask AI glow: hugs the edge and travels with the ring (no more glow spreading from the centre) ---- */
-.ask-ai-dock::before,
-.ask-ai-dock:hover::before,
-.ask-ai-dock:has(.ask-ai.is-open)::before,
-.ask-ai-dock:has(.ask-ai.is-busy)::before {
-  content: none;
-}
-.ask-ai-dock .ask-ai::before,
-.ask-ai-dock .ask-ai.is-busy::before {
-  content: none;
-}
-/* the wrapper blurs; the ring inside it is the same conic head as the border ring, only thicker */
-.ask-ai-glow {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-}
-.ask-ai-glow > i {
-  position: absolute;
-  border-radius: 999px;
-  background: conic-gradient(
-    from var(--ai-angle),
-    rgb(var(--ai-c) / 0) 0deg,
-    rgb(var(--ai-c) / 0) 230deg,
-    rgb(var(--ai-c) / 0.45) 300deg,
-    rgb(var(--ai-c) / 1) 352deg,
-    rgb(var(--ai-c) / 0) 360deg
-  );
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  animation: ai-ring-turn 3.2s linear infinite;
-}
-.ask-ai-glow.is-busy > i {
-  animation-duration: 1.1s;
-}
-@media (prefers-reduced-motion: reduce) {
-  .ask-ai-glow > i {
-    animation: none;
-  }
-}
-.ask-ai-glow {
-  filter: blur(10px);
-}
-.ask-ai-glow > i {
-  inset: -4px;
-  padding: 8px;
-  opacity: 1;
-}
-
-/* ---- Ask AI at work on LIGHT slides: the near-white glows vanish on a pale page, so use the AI color, deeper ---- */
-.stage-frame:has(.slide.tone-light) .ask-ai-dock {
-  --ai-c: 112 80 245;
-}
-.stage-frame:has(.slide.tone-light) .ask-ai-glow {
-  filter: blur(8px);
-}
-.slide.tone-light .is-ai-working {
-  animation-name: ai-glow-light;
-}
-.slide.tone-light .is-ai-done {
-  animation-name: ai-afterglow-light;
-}
-@keyframes ai-glow-light {
-  0%,
-  100% {
-    box-shadow:
-      0 0 0 1.5px rgb(112 80 245 / 0.55),
-      0 0 18px 2px rgb(112 80 245 / 0.22);
-  }
-  50% {
-    box-shadow:
-      0 0 0 1.5px rgb(112 80 245 / 0.9),
-      0 0 30px 6px rgb(112 80 245 / 0.35);
-  }
-}
-@keyframes ai-afterglow-light {
-  from {
-    box-shadow:
-      0 0 0 1.5px rgb(112 80 245 / 0.9),
-      0 0 30px 8px rgb(112 80 245 / 0.4);
-  }
-  to {
-    box-shadow:
-      0 0 0 1.5px rgb(112 80 245 / 0),
-      0 0 30px 8px rgb(112 80 245 / 0);
-  }
-}
-/* the whole slide while Ask AI reworks it: a violet frame breathing, and a soft band of light crossing the page */
-.slide.tone-light.ai-slide-working::after {
-  animation: ai-slide-glow-light 1.8s ease-in-out infinite;
-}
-@keyframes ai-slide-glow-light {
-  0%,
-  100% {
-    box-shadow:
-      inset 0 0 0 2px rgb(112 80 245 / 0.45),
-      inset 0 0 60px 6px rgb(112 80 245 / 0.12);
-  }
-  50% {
-    box-shadow:
-      inset 0 0 0 2px rgb(112 80 245 / 0.85),
-      inset 0 0 90px 12px rgb(112 80 245 / 0.22);
-  }
-}
-.slide.ai-slide-working::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 29;
-  border-radius: inherit;
-  pointer-events: none;
-  background: linear-gradient(
-    105deg,
-    transparent 30%,
-    rgb(var(--ai-sweep, 225 230 240) / 0.16) 45%,
-    rgb(var(--ai-sweep, 225 230 240) / 0.26) 50%,
-    rgb(var(--ai-sweep, 225 230 240) / 0.16) 55%,
-    transparent 70%
-  );
-  background-size: 250% 100%;
-  animation: ai-sweep 2.2s linear infinite;
-}
-.slide.tone-light.ai-slide-working::before {
-  --ai-sweep: 112 80 245;
-}
-.slide.tone-light.ai-slide-working::before {
-  background: linear-gradient(
-    105deg,
-    transparent 30%,
-    rgb(112 80 245 / 0.07) 45%,
-    rgb(112 80 245 / 0.13) 50%,
-    rgb(112 80 245 / 0.07) 55%,
-    transparent 70%
-  );
-  background-size: 250% 100%;
-}
-@media (prefers-reduced-motion: reduce) {
-  .slide.ai-slide-working::before {
-    display: none;
-  }
-  .slide.tone-light.ai-slide-working::after {
-    animation: none;
-    box-shadow: inset 0 0 0 2px rgb(112 80 245 / 0.8), inset 0 0 70px 8px rgb(112 80 245 / 0.18);
-  }
-}
-/* light slides: the whole ring faintly there, a longer and stronger head, a tighter glow under it */
-.stage-frame:has(.slide.tone-light) .ask-ai-dock .ask-ai::after {
-  background:
-    conic-gradient(
-      from var(--ai-angle),
-      rgb(var(--ai-c) / 0) 0deg,
-      rgb(var(--ai-c) / 0) 150deg,
-      rgb(var(--ai-c) / 0.5) 270deg,
-      rgb(var(--ai-c) / 1) 352deg,
-      rgb(var(--ai-c) / 0) 360deg
-    ),
-    linear-gradient(rgb(var(--ai-c) / 0.4), rgb(var(--ai-c) / 0.4));
-}
-.stage-frame:has(.slide.tone-light) .ask-ai-glow {
-  filter: blur(6px);
-}
-.stage-frame:has(.slide.tone-light) .ask-ai-glow > i {
-  inset: -3px;
-  padding: 6px;
-  background: conic-gradient(
-    from var(--ai-angle),
-    rgb(var(--ai-c) / 0) 0deg,
-    rgb(var(--ai-c) / 0) 170deg,
-    rgb(var(--ai-c) / 0.6) 280deg,
-    rgb(var(--ai-c) / 1) 352deg,
-    rgb(var(--ai-c) / 0) 360deg
-  );
 }

@@ -2,7 +2,7 @@
 
 import { ChevronLeft, ChevronRight, Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
 
-/** Zoom buttons in the canvas corner: out, Fit / %, in. */
+/** Zoom buttons in the canvas's bottom left corner: out, Fit / %, in. */
 export function ZoomControl({ zoom, zoomTo, onFit }: { zoom: number; zoomTo: (z: number) => void; onFit: () => void }) {
   return (
     <div className="zoom-ctl" role="group" aria-label="Zoom">

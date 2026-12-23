@@ -445,7 +445,7 @@
 }
 .zoom-ctl {
   position: absolute;
-  right: 14px;
+  left: 14px;
   bottom: 12px;
   z-index: 25;
   display: flex;
@@ -462,6 +462,20 @@
 .zoom-ctl:hover,
 .stage-frame.is-zoomed .zoom-ctl {
   opacity: 1;
+}
+/* the slide's footer is under it (AskAI.tsx measures): only "Fit", which stays put while − and + open beside it */
+@media (hover: hover) {
+  .stage-frame[data-tight]:not(.is-zoomed) .zoom-ctl .zoom-val {
+    order: -1;
+  }
+  .stage-frame[data-tight]:not(.is-zoomed) .zoom-ctl:not(:hover, :has(:focus-visible)) button:not(.zoom-val) {
+    width: 0;
+    min-width: 0;
+    padding: 0;
+    margin-left: -2px;
+    overflow: hidden;
+    opacity: 0;
+  }
 }
 .zoom-ctl button {
   display: grid;

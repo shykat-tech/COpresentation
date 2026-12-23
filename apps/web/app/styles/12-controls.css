@@ -395,16 +395,14 @@ textarea.field.scene-code-src {
   color: var(--ui-fg);
   background: var(--ui-hover);
 }
-.scene-ai.is-busy {
-  animation: ask-breathe 1.4s ease-in-out infinite;
-}
 .scene-ai.is-busy::before {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(100deg, transparent 20%, rgb(var(--tint) / 0.12) 50%, transparent 80%);
+  background: var(--ai-band);
   background-size: 250% 100%;
-  animation: ai-sweep 1.4s linear infinite;
+  opacity: 0.3;
+  animation: ai-sweep 1.8s linear infinite;
   pointer-events: none;
 }
 .scene-ai.is-busy .scene-ai-icon {
@@ -433,7 +431,6 @@ textarea.field.scene-code-src.is-building {
   animation: ai-twinkle 1.2s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .scene-ai.is-busy,
   .scene-ai.is-busy::before,
   .scene-ai.is-busy .scene-ai-icon,
   .scene-ai-wait svg {

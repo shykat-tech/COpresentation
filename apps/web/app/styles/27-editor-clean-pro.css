@@ -314,20 +314,6 @@
   border-left-color: var(--ui-select);
 }
 
-/* ---- Ask AI: a neutral pill, the sparkle in blue ---- */
-.ask-ai:not(.is-open) {
-  border-color: var(--ui-line-strong);
-  background: var(--ui-panel);
-  color: var(--ui-fg);
-}
-.ask-ai:not(.is-open) .ask-ai-icon {
-  color: var(--ui-primary);
-}
-.ask-ai:not(.is-open) .ask-ai-btn:hover,
-[data-theme='light'] .ask-ai:not(.is-open) .ask-ai-btn:hover {
-  background: rgb(var(--tint) / 0.06);
-}
-
 /* ---- filmstrip + notes: flat ---- */
 .editor .strip,
 .editor .notes-bar {

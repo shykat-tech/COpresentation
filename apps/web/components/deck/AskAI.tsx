@@ -57,7 +57,7 @@ export interface DeckAsk {
 }
 
 /**
- * Ask AI, floating at the bottom center of the canvas (a portal into .stage-frame): the one AI button of the editor. It
+ * Ask AI, in the bottom right corner of the canvas (a portal into .stage-frame): the one AI button of the editor. It
  * opens into a field; the chips above it say what the request changes: the selection, this slide, the slides picked in
  * the filmstrip or the whole deck (starting from what is selected). Enter asks, Esc or the × closes it.
  */
@@ -95,7 +95,9 @@ export function AskAI({
   const dock = useRef<HTMLDivElement>(null);
 
   useEffect(() => setHost(slideRef.current?.closest<HTMLElement>('.stage-frame') ?? null), [slideRef]);
-  // Follow the slide's bottom center (the slide moves and resizes with the panels and the window).
+  // In the canvas corner: where the slide's own footer lies under the pill (no room beside or below the slide), it
+  // shrinks to the sparkle; the zoom buttons in the left corner do the same (data-tight). Messages at the bottom center
+  // (SimilarBar, DeckBar) sit between the two, and above the field while it is open (--ask-top).
   useEffect(() => {
     if (!host) return;
     let raf = 0;
@@ -106,20 +108,19 @@ export function AskAI({
       if (s && d) {
         const h = host.getBoundingClientRect();
         const r = s.getBoundingClientRect();
-        // Zoomed in, the slide can be bigger than the canvas: stay on its visible part.
-        const left = Math.max(r.left, h.left);
-        const right = Math.min(r.right, h.right);
-        const cx = (left + right) / 2 - h.left;
-        const bottom = Math.max(0, h.bottom - r.bottom) + 20;
-        const w = Math.max(0, right - left);
-        const key = `${cx}|${bottom}|${w}`;
+        // Slides keep about 7% free at the sides and 3% under the footer.
+        const side = r.width * 0.068;
+        const low = r.bottom - r.height * 0.03 > h.bottom - 48;
+        const compact = low && r.right - side > h.right - 106;
+        const tight = low && r.left + side < h.left + 130;
+        const reach = d.querySelector<HTMLElement>('.ask-ai-reach');
+        const top = d.querySelector('.ask-ai.is-open') ? 56 + (reach ? reach.offsetHeight + 10 : 0) : 0;
+        const key = `${compact}|${tight}|${top}`;
         if (key !== last) {
           last = key;
-          d.style.left = `${cx}px`;
-          d.style.bottom = `${bottom}px`;
-          d.style.setProperty('--slide-w', `${w}px`);
-          // Its top edge (the pill is 44px high), for what sits above it on the canvas (SimilarBar).
-          host.style.setProperty('--ask-top', `${bottom + 44}px`);
+          d.toggleAttribute('data-compact', compact);
+          host.toggleAttribute('data-tight', tight);
+          host.style.setProperty('--ask-top', `${top}px`);
         }
       }
       raf = requestAnimationFrame(tick);
@@ -128,6 +129,7 @@ export function AskAI({
     return () => {
       cancelAnimationFrame(raf);
       host.style.removeProperty('--ask-top');
+      host.removeAttribute('data-tight');
     };
   }, [host, slideRef]);
   // A new selection: back to the button (unless the AI is still working on the last one).
@@ -178,17 +180,13 @@ export function AskAI({
     ...(picked > 1 ? [{ id: 'picked' as const, label: `${picked} slides`, hint: 'The slides picked in the filmstrip' }] : []),
     { id: 'deck', label: 'Whole deck', hint: 'Every slide: words, look, order, fonts and colors' },
   ];
-  const placeholder = busy
-    ? scope === 'selection'
-      ? 'Working on it…'
-      : 'Reworking the slide… (anything interactive takes a minute)'
-    : deckBusy
-      ? 'Ask AI is still working on the deck…'
-      : scope === 'selection'
-        ? el
-          ? PLACEHOLDER[el.kind]
-          : 'Ask AI, e.g. “shorter, same length each”'
-        : PLACEHOLDERS[scope];
+  const placeholder = deckBusy
+    ? 'Ask AI is still working on the deck…'
+    : scope === 'selection'
+      ? el
+        ? PLACEHOLDER[el.kind]
+        : 'Ask AI, e.g. “shorter, same length each”'
+      : PLACEHOLDERS[scope];
 
   return createPortal(
     <div
@@ -236,10 +234,8 @@ export function AskAI({
           )}
         </div>
       )}
-      {/* The glow: a blurred copy of the ring, travelling with it (mounted with the pill so both turn in step). */}
-      <span key={`glow-${targetKey}`} className={cls('ask-ai-glow', busy && 'is-busy')} aria-hidden>
-        <i />
-      </span>
+      {/* The glow: the ring's shades, blurred (mounted with the pill so both flow in step). */}
+      <span key={`glow-${targetKey}`} className={cls('ask-ai-glow', busy && 'is-busy')} aria-hidden />
       <form
         key={targetKey}
         className={cls('ask-ai', expanded && 'is-open', busy && 'is-busy', selection ? 'for-element' : 'for-slide')}
@@ -247,28 +243,33 @@ export function AskAI({
         aria-busy={busy}
       >
         {!expanded ? (
-          <button type="button" className="ask-ai-btn" onClick={() => setOpen(true)} title="Ask AI to change the selection, this slide or the whole deck">
+          <button type="button" className="ask-ai-btn" aria-label="Ask AI" onClick={() => setOpen(true)} title="Ask AI to change the selection, this slide or the whole deck">
             <AiSpark />
             <span className="ask-ai-label">Ask AI</span>
           </button>
         ) : (
           <>
             <AiSpark />
-            <input
-              ref={input}
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  if (!busy) setOpen(false);
-                }
-              }}
-              placeholder={placeholder}
-              disabled={busy}
-              aria-label={`Ask AI to change ${scopes.find((o) => o.id === scope)?.label.toLowerCase() ?? 'this slide'}`}
-            />
+            {busy ? (
+              <span className="ask-ai-status" role="status" title={prompt}>
+                {scope === 'selection' ? 'Working on it…' : 'Reworking the slide… (anything interactive takes a minute)'}
+              </span>
+            ) : (
+              <input
+                ref={input}
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setOpen(false);
+                  }
+                }}
+                placeholder={placeholder}
+                aria-label={`Ask AI to change ${scopes.find((o) => o.id === scope)?.label.toLowerCase() ?? 'this slide'}`}
+              />
+            )}
             {busy ? (
               <span className="ask-ai-go">
                 <Loader2 size={15} className="spin" />
@@ -291,11 +292,19 @@ export function AskAI({
   );
 }
 
-/** The sparkle, in the AI color (CSS --ai-c). */
+/** The sparkle, drawn in a gradient of the AI's shades (CSS --ai-1…3). */
 function AiSpark() {
   return (
     <span className="ask-ai-spark" aria-hidden>
-      <Sparkles size={16} className="ask-ai-icon" strokeWidth={1.9} />
+      <Sparkles size={17} className="ask-ai-icon" strokeWidth={2} stroke="url(#ask-ai-shades)">
+        <defs>
+          <linearGradient id="ask-ai-shades" gradientUnits="userSpaceOnUse" x1="2" y1="4" x2="22" y2="20">
+            <stop offset="0" className="ask-ai-stop-1" />
+            <stop offset="0.5" className="ask-ai-stop-2" />
+            <stop offset="1" className="ask-ai-stop-3" />
+          </linearGradient>
+        </defs>
+      </Sparkles>
     </span>
   );
 }
