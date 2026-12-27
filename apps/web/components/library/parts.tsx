@@ -154,7 +154,7 @@ export function AddReferenceForm({
       <div className="lib-add-row">
         <label>
           Site type
-          <OptionInput kind="siteType" placeholder="Corporate" value={form.siteType} onChange={(e) => set({ siteType: e.target.value })} />
+          <OptionInput kind="siteType" placeholder="Corporate" value={form.siteType} onChange={(v) => set({ siteType: v })} />
         </label>
         <label>
           Section <em>optional</em>
@@ -162,12 +162,12 @@ export function AddReferenceForm({
             kind="section"
             placeholder="AI picks one"
             value={form.section}
-            onChange={(e) => set({ section: e.target.value })}
+            onChange={(v) => set({ section: v })}
           />
         </label>
         <label>
           Industry
-          <OptionInput kind="industry" placeholder="Real estate" value={form.industry} onChange={(e) => set({ industry: e.target.value })} />
+          <OptionInput kind="industry" placeholder="Real estate" value={form.industry} onChange={(v) => set({ industry: v })} />
         </label>
         <label>
           Service

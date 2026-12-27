@@ -723,24 +723,3 @@ textarea.field {
   font-weight: 500;
   color: var(--ui-fg);
 }
-/* values used before, one click to add (the work editor's "What we did") */
-.used-before {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: -4px;
-}
-.used-before .chip {
-  height: 28px;
-  max-width: 100%;
-  border: 1px solid rgb(var(--tint) / 0.12);
-  background: rgb(var(--tint) / 0.04);
-  color: var(--ui-soft);
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.used-before .chip:hover {
-  border-color: var(--ui-focus);
-  color: var(--ui-fg);
-}

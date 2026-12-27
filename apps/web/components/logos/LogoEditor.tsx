@@ -265,7 +265,7 @@ export function LogoEditor({
           </label>
           <label>
             Industry
-            <OptionInput kind="industry" value={draft.industry} onChange={(e) => set({ industry: e.target.value })} placeholder="Retail" />
+            <OptionInput kind="industry" value={draft.industry} onChange={(v) => set({ industry: v })} placeholder="Retail" />
           </label>
           <label>
             Group on the Clientele slide

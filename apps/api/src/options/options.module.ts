@@ -1,10 +1,10 @@
-import { Controller, Get, Global, Injectable, Logger, Module } from '@nestjs/common';
-import { cleanOption, mergeOptions, OPTION_KINDS, optionKey, STARTER_OPTIONS, type FieldOptions, type OptionKind } from '@pm-deck/shared';
+import { Controller, Delete, Get, Global, Injectable, Logger, Module, NotFoundException, Param } from '@nestjs/common';
+import { cleanOption, mergeOptions, OPTION_KINDS, optionKey, STARTER_OPTIONS, type FieldOptions, type OptionKind, type OptionUse } from '@pm-deck/shared';
 import type { ActorRef } from '../common/actor';
+import { storeError } from '../common/store-error';
 import { SupabaseService } from '../supabase/supabase.service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const none = (): FieldOptions => ({ industry: [], siteType: [], section: [], service: [] });
 
 /** Values for the "type or pick" fields: what is in use anywhere, plus what people typed before (table field_options). */
 @Injectable()
@@ -15,29 +15,28 @@ export class OptionsService {
   async list(): Promise<FieldOptions> {
     if (!this.supabase.configured) return mergeOptions();
     const db = this.supabase.db;
-    const [refs, works, logos, decks, saved] = await Promise.all([
+    // Decks aren't read: the wizard's industry is remembered below, and it can't be corrected on a deck, so a typo could never leave.
+    const [refs, works, logos, saved] = await Promise.all([
       db.from('reference_items').select('site_type, section, industry').limit(2000),
       db.from('works').select('industry, services').limit(2000),
       db.from('logos').select('industry').limit(2000),
-      db.from('decks').select('industry:client->>industry').limit(2000),
-      db.from('field_options').select('kind, value').limit(5000),
+      db.from('field_options').select('id, kind, value').limit(5000),
     ]);
     // Suggestions only: a list that can't be read is left out, the form still works.
-    for (const r of [refs, works, logos, decks, saved]) if (r.error) this.log.warn(`Could not read some options: ${r.error.message}`);
-    const used = none();
-    const typed = none();
-    for (const r of refs.data ?? []) {
-      used.siteType.push(r.site_type);
-      used.section.push(r.section);
-      used.industry.push(r.industry);
-    }
-    for (const w of works.data ?? []) {
-      used.industry.push(w.industry);
-      if (Array.isArray(w.services)) used.service.push(...w.services);
-    }
-    for (const x of [...(logos.data ?? []), ...(decks.data ?? [])]) used.industry.push(x.industry as string);
-    for (const o of saved.data ?? []) typed[o.kind as OptionKind]?.push(o.value);
-    return mergeOptions(used, typed);
+    for (const r of [refs, works, logos, saved]) if (r.error) this.log.warn(`Could not read some options: ${r.error.message}`);
+    const uses: OptionUse[] = [
+      ...(refs.data ?? []).flatMap((r) => [
+        { kind: 'siteType' as const, value: r.site_type, where: 'reference' },
+        { kind: 'section' as const, value: r.section, where: 'reference' },
+        { kind: 'industry' as const, value: r.industry, where: 'reference' },
+      ]),
+      ...(works.data ?? []).flatMap((w) => [
+        { kind: 'industry' as const, value: w.industry, where: 'work' },
+        ...(Array.isArray(w.services) ? w.services : []).map((value: unknown) => ({ kind: 'service' as const, value, where: 'work' })),
+      ]),
+      ...(logos.data ?? []).map((l) => ({ kind: 'industry' as const, value: l.industry, where: 'logo' })),
+    ];
+    return mergeOptions(uses, saved.data ?? []);
   }
 
   /** Keep new values for next time. Runs next to a save and never makes it fail. */
@@ -59,6 +58,14 @@ export class OptionsService {
       this.log.warn(`Could not remember options: ${(err as Error).message}`);
     }
   }
+
+  /** Take a typed value off the list (things that use it keep it, and it is offered as long as they do). */
+  async remove(id: string) {
+    if (!UUID.test(id)) throw new NotFoundException('That value isn’t on the list any more.');
+    const { error } = await this.supabase.db.from('field_options').delete().eq('id', id);
+    if (error) throw storeError('remove the value', error.message);
+    return { ok: true as const };
+  }
 }
 
 @Controller('options')
@@ -68,6 +75,11 @@ export class OptionsController {
   @Get()
   list() {
     return this.options.list();
+  }
+
+  @Delete(':id')
+  remove(@Param('id') id: string) {
+    return this.options.remove(id);
   }
 }
 

@@ -239,7 +239,7 @@ export function Wizard() {
             </label>
             <label>
               Industry
-              <OptionInput kind="industry" value={s.input.client.industry} onChange={(e) => setClient({ industry: e.target.value })} placeholder="e.g. Real estate" />
+              <OptionInput kind="industry" value={s.input.client.industry} onChange={(v) => setClient({ industry: v })} placeholder="e.g. Real estate" />
             </label>
             <label className="wide">
               Website <em>optional, but research is much better with it</em>

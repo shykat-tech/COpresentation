@@ -6,6 +6,7 @@ import {
   GALLERY_LAYOUTS,
   GALLERY_SLOTS,
   WORK_COVER_LAYOUTS,
+  canRemoveOption,
   optionKey,
   type GalleryLayout,
   type WorkGallery,
@@ -13,7 +14,7 @@ import {
   type WorkItem,
 } from '@pm-deck/shared';
 import { api } from '@/lib/api';
-import { refreshOptions, useOptions } from '@/lib/options';
+import { refreshOptions, removeOption, useOptions } from '@/lib/options';
 import { OptionInput } from '@/components/OptionInput';
 import { useUndo } from '@/lib/undo';
 import { deleteLater } from '@/lib/deleteLater';
@@ -168,7 +169,8 @@ export function WorkEditor({
         }
       : { ...BLANK, galleries: [newGallery()] },
   );
-  const services = useOptions().service;
+  const services = useOptions('service');
+  const [allServices, setAllServices] = useState(false);
   const [servicesText, setServicesText] = useState(draft.services.join('\n'));
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -265,7 +267,7 @@ export function WorkEditor({
   // "What we did" from other works, one click to add.
   const lines = servicesText.split('\n').filter((l) => l.trim());
   const has = new Set(lines.map(optionKey));
-  const usedBefore = services.filter((v) => !has.has(optionKey(v))).slice(0, 8);
+  const usedBefore = services.filter((o) => !has.has(optionKey(o.value)));
   const addService = (value: string) => {
     setServicesText([...lines, value].join('\n'));
     setDirty(true);
@@ -295,7 +297,7 @@ export function WorkEditor({
           </label>
           <label>
             Industry
-            <OptionInput kind="industry" value={draft.industry} onChange={(e) => set({ industry: e.target.value })} placeholder="Retail / E-commerce" />
+            <OptionInput kind="industry" value={draft.industry} onChange={(v) => set({ industry: v })} placeholder="Retail / E-commerce" />
           </label>
           <label>
             Year
@@ -320,11 +322,23 @@ export function WorkEditor({
           </label>
           {usedBefore.length > 0 && (
             <div className="used-before wide" role="group" aria-label="Used before">
-              {usedBefore.map((v) => (
-                <button key={v} type="button" className="chip" onClick={() => addService(v)}>
-                  <Plus size={12} /> {v}
-                </button>
+              {usedBefore.slice(0, allServices ? undefined : 8).map((o) => (
+                <span key={optionKey(o.value)} className="chip">
+                  <button type="button" onClick={() => addService(o.value)}>
+                    <Plus size={12} /> <span>{o.value}</span>
+                  </button>
+                  {canRemoveOption(o) && (
+                    <button type="button" onClick={() => removeOption(o)} aria-label={`Remove “${o.value}” from the list`} title="Remove from the list">
+                      <X size={12} />
+                    </button>
+                  )}
+                </span>
               ))}
+              {!allServices && usedBefore.length > 8 && (
+                <button type="button" className="link-btn" onClick={() => setAllServices(true)}>
+                  {usedBefore.length - 8} more
+                </button>
+              )}
             </div>
           )}
         </div>

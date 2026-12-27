@@ -507,9 +507,10 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   keeps the open screen and reconnects by itself, autosave retries. The API answers 503, never 401, when Supabase can't
   be reached: a 401 signs the person out.
 - **Type-or-pick fields** (industry, site type, section; a work's "What we did"): `OptionInput kind=…` + `useOptions()` (`lib/options.ts`), one
-  list for every form: starter values (shared `options.ts`) + values in use (references, works, logos, decks) + values typed before
+  list for every form: starter values (shared `options.ts`) + values in use (references, works, logos) + values typed before
   (table `field_options`, migration 0014, API `options` module). The API calls `options.remember(…)` after a save; the form calls
-  `refreshOptions()`. A new such field: a kind in `OPTION_KINDS`, `OptionInput`, `remember`. Service stays the fixed pair Tech / Creative.
+  `refreshOptions()`. The list is our own (on `<body>`, CSS
+  `59-options.css`): a typed value nothing uses has an × (`canRemoveOption`, `DELETE /options/:id`, 10-second Undo); one in use says so. A new such field: a kind in `OPTION_KINDS`, `OptionInput`, `remember`. Service stays the fixed pair Tech / Creative.
 - **Error messages** are for PMs: what happened + what to do, no library text, no names of keys or tables. Database errors go through
   `storeError(what, detail)` (`api/src/common/store-error.ts`: detail to the log), Claude's through `plainError`, screenshots' through
   `plainShotError`; the web app's fallback is `errorText` in `lib/api.ts`.

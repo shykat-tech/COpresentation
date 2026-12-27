@@ -1,0 +1,111 @@
+/* =========================================================================
+   TYPE-OR-PICK FIELDS: the list under a field (OptionInput, on <body>) and the "used before" chips in the work editor.
+   ========================================================================= */
+.option-list {
+  position: fixed;
+  z-index: 300;
+  max-width: min(420px, calc(100vw - 16px));
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  border: 1px solid var(--pop-line);
+  border-radius: 8px;
+  background: var(--pop-sheen), var(--pop-glass);
+  -webkit-backdrop-filter: var(--pop-blur);
+  backdrop-filter: var(--pop-blur);
+  box-shadow: var(--pop-hi), 0 16px 40px -12px rgb(0 0 0 / calc(0.6 * var(--shade)));
+  color: var(--ui-fg);
+  font-family: var(--font-app);
+  font-size: 12.5px;
+}
+.option-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 4px 0 8px;
+  border-radius: 5px;
+  cursor: default;
+}
+.option-list li:hover,
+.option-list li.on {
+  background: rgb(var(--tint) / 0.07);
+}
+.option-list li[aria-selected='true'] {
+  font-weight: 500;
+}
+.option-list li > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.option-list small {
+  flex: none;
+  padding-right: 4px;
+  color: var(--ui-muted);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+.option-list button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--ui-muted);
+  cursor: pointer;
+}
+.option-list button:hover,
+.used-before .chip button + button:hover {
+  background: rgb(var(--tint) / 0.1);
+  color: var(--ui-fg);
+}
+.used-before {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: -4px;
+}
+.used-before .chip {
+  gap: 0;
+  height: 28px;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgb(var(--tint) / 0.12);
+  background: rgb(var(--tint) / 0.04);
+  color: var(--ui-soft);
+  font-weight: 500;
+}
+.used-before .chip:hover {
+  border-color: var(--ui-focus);
+}
+.used-before .chip button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 10px;
+}
+.used-before .chip button:hover {
+  color: var(--ui-fg);
+}
+.used-before .chip button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.used-before .chip button + button {
+  flex: none;
+  padding: 0 7px;
+  color: var(--ui-muted);
+}

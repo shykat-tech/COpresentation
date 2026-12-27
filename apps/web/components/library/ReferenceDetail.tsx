@@ -315,7 +315,7 @@ export function ReferenceDetail({ item, onChange, onDelete, onClose }: Props) {
             <OptionInput
               kind="section"
               value={draft.section}
-              onChange={(e) => setDraft({ ...draft, section: e.target.value })}
+              onChange={(v) => setDraft({ ...draft, section: v })}
               onBlur={blurSave('section')}
             />
           </label>
@@ -324,7 +324,7 @@ export function ReferenceDetail({ item, onChange, onDelete, onClose }: Props) {
             <OptionInput
               kind="siteType"
               value={draft.siteType}
-              onChange={(e) => setDraft({ ...draft, siteType: e.target.value })}
+              onChange={(v) => setDraft({ ...draft, siteType: v })}
               onBlur={blurSave('siteType')}
             />
           </label>
@@ -333,7 +333,7 @@ export function ReferenceDetail({ item, onChange, onDelete, onClose }: Props) {
             <OptionInput
               kind="industry"
               value={draft.industry}
-              onChange={(e) => setDraft({ ...draft, industry: e.target.value })}
+              onChange={(v) => setDraft({ ...draft, industry: v })}
               onBlur={blurSave('industry')}
             />
           </label>

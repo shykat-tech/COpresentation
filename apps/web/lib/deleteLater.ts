@@ -10,7 +10,7 @@ import { undoToast } from './undo';
  * Deleting something the API stores: it leaves every list at once (`useKept`), an Undo shows for 10 seconds, and only
  * then the API deletes it. Leaving the page counts as "time up", so a delete is never lost half way.
  */
-export type DeletedKind = 'deck' | 'template' | 'reference' | 'mockup' | 'kit' | 'comment' | 'link' | 'work' | 'logo';
+export type DeletedKind = 'deck' | 'template' | 'reference' | 'mockup' | 'kit' | 'comment' | 'link' | 'work' | 'logo' | 'option';
 
 const gone = new Set<string>();
 const waiting = new Map<string, { path: string; token: string | null }>();
