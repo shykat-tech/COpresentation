@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { CircleAlert, ExternalLink, ImageUp, Loader2, RefreshCw, Sparkles, Trash2, Undo2, X } from 'lucide-react';
 import type { ReferenceItem, ReferencePatch, SectionBox, ServiceLine } from '@pm-deck/shared';
+import { refreshOptions } from '@/lib/options';
+import { OptionInput } from '@/components/OptionInput';
 import { api } from '@/lib/api';
 import { deleteLater } from '@/lib/deleteLater';
 import { prepareImage } from '@/lib/images';
@@ -240,6 +242,7 @@ export function ReferenceDetail({ item, onChange, onDelete, onClose }: Props) {
     setError(null);
     try {
       onChange(await api.updateReference(item.id, patch));
+      if (patch.industry || patch.siteType || patch.section) refreshOptions();
     } catch (err) {
       setError((err as Error).message);
       setDraft(item);
@@ -285,7 +288,16 @@ export function ReferenceDetail({ item, onChange, onDelete, onClose }: Props) {
 
         <ImageSource item={item} onChange={onChange} />
         {item.shotStatus === 'failed' && item.shotError && (
-          <p className="form-error">{item.shotError} You can still upload a picture of the section yourself.</p>
+          <div className="shot-problem" role="status">
+            <CircleAlert size={15} />
+            <div>
+              <strong>We couldn’t take this screenshot</strong>
+              <p>{item.shotError}</p>
+              <p>
+                Try <b>Retake screenshot</b> below, or use <b>Upload your own</b> to add a picture of the section.
+              </p>
+            </div>
+          </div>
         )}
 
         <div className="lib-fields">
@@ -300,9 +312,8 @@ export function ReferenceDetail({ item, onChange, onDelete, onClose }: Props) {
           </label>
           <label>
             Section
-            <input
-              className="field"
-              list="ref-sections"
+            <OptionInput
+              kind="section"
               value={draft.section}
               onChange={(e) => setDraft({ ...draft, section: e.target.value })}
               onBlur={blurSave('section')}
@@ -310,9 +321,8 @@ export function ReferenceDetail({ item, onChange, onDelete, onClose }: Props) {
           </label>
           <label>
             Site type
-            <input
-              className="field"
-              list="ref-site-types"
+            <OptionInput
+              kind="siteType"
               value={draft.siteType}
               onChange={(e) => setDraft({ ...draft, siteType: e.target.value })}
               onBlur={blurSave('siteType')}
@@ -320,9 +330,8 @@ export function ReferenceDetail({ item, onChange, onDelete, onClose }: Props) {
           </label>
           <label>
             Industry
-            <input
-              className="field"
-              list="ref-industries"
+            <OptionInput
+              kind="industry"
               value={draft.industry}
               onChange={(e) => setDraft({ ...draft, industry: e.target.value })}
               onBlur={blurSave('industry')}

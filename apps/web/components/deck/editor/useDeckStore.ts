@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { mergeDecks, normalizeDeck, sampleDeck, type Deck } from '@pm-deck/shared';
-import { api } from '@/lib/api';
+import { api, Unreachable } from '@/lib/api';
 
 export type SaveStatus = 'loading' | 'saved' | 'saving' | 'offline' | 'error';
 
@@ -32,6 +32,7 @@ export function useDeckStore(deckId: string, canEdit: boolean) {
   const remoteNewer = useRef(false);
   /** Tells teammates we saved (set from useDeckLive). */
   const announceRef = useRef<() => void>(() => {});
+  const saveNowRef = useRef<() => void>(() => {});
   const statusRef = useRef<SaveStatus>('loading');
   statusRef.current = status;
   /** Saves the open slide's edits into the deck right away (set by SlideView). */
@@ -84,12 +85,18 @@ export function useDeckStore(deckId: string, canEdit: boolean) {
           setSavedAt(new Date());
         }
       })
-      .catch(() => {
+      .catch((err) => {
         pending.current = true; // retried with the next change or flush
         setStatus('error');
+        // The server couldn't be reached (restarting, connection lost): keep trying by itself.
+        if (err instanceof Unreachable) {
+          if (saveTimer.current) clearTimeout(saveTimer.current);
+          saveTimer.current = setTimeout(() => saveNowRef.current(), 5000);
+        }
       });
     return queue.current;
   }, [deckId]);
+  saveNowRef.current = saveNow;
 
   /** Apply a change to the deck and schedule a save. */
   const persist = useCallback(

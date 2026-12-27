@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ImageUp, Loader2, Trash2, Wand2, X } from 'lucide-react';
 import { LOGO_SCOPES, type LogoInput, type LogoItem, type LogoScope } from '@pm-deck/shared';
 import { api } from '@/lib/api';
+import { refreshOptions } from '@/lib/options';
+import { OptionInput } from '@/components/OptionInput';
 import { useUndo } from '@/lib/undo';
 import { deleteLater } from '@/lib/deleteLater';
 import { prepareImage, uploadFile } from '@/lib/images';
@@ -88,13 +90,11 @@ function LogoSlot({
 
 export function LogoEditor({
   logo,
-  industries,
   onSaved,
   onDeleted,
   onClose,
 }: {
   logo: LogoItem | null;
-  industries: string[];
   onSaved: (l: LogoItem) => void;
   onDeleted: () => void;
   onClose: () => void;
@@ -151,7 +151,7 @@ export function LogoEditor({
       // A new client: the file name is a good first guess at the name.
       if (!draft.name.trim()) set({ name: nameFromFile(file.name) });
     } catch (err) {
-      setError(`Upload failed: ${(err as Error).message}`);
+      setError(`The logo wasn’t added. ${(err as Error).message}`);
     } finally {
       setBusy(null);
     }
@@ -172,7 +172,7 @@ export function LogoEditor({
       const url = (await api.uploadImage(await whiteVersion(from, to === 'dark' ? '#ffffff' : '#111111'))).url;
       set(to === 'dark' ? { onDark: url } : { onLight: url });
     } catch (err) {
-      setError(`Could not make that version: ${(err as Error).message}`);
+      setError('That version couldn’t be made from this picture. Upload it instead.');
     } finally {
       setBusy(null);
     }
@@ -192,6 +192,7 @@ export function LogoEditor({
       const saved = logo ? await api.updateLogo(logo.id, body) : await api.addLogo(body);
       setDirty(false);
       void loadLogos(true);
+      refreshOptions();
       onSaved(saved);
     } catch (err) {
       setError((err as Error).message);
@@ -264,12 +265,7 @@ export function LogoEditor({
           </label>
           <label>
             Industry
-            <input className="field" list="logo-industries" value={draft.industry} onChange={(e) => set({ industry: e.target.value })} placeholder="Retail" />
-            <datalist id="logo-industries">
-              {industries.map((i) => (
-                <option key={i} value={i} />
-              ))}
-            </datalist>
+            <OptionInput kind="industry" value={draft.industry} onChange={(e) => set({ industry: e.target.value })} placeholder="Retail" />
           </label>
           <label>
             Group on the Clientele slide

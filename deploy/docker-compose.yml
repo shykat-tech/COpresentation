@@ -35,6 +35,8 @@ services:
     environment:
       NODE_ENV: production
       PORT: '4000'
+      # Fewer memory pools: after a few screenshots Node held 350 MB instead of 200, too much next to Chromium.
+      MALLOC_ARENA_MAX: '2'
     ports:
       - '127.0.0.1:3031:4000'
     volumes:

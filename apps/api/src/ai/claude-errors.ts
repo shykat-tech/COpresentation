@@ -1,18 +1,19 @@
-import { ArgumentsHost, Catch, ExceptionFilter, HttpStatus } from '@nestjs/common';
+import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from '@nestjs/common';
 import Anthropic from '@anthropic-ai/sdk';
 import type { Response } from 'express';
+
+const OVERLOADED = 'Claude is overloaded at the moment. Try again in a minute.';
 
 /**
  * Errors from the Claude API, in words a PM can act on (instead of "Internal server error"). Used by the global
  * filter below and by background jobs (deck builder) that store a message.
  */
 export function claudeError(e: unknown): { status: number; message: string } | null {
-  if (!(e instanceof Anthropic.APIError)) {
-    if (e instanceof Anthropic.APIConnectionError) {
-      return { status: HttpStatus.SERVICE_UNAVAILABLE, message: 'Couldn’t reach Claude. Check the server’s internet connection and try again.' };
-    }
-    return null;
+  // A connection error is an APIError too (without a status), so it comes first.
+  if (e instanceof Anthropic.APIConnectionError) {
+    return { status: HttpStatus.SERVICE_UNAVAILABLE, message: 'Couldn’t reach Claude just now. Try again in a moment.' };
   }
+  if (!(e instanceof Anthropic.APIError)) return null;
   const raw = String(e.message ?? '');
   if (/credit balance/i.test(raw)) {
     return {
@@ -20,6 +21,8 @@ export function claudeError(e: unknown): { status: number; message: string } | n
       message: 'The Claude account is out of credits, so AI features are paused. An admin can top it up in the Anthropic Console (Plans & Billing).',
     };
   }
+  // Overloaded halfway through an answer: the error arrives inside the stream, without a status.
+  if (/overloaded/i.test(raw)) return { status: HttpStatus.SERVICE_UNAVAILABLE, message: OVERLOADED };
   switch (e.status) {
     case 401:
     case 403:
@@ -32,13 +35,21 @@ export function claudeError(e: unknown): { status: number; message: string } | n
       return { status: HttpStatus.TOO_MANY_REQUESTS, message: 'Claude is getting too many requests right now. Wait a minute and try again.' };
     case 500:
     case 529:
-      return { status: HttpStatus.SERVICE_UNAVAILABLE, message: 'Claude is overloaded at the moment. Try again in a minute.' };
+      return { status: HttpStatus.SERVICE_UNAVAILABLE, message: OVERLOADED };
     default:
       return {
         status: HttpStatus.BAD_GATEWAY,
         message: `Claude couldn’t answer (${e.status ?? 'error'}). Try again; if it keeps happening, tell an admin.`,
       };
   }
+}
+
+/**
+ * What to tell a person about any error: Claude's in plain words, our own as written, and `fallback` for the rest
+ * (a library's or the browser's message means nothing to a PM; log it instead).
+ */
+export function plainError(e: unknown, fallback: string): string {
+  return claudeError(e)?.message ?? (e instanceof HttpException ? e.message : fallback);
 }
 
 @Catch(Anthropic.APIError, Anthropic.APIConnectionError)

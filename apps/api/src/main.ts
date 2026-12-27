@@ -5,6 +5,9 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ClaudeErrorFilter } from './ai/claude-errors';
 
+// One forgotten promise (a page closing while it is being photographed) must not take the API down for everyone.
+process.on('unhandledRejection', (err) => console.error('[api] unhandled rejection:', err));
+
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   // Image uploads arrive as base64 data URLs (and older decks still embed them).

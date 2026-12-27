@@ -40,7 +40,7 @@ import { ReferencesService } from '../references/references.service';
 import { PageRead, ScreenshotService } from '../references/screenshot.service';
 import { FillRules, mergeView, toView } from './fill';
 import type { ActorRef } from '../common/actor';
-import { claudeError } from '../ai/claude-errors';
+import { plainError } from '../ai/claude-errors';
 import { briefSource } from './brief-files';
 import { fillPageReferences, hasDemo, isRewritable, isWritten, joinPages, pageDeck, planDemos, writePage, type DemoPlan } from './pages';
 
@@ -221,7 +221,7 @@ export class BuilderService {
       .catch((err: Error) => {
         this.log.warn(`${kind} job failed: ${err.message}`);
         job.status = 'failed';
-        job.error = claudeError(err)?.message ?? (err.message || 'Something went wrong');
+        job.error = plainError(err, 'Something went wrong while making the deck. Try again.');
         for (const s of job.steps) if (s.status === 'running') s.status = 'failed';
       });
     return job;
@@ -236,14 +236,14 @@ export class BuilderService {
       return out;
     } catch (err) {
       s.status = 'failed';
-      s.detail = (err as Error).message;
+      s.detail = plainError(err, 'Something went wrong here');
       throw err;
     }
   }
 
   private requireAi() {
     if (!this.ai.configured) {
-      throw new BadRequestException('The deck builder needs the Claude API. Add ANTHROPIC_API_KEY to apps/api/.env.');
+      throw new BadRequestException('AI features are off: the server isn’t connected to Claude. An admin needs to add the API key (ANTHROPIC_API_KEY).');
     }
   }
 
@@ -418,7 +418,6 @@ ${rateRows.join('\n')}`,
         },
       },
       effort: 'medium',
-      maxTokens: 8000,
     });
     const rows = (out.rows ?? [])
       .filter((r) => r.item?.trim() && r.days > 0 && r.cost >= 0)
@@ -453,7 +452,6 @@ summary = what the file is, at most 10 words, e.g. "Website requirements form, f
         properties: { summary: { type: 'string' }, text: { type: 'string' } },
       },
       effort: 'low',
-      maxTokens: 12000,
     });
     const text = String(out?.text ?? '').trim();
     if (!text) throw new BadRequestException(`Claude found nothing to use in ${name}`);
@@ -539,7 +537,7 @@ Use the brief first, then the research. Don't invent facts about the client. Nev
           slides.set(id, { ...slides.get(id)!, hidden: true });
           const s = job.steps.find((x) => x.key === id)!;
           s.status = 'failed';
-          s.detail = `Hidden in the deck: ${(err as Error).message}`;
+          s.detail = `Hidden in the deck: ${plainError(err, 'it couldn’t be written')}`;
         }
       }),
     );
@@ -713,7 +711,7 @@ Use the brief first, then the research. Don't invent facts about the client. Nev
             } catch (err) {
               const s = job.steps.find((x) => x.key === id)!;
               s.status = 'failed';
-              s.detail = `Kept as it was: ${(err as Error).message}`;
+              s.detail = `Kept as it was: ${plainError(err, 'it couldn’t be rewritten')}`;
             }
           }),
         );

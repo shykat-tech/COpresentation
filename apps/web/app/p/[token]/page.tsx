@@ -29,7 +29,7 @@ export default function SharePage() {
         setDeck(normalizeDeck(b.deck));
         document.title = b.deck.title;
       })
-      .catch((e) => setError((e as Error).message));
+      .catch((e) => setError(e instanceof TypeError ? 'This presentation couldn’t be loaded. Check your connection and reload the page.' : (e as Error).message));
   }, [token]);
 
   /** Adds the time on the slide on screen to what's waiting to be sent. */

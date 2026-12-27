@@ -41,7 +41,7 @@ export function useDeckExport(deckRef: MutableRefObject<Deck | null>, flushAll: 
           : `Downloaded ${out.fileName} (${out.slides} slides, ${mb} MB). It opens offline in any browser.`,
       );
     } catch (err) {
-      setNote(`Download failed: ${(err as Error).message}`);
+      setNote('The download didn’t work. Check your connection and try again.');
     } finally {
       setExporting(false);
     }

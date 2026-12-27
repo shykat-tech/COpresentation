@@ -287,6 +287,31 @@ Hard rules:
 Answer with the HTML document only, no prose and no code fences. The very first line must be
 <!-- name: <2-4 word scene name> -->`;
 
+/**
+ * Room for an answer. Claude's thinking counts towards this limit, so a small one ends with no answer at all
+ * ("sometimes Ask AI doesn't work"). It is only a ceiling: unused room costs nothing.
+ */
+const MAX_TOKENS = 32_000;
+
+type Ask = {
+  system: string;
+  content: string | Anthropic.Beta.BetaContentBlockParam[];
+  effort?: 'low' | 'medium' | 'high';
+  maxTokens?: number;
+  /** A JSON schema the answer must follow (structured output). */
+  schema?: Record<string, unknown>;
+  /** What to say when even that much room wasn't enough. */
+  tooLong?: string;
+};
+
+/** Claude answered, but not with something usable: asking once more usually works. */
+class BadAnswer extends BadRequestException {}
+
+/** The connection to Claude dropped, or it got overloaded, halfway through an answer (the SDK only retries before one starts). */
+const cutOff = (e: unknown) =>
+  e instanceof Anthropic.APIConnectionError ||
+  (e instanceof Anthropic.APIError && (e.status === undefined || e.status === 529) && !(e instanceof Anthropic.APIUserAbortError));
+
 @Injectable()
 export class AiService {
   private client: Anthropic | null = null;
@@ -301,10 +326,50 @@ export class AiService {
 
   private get anthropic() {
     if (!this.configured) {
-      throw new ServiceUnavailableException('Claude API is not connected. Add ANTHROPIC_API_KEY to apps/api/.env.');
+      throw new ServiceUnavailableException('AI features are off: the server isn’t connected to Claude. An admin needs to add the API key (ANTHROPIC_API_KEY).');
     }
     this.client ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
     return this.client;
+  }
+
+  /** One request, streamed so a long answer never hits a timeout. Returns the answer's text. */
+  private async ask(opts: Ask): Promise<string> {
+    const msg = await this.anthropic.beta.messages
+      .stream({
+        model: this.model,
+        max_tokens: opts.maxTokens ?? MAX_TOKENS,
+        // A false-positive decline is answered by another model instead of failing.
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        system: opts.system,
+        output_config: {
+          effort: opts.effort ?? 'medium',
+          ...(opts.schema ? { format: { type: 'json_schema' as const, schema: opts.schema } } : {}),
+        },
+        messages: [{ role: 'user', content: opts.content }],
+      })
+      .finalMessage();
+    // Newer than the SDK's list of stop reasons.
+    const stop = msg.stop_reason as string | null;
+    if (stop === 'refusal') throw new BadRequestException('Claude declined this request. Try wording it differently.');
+    if (stop === 'max_tokens') throw new BadRequestException(opts.tooLong ?? 'That was too much for one answer. Ask for a smaller change.');
+    if (stop === 'schema_enforcement_failed') throw new BadAnswer('Claude’s answer came back broken. Try again.');
+    return msg.content
+      .map((b) => (b.type === 'text' ? b.text : ''))
+      .join('')
+      .trim();
+  }
+
+  /** `ask` + reading the answer, tried once more when the answer was cut off or unusable. */
+  private async answer<T>(opts: Ask, read: (text: string) => T): Promise<T> {
+    const once = async () => read(await this.ask(opts));
+    try {
+      return await once();
+    } catch (e) {
+      if (!(e instanceof BadAnswer) && !cutOff(e)) throw e;
+      console.warn('[claude] asking again:', (e as Error).message);
+      return once();
+    }
   }
 
   async editElement(req: EditElementRequest): Promise<DeckElement> {
@@ -318,31 +383,22 @@ export class AiService {
         ? { ...original, src: '[uploaded image]' }
         : original;
 
-    const msg = await this.anthropic.messages.create({
-      model: this.model,
-      max_tokens: 800,
-      system: SYSTEM,
-      messages: [
-        {
-          role: 'user',
-          content: JSON.stringify({
-            element: forModel,
-            context: Object.fromEntries(
-              Object.entries(req.context ?? {})
-                .filter(([, v]) => typeof v === 'string' && v)
-                .map(([k, v]) => [k, (v as string).slice(0, 4000)]),
-            ),
-            instruction: req.instruction.trim(),
-          }),
-        },
-      ],
-    });
-
-    const text = msg.content
-      .map((b) => (b.type === 'text' ? b.text : ''))
-      .join('')
-      .trim();
-    return this.validate(original, this.parse(text));
+    const raw = await this.answer(
+      {
+        system: SYSTEM,
+        content: JSON.stringify({
+          element: forModel,
+          context: Object.fromEntries(
+            Object.entries(req.context ?? {})
+              .filter(([, v]) => typeof v === 'string' && v)
+              .map(([k, v]) => [k, (v as string).slice(0, 4000)]),
+          ),
+          instruction: req.instruction.trim(),
+        }),
+      },
+      (text) => this.parse(text),
+    );
+    return this.validate(original, raw);
   }
 
   /** Plan a change across the deck from one instruction: what applies directly, and one instruction per slide for the rest. */
@@ -356,7 +412,6 @@ export class AiService {
       system: DECK_PLAN_RULES,
       schema: DECK_PLAN_SCHEMA,
       effort: 'low',
-      maxTokens: 16000,
       content: JSON.stringify({
         slides,
         ...(scope.length ? { onlyTheseSlides: scope } : {}),
@@ -382,7 +437,7 @@ export class AiService {
     }
     const entries = Object.entries(input).filter(([, el]) => isElement(el));
     if (!entries.length) throw new BadRequestException('This slide has nothing to edit');
-    if (entries.length > 300) throw new BadRequestException('Too many elements on this slide');
+    if (entries.length > 300) throw new BadRequestException('This slide has too much on it to change in one go. Select a few elements and ask about those.');
     // What Claude needs to see: content only (no layout, animation or uploaded image bytes).
     const forModel = Object.fromEntries(
       entries.map(([path, el]) => {
@@ -406,33 +461,24 @@ export class AiService {
       }),
     );
 
-    const msg = await this.anthropic.messages.create({
-      model: this.model,
-      max_tokens: 8000,
-      system: SLIDE_SYSTEM,
-      messages: [
-        {
-          role: 'user',
-          content: JSON.stringify({
-            elements: forModel,
-            layout: cleanLayout(req.layout, input),
-            slide: req.slide && typeof req.slide === 'object' ? JSON.parse(JSON.stringify(req.slide).slice(0, 1500).replace(/[^}]*$/, '') || '{}') : undefined,
-            context: Object.fromEntries(
-              Object.entries(req.context ?? {})
-                .filter(([, v]) => typeof v === 'string' && v)
-                .map(([k, v]) => [k, (v as string).slice(0, 4000)]),
-            ),
-            instruction: req.instruction.trim(),
-          }),
-        },
-      ],
-    });
-    if (msg.stop_reason === 'max_tokens') throw new BadRequestException('Claude ran out of room for the answer');
-    const text = msg.content
-      .map((b) => (b.type === 'text' ? b.text : ''))
-      .join('')
-      .trim();
-    const raw = this.parse(text) as { edits?: unknown; note?: unknown; add?: unknown; hide?: unknown; rebuild?: unknown; move?: unknown; slide?: unknown };
+    const answer = await this.answer(
+      {
+        system: SLIDE_SYSTEM,
+        content: JSON.stringify({
+          elements: forModel,
+          layout: cleanLayout(req.layout, input),
+          slide: req.slide && typeof req.slide === 'object' ? JSON.parse(JSON.stringify(req.slide).slice(0, 1500).replace(/[^}]*$/, '') || '{}') : undefined,
+          context: Object.fromEntries(
+            Object.entries(req.context ?? {})
+              .filter(([, v]) => typeof v === 'string' && v)
+              .map(([k, v]) => [k, (v as string).slice(0, 4000)]),
+          ),
+          instruction: req.instruction.trim(),
+        }),
+      },
+      (text) => this.parse(text),
+    );
+    const raw = answer as { edits?: unknown; note?: unknown; add?: unknown; hide?: unknown; rebuild?: unknown; move?: unknown; slide?: unknown };
     const edits = Array.isArray(raw.edits) ? raw.edits : [];
     const out: Record<string, DeckElement> = {};
     for (const e of edits as { path?: unknown; element?: unknown }[]) {
@@ -495,30 +541,24 @@ export class AiService {
     hint: string;
     sections: { tag: string; heading: string; text: string; y: number; height: number }[];
   }): Promise<{ index: number; label: string }> {
-    const msg = await this.anthropic.messages.create({
-      model: this.model,
-      max_tokens: 200,
-      system: `You help COdesign PMs build a library of website design references.
+    const raw = (await this.answer(
+      {
+        system: `You help COdesign PMs build a library of website design references.
 You get the blocks found on one web page, top to bottom, with their position in pixels on a 1440px-wide page.
 Pick the ONE block that is most valuable to show a client as a reference.
 If "hint" is set, pick the block that best matches it. Otherwise prefer the most distinctive designed section,
 usually the hero (first large block under the navigation) unless something else clearly stands out.
 Never pick cookie banners, navigation bars or footers unless the hint asks for them.
 Return ONLY JSON: {"index": <number>, "label": "<2-5 word section name, e.g. Immersive hero, Product listing grid>"}`,
-      messages: [
-        {
-          role: 'user',
-          content: JSON.stringify({
-            url: input.url,
-            site: input.siteName,
-            hint: input.hint || null,
-            blocks: input.sections.map((s, index) => ({ index, ...s })),
-          }),
-        },
-      ],
-    });
-    const text = msg.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
-    const raw = this.parse(text) as { index?: unknown; label?: unknown };
+        content: JSON.stringify({
+          url: input.url,
+          site: input.siteName,
+          hint: input.hint || null,
+          blocks: input.sections.map((s, index) => ({ index, ...s })),
+        }),
+      },
+      (text) => this.parse(text),
+    )) as { index?: unknown; label?: unknown };
     const index = Number(raw.index);
     if (!Number.isInteger(index) || index < 0 || index >= input.sections.length) {
       throw new BadRequestException('Claude picked a block that does not exist');
@@ -527,37 +567,15 @@ Return ONLY JSON: {"index": <number>, "label": "<2-5 word section name, e.g. Imm
     return { index, label };
   }
 
-  /**
-   * One request with a JSON-schema response (structured outputs). Refusals fall back to
-   * another model server-side (`fallbacks: "default"`), so a false-positive decline doesn't
-   * fail a whole deck.
-   */
-  async json<T>(opts: {
-    system: string;
-    content: string | Anthropic.Beta.BetaContentBlockParam[];
-    schema: Record<string, unknown>;
-    effort?: 'low' | 'medium' | 'high';
-    maxTokens?: number;
-  }): Promise<T> {
-    const msg = await this.anthropic.beta.messages
-      .stream({
-        model: this.model,
-        max_tokens: opts.maxTokens ?? 16000,
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
-        system: opts.system,
-        output_config: { effort: opts.effort ?? 'medium', format: { type: 'json_schema', schema: opts.schema } },
-        messages: [{ role: 'user', content: opts.content }],
-      })
-      .finalMessage();
-    if (msg.stop_reason === 'refusal') throw new BadRequestException('Claude declined this request');
-    if (msg.stop_reason === 'max_tokens') throw new BadRequestException('Claude ran out of room for the answer');
-    const text = msg.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
-    try {
-      return JSON.parse(text) as T;
-    } catch {
-      return this.parse(text) as T;
-    }
+  /** One request with a JSON-schema response (structured outputs). */
+  json<T>(opts: Omit<Ask, 'schema' | 'tooLong'> & { schema: Record<string, unknown> }): Promise<T> {
+    return this.answer(opts, (text) => {
+      try {
+        return JSON.parse(text) as T;
+      } catch {
+        return this.parse(text) as T;
+      }
+    });
   }
 
   /**
@@ -588,7 +606,7 @@ Return ONLY JSON: {"index": <number>, "label": "<2-5 word section name, e.g. Imm
           messages,
         })
         .finalMessage();
-      if (msg.stop_reason === 'refusal') throw new BadRequestException('Claude declined this research request');
+      if (msg.stop_reason === 'refusal') throw new BadRequestException('Claude declined to research this. Check the client’s name and website, or reword what to look into.');
       for (const block of msg.content) {
         if (block.type === 'text') notes += block.text;
         // A search error arrives as an object instead of a list of results; skip it.
@@ -622,7 +640,6 @@ Return ONLY JSON: {"index": <number>, "label": "<2-5 word section name, e.g. Imm
     }>({
       system: FIND_SCREEN_SYSTEM,
       effort: 'high',
-      maxTokens: 6000,
       schema: {
         type: 'object',
         properties: {
@@ -688,7 +705,6 @@ Return ONLY JSON: {"index": <number>, "label": "<2-5 word section name, e.g. Imm
         : `Design a template: ${prompt}`,
       schema: TEMPLATE_DESIGN_SCHEMA,
       effort: 'low',
-      maxTokens: 6000,
     });
     return cleanTemplateDesign(raw);
   }
@@ -714,34 +730,24 @@ Return ONLY JSON: {"index": <number>, "label": "<2-5 word section name, e.g. Imm
     const w = Number(req.size?.w);
     const h = Number(req.size?.h);
     const size = w > 100 && h > 60 ? { w: Math.min(4000, w), h: Math.min(4000, h) } : undefined;
-    // Low effort: a widget is mostly writing code it already knows how to write; deep thinking made a build take minutes.
-    const msg = await this.anthropic.beta.messages
-      .stream({
-        model: this.model,
-        max_tokens: 48000,
-        output_config: { effort: 'medium' },
+    // Medium effort (the default): a widget is mostly writing code Claude already knows; deep thinking made a build take minutes.
+    let html = await this.answer(
+      {
+        maxTokens: 64_000,
         system: WIDGET_RULES,
-        messages: [
-          {
-            role: 'user',
-            content: current
-              ? `${widgetBrief(look, size)}\n\nHere is the current element:\n\n${current}\n\nChange it: ${prompt}\nKeep everything that wasn't asked to change. Return the whole updated document.`
-              : `${widgetBrief(look, size)}\n\nMake this: ${prompt}`,
-          },
-        ],
-      })
-      .finalMessage();
-    if (msg.stop_reason === 'max_tokens') throw new BadRequestException('It came out too long; try a simpler idea');
-    let html = msg.content
-      .map((b) => (b.type === 'text' ? b.text : ''))
-      .join('')
-      .trim();
+        content: current
+          ? `${widgetBrief(look, size)}\n\nHere is the current element:\n\n${current}\n\nChange it: ${prompt}\nKeep everything that wasn't asked to change. Return the whole updated document.`
+          : `${widgetBrief(look, size)}\n\nMake this: ${prompt}`,
+        tooLong: 'It came out too long; try a simpler idea',
+      },
+      (text) => text,
+    );
     const fence = /```(?:html)?\s*\n([\s\S]*?)```/i.exec(html);
     if (fence) html = fence[1].trim();
     const start = html.search(/<!--\s*name:|<!doctype|<html/i);
-    if (start < 0) throw new BadRequestException('Claude did not return an HTML page');
+    if (start < 0) throw new BadRequestException('Claude didn’t come back with a working element. Try again, or describe it differently.');
     html = html.slice(start);
-    if (html.length > WIDGET_HTML_MAX) throw new BadRequestException('It came out too large');
+    if (html.length > WIDGET_HTML_MAX) throw new BadRequestException('It came out too big for a slide. Ask for something simpler.');
     const name = /^<!--\s*name:\s*([^>]*?)\s*-->/i.exec(html)?.[1]?.slice(0, 60) || 'Interactive';
     return { html, name };
   }
@@ -752,31 +758,23 @@ Return ONLY JSON: {"index": <number>, "label": "<2-5 word section name, e.g. Imm
     if (!prompt) throw new BadRequestException('Describe the background you want');
     const current = typeof req.html === 'string' && req.html.trim() ? req.html.slice(0, 60_000) : '';
     const colors = req.colors ?? {};
-    const msg = await this.anthropic.messages.create({
-      model: this.model,
-      max_tokens: 16000,
-      system: SCENE_SYSTEM,
-      messages: [
-        {
-          role: 'user',
-          content: current
-            ? `Here is the current scene:\n\n${current}\n\nChange it: ${prompt.slice(0, 2000)}\nKeep everything that wasn't asked to change. Return the whole updated document.`
-            : `Make this background: ${prompt.slice(0, 2000)}\nThe slide currently uses colorA ${colors.colorA ?? '?'}, colorB ${colors.colorB ?? '?'}, background ${colors.background ?? '?'} (read them from window.scene, don't hard-code them).`,
-        },
-      ],
-    });
-    if (msg.stop_reason === 'max_tokens') throw new BadRequestException('The scene came out too long; try a simpler idea');
-    let html = msg.content
-      .map((b) => (b.type === 'text' ? b.text : ''))
-      .join('')
-      .trim();
+    let html = await this.answer(
+      {
+        system: SCENE_SYSTEM,
+        content: current
+          ? `Here is the current scene:\n\n${current}\n\nChange it: ${prompt.slice(0, 2000)}\nKeep everything that wasn't asked to change. Return the whole updated document.`
+          : `Make this background: ${prompt.slice(0, 2000)}\nThe slide currently uses colorA ${colors.colorA ?? '?'}, colorB ${colors.colorB ?? '?'}, background ${colors.background ?? '?'} (read them from window.scene, don't hard-code them).`,
+        tooLong: 'The scene came out too long; try a simpler idea',
+      },
+      (text) => text,
+    );
     // Tolerate a code fence around the answer.
     const fence = /```(?:html)?\s*\n([\s\S]*?)```/i.exec(html);
     if (fence) html = fence[1].trim();
     const start = html.search(/<!--\s*name:|<!doctype|<html|<canvas|<style|<script|<div/i);
-    if (start < 0) throw new BadRequestException('Claude did not return a scene');
+    if (start < 0) throw new BadRequestException('Claude didn’t come back with a background. Try again, or describe it differently.');
     html = html.slice(start);
-    if (html.length > CUSTOM_SCENE_MAX) throw new BadRequestException('The scene came out too large');
+    if (html.length > CUSTOM_SCENE_MAX) throw new BadRequestException('The background came out too big. Ask for something simpler.');
     const name = /^<!--\s*name:\s*([^>]*?)\s*-->/i.exec(html)?.[1]?.slice(0, 40) || 'AI scene';
     return { html, name };
   }
@@ -786,34 +784,31 @@ Return ONLY JSON: {"index": <number>, "label": "<2-5 word section name, e.g. Imm
     const prompt = req?.prompt?.trim();
     if (!prompt) throw new BadRequestException('Describe the drawing you want');
     const current = typeof req.svg === 'string' && req.svg.trim() ? req.svg.slice(0, 60_000) : '';
-    const msg = await this.anthropic.messages.create({
-      model: this.model,
-      max_tokens: 8000,
-      system: LINEART_RULES,
-      messages: [
-        {
-          role: 'user',
-          content: current
-            ? `Here is the current drawing:\n\n${current}\n\nChange it: ${prompt.slice(0, 1000)}\nKeep what wasn't asked to change. Return the whole SVG.`
-            : `The drawing: ${prompt.slice(0, 1000)}`,
-        },
-      ],
-    });
-    if (msg.stop_reason === 'max_tokens') throw new BadRequestException('The drawing came out too long; try a simpler idea');
-    const text = msg.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
-    const art = parseArtSvg(text, 'AI drawing');
-    if (!art) throw new BadRequestException('Claude did not return a drawing. Try describing it differently.');
+    const art = await this.answer(
+      {
+        system: LINEART_RULES,
+        content: current
+          ? `Here is the current drawing:\n\n${current}\n\nChange it: ${prompt.slice(0, 1000)}\nKeep what wasn't asked to change. Return the whole SVG.`
+          : `The drawing: ${prompt.slice(0, 1000)}`,
+        tooLong: 'The drawing came out too long; try a simpler idea',
+      },
+      (text) => {
+        const drawn = parseArtSvg(text, 'AI drawing');
+        if (!drawn) throw new BadAnswer('Claude didn’t come back with a drawing. Try again, or describe it differently.');
+        return drawn;
+      },
+    );
     return { svg: artSvg(art), name: art.name };
   }
 
   private parse(text: string): unknown {
     const start = text.indexOf('{');
     const end = text.lastIndexOf('}');
-    if (start < 0 || end < start) throw new BadRequestException('Claude did not return JSON');
+    if (start < 0 || end < start) throw new BadAnswer('Claude’s answer came back incomplete. Try again.');
     try {
       return JSON.parse(text.slice(start, end + 1));
     } catch {
-      throw new BadRequestException('Claude returned invalid JSON');
+      throw new BadAnswer('Claude’s answer came back broken. Try again.');
     }
   }
 

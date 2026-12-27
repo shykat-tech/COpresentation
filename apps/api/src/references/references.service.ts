@@ -1,9 +1,10 @@
 import {
   BadRequestException,
+  HttpException,
   Injectable,
   Logger,
   NotFoundException,
-  ServiceUnavailableException,
+  OnApplicationBootstrap,
 } from '@nestjs/common';
 import sharp from 'sharp';
 import type {
@@ -18,7 +19,9 @@ import { ASSET_BUCKET, SupabaseService } from '../supabase/supabase.service';
 import { AiService } from '../ai/ai.service';
 import { ActivityService } from '../activity/activity.module';
 import type { ActorRef } from '../common/actor';
-import { assertPublicUrl, ScreenshotService } from './screenshot.service';
+import { assertPublicUrl, plainShotError, ScreenshotService, SHOT_FAILED } from './screenshot.service';
+import { storeError } from '../common/store-error';
+import { OptionsService } from '../options/options.module';
 
 interface Row {
   id: string;
@@ -93,8 +96,11 @@ function firstContent(sections: PageSection[]): number {
   return i >= 0 ? i : 0;
 }
 
+/** No screenshot takes this long: one still "pending" was cut off by a restart of the API. */
+const STUCK_MS = 15 * 60_000;
+
 @Injectable()
-export class ReferencesService {
+export class ReferencesService implements OnApplicationBootstrap {
   private readonly log = new Logger('References');
 
   constructor(
@@ -102,10 +108,25 @@ export class ReferencesService {
     private readonly shots: ScreenshotService,
     private readonly ai: AiService,
     private readonly activity: ActivityService,
+    private readonly options: OptionsService,
   ) {}
 
   private get db() {
     return this.supabase.db;
+  }
+
+  onApplicationBootstrap() {
+    if (this.supabase.configured) void this.releaseStuck();
+  }
+
+  /** Screenshots run in memory: one that a restart cut off would say "Taking screenshot…" forever. */
+  private async releaseStuck() {
+    const { error } = await this.db
+      .from('reference_items')
+      .update({ shot_status: 'failed', shot_error: 'The server restarted while taking this screenshot.' })
+      .eq('shot_status', 'pending')
+      .lt('updated_at', new Date(Date.now() - STUCK_MS).toISOString());
+    if (error) this.log.warn(`Could not check for stuck screenshots: ${error.message}`);
   }
 
   private toItem = (r: Row): ReferenceItem => ({
@@ -121,7 +142,7 @@ export class ReferencesService {
     rating: r.rating ?? undefined,
     notes: r.notes,
     shotStatus: r.shot_status,
-    shotError: r.shot_error ?? undefined,
+    shotError: r.shot_error ? plainShotError(r.shot_error, r.url) : undefined,
     screenshotUrl: this.supabase.publicUrl(r.screenshot_path),
     sectionUrl: this.supabase.publicUrl(r.section_path),
     sectionBox: r.section_box ?? undefined,
@@ -134,7 +155,7 @@ export class ReferencesService {
   });
 
   private fail(what: string, message: string): never {
-    throw new ServiceUnavailableException(`Could not ${what}: ${message}`);
+    throw storeError(what, message);
   }
 
   async list(f: ReferenceFilters): Promise<ReferenceItem[]> {
@@ -154,14 +175,14 @@ export class ReferencesService {
       );
     }
     const { data, error } = await q;
-    if (error) this.fail('list references', error.message || error.code || 'unknown error');
+    if (error) this.fail('load the references', error.message || error.code || 'unknown error');
     return (data as Row[]).map(this.toItem);
   }
 
   /** Distinct values for the filter dropdowns and tag suggestions. */
   async facets(): Promise<{ siteTypes: string[]; sections: string[]; industries: string[] }> {
     const { data, error } = await this.db.from('reference_items').select('site_type, section, industry').limit(2000);
-    if (error) this.fail('load filters', error.message || error.code || 'unknown error');
+    if (error) this.fail('load the filters', error.message || error.code || 'unknown error');
     const uniq = (vals: string[]) =>
       [...new Map(vals.filter(Boolean).map((v) => [v.toLowerCase(), v])).values()].sort((a, b) => a.localeCompare(b));
     const rows = data as Pick<Row, 'site_type' | 'section' | 'industry'>[];
@@ -177,10 +198,10 @@ export class ReferencesService {
   }
 
   private async row(id: string): Promise<Row> {
-    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new BadRequestException('Invalid reference id');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new BadRequestException('That reference doesn’t exist any more.');
     const { data, error } = await this.db.from('reference_items').select('*').eq('id', id).maybeSingle();
-    if (error) this.fail('load reference', error.message || error.code || 'unknown error');
-    if (!data) throw new NotFoundException('Reference not found');
+    if (error) this.fail('open the reference', error.message || error.code || 'unknown error');
+    if (!data) throw new NotFoundException('That reference doesn’t exist any more.');
     return data as Row;
   }
 
@@ -202,14 +223,15 @@ export class ReferencesService {
       })
       .select('*')
       .single();
-    if (error) this.fail('add reference', error.message || error.code || 'unknown error');
+    if (error) this.fail('add the reference', error.message || error.code || 'unknown error');
     const row = data as Row;
     await this.activity.record(actor, 'reference.added', 'reference', row.id, { siteName: row.site_name });
+    void this.options.remember({ industry: row.industry, siteType: row.site_type, section: row.section }, actor);
     void this.process(row.id, !input.siteName);
     return this.toItem(row);
   }
 
-  async update(id: string, patch: ReferencePatch): Promise<ReferenceItem> {
+  async update(id: string, patch: ReferencePatch, actor: ActorRef): Promise<ReferenceItem> {
     await this.row(id);
     const next: Partial<Row> = { updated_at: new Date().toISOString() };
     if (patch.siteName !== undefined) next.site_name = text(patch.siteName, 120) ?? '';
@@ -219,7 +241,9 @@ export class ReferencesService {
     if (patch.notes !== undefined) next.notes = text(patch.notes, 2000) ?? '';
     if (patch.service !== undefined) next.service = patch.service === 'design' ? 'design' : 'tech';
     if (patch.rating !== undefined) next.rating = this.rating(patch.rating);
-    return this.save(id, next);
+    const item = await this.save(id, next);
+    void this.options.remember({ industry: next.industry, siteType: next.site_type, section: next.section }, actor);
+    return item;
   }
 
   /** Use a different block, or a hand-adjusted box, as the section image. */
@@ -261,7 +285,7 @@ export class ReferencesService {
         .webp({ quality: 85 })
         .toBuffer();
     } catch {
-      throw new BadRequestException('That file could not be read as an image');
+      throw new BadRequestException('That file couldn’t be opened as a picture. Try a PNG or JPEG.');
     }
     const path = await this.supabase.upload(`refs/${id}/custom-${Date.now()}.webp`, bytes, 'image/webp');
     const old = row.section_path;
@@ -310,7 +334,7 @@ export class ReferencesService {
     const row = await this.row(id);
     const paths = [row.screenshot_path, row.section_path].filter((p): p is string => Boolean(p));
     const { error } = await this.db.from('reference_items').delete().eq('id', id);
-    if (error) this.fail('delete reference', error.message || error.code || 'unknown error');
+    if (error) this.fail('delete the reference', error.message || error.code || 'unknown error');
     if (paths.length) await this.db.storage.from(ASSET_BUCKET).remove(paths);
     return { ok: true };
   }
@@ -327,7 +351,7 @@ export class ReferencesService {
       .eq('id', id)
       .select('*')
       .single();
-    if (error) this.fail('save reference', error.message || error.code || 'unknown error');
+    if (error) this.fail('save the reference', error.message || error.code || 'unknown error');
     return this.toItem(data as Row);
   }
 
@@ -402,8 +426,9 @@ export class ReferencesService {
       });
       if (old && old !== path) await this.db.storage.from(ASSET_BUCKET).remove([old]);
     } catch (err) {
-      const message = (err as Error).message || 'Screenshot failed';
-      this.log.warn(`Screenshot failed for ${id}: ${message}`);
+      this.log.warn(`Screenshot failed for ${id}: ${(err as Error).message}`);
+      // Our own messages are written for people; anything else (the browser's, sharp's) only goes to the log.
+      const message = err instanceof HttpException ? err.message : SHOT_FAILED;
       await this.db
         .from('reference_items')
         .update({ shot_status: 'failed', shot_error: message.slice(0, 500), updated_at: new Date().toISOString() })

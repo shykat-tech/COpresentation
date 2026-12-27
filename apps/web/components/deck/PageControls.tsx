@@ -107,7 +107,7 @@ export function PageControls({
       notify({
         tone: 'info',
         title: 'No preview picture this time',
-        message: `${(err as Error).message}. It still works when presenting; you can upload your own picture from the Picture menu.`,
+        message: `${(err as Error).message.replace(/\.$/, '')}. It still works when presenting; you can upload your own picture from the Picture menu.`,
       });
     } finally {
       setBusy(null);

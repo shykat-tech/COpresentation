@@ -5,6 +5,7 @@ import * as path from 'path';
 import type { Deck, DeckVersion } from '@pm-deck/shared';
 import type { SupabaseService } from '../supabase/supabase.service';
 import { DECKS_DIR } from './deck-stores';
+import { storeError } from '../common/store-error';
 
 export type NewVersion = Omit<DeckVersion, 'id' | 'createdAt' | 'slides'> & { deck: Deck };
 
@@ -90,9 +91,7 @@ export class SupabaseVersionStore implements VersionStore {
   constructor(private readonly supabase: SupabaseService) {}
 
   private fail(what: string, message: string): never {
-    throw new ServiceUnavailableException(
-      `Could not ${what}: ${message}. Has \`npm run db:migrate\` been run (0005_deck_versions)?`,
-    );
+    throw storeError(what, `${message}. Has \`npm run db:migrate\` been run (0005_deck_versions)?`);
   }
 
   async list(deckId: string) {
@@ -101,7 +100,7 @@ export class SupabaseVersionStore implements VersionStore {
       .select('id, deck_id, name, auto, created_by, created_by_id, created_at, slide_count')
       .eq('deck_id', deckId)
       .order('created_at', { ascending: false });
-    if (error) this.fail('list versions', error.message || error.code || 'unknown error');
+    if (error) this.fail('load the versions', error.message || error.code || 'unknown error');
     return (data as VersionRow[]).map(fromRow);
   }
 
@@ -113,7 +112,7 @@ export class SupabaseVersionStore implements VersionStore {
       .eq('deck_id', deckId)
       .eq('id', id)
       .maybeSingle();
-    if (error) this.fail('load version', error.message || error.code || 'unknown error');
+    if (error) this.fail('open that version', error.message || error.code || 'unknown error');
     if (!data) return null;
     const row = data as VersionRow;
     return { version: fromRow(row), deck: row.deck as Deck };
@@ -133,13 +132,13 @@ export class SupabaseVersionStore implements VersionStore {
       })
       .select('id, deck_id, name, auto, created_by, created_by_id, created_at, slide_count')
       .single();
-    if (error) this.fail('save version', error.message || error.code || 'unknown error');
+    if (error) this.fail('save this version', error.message || error.code || 'unknown error');
     return fromRow(data as VersionRow);
   }
 
   async remove(deckId: string, ids: string[]) {
     if (!ids.length) return;
     const { error } = await this.supabase.db.from('deck_versions').delete().eq('deck_id', deckId).in('id', ids);
-    if (error) this.fail('prune versions', error.message || error.code || 'unknown error');
+    if (error) this.fail('tidy up old versions', error.message || error.code || 'unknown error');
   }
 }

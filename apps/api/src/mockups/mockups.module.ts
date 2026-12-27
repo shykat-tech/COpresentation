@@ -10,11 +10,11 @@ import {
   Param,
   Patch,
   Post,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 import { MAX_SCENE_SCREENS, MOCKUP_DEVICES, type MockupDevice, type MockupInput, type MockupItem, type SceneScreen } from '@pm-deck/shared';
 import { Actor, type ActorRef } from '../common/actor';
 import { SupabaseService } from '../supabase/supabase.service';
+import { storeError } from '../common/store-error';
 
 interface Row {
   id: string;
@@ -101,12 +101,12 @@ export class MockupsService {
   });
 
   private fail(what: string, message?: string): never {
-    throw new ServiceUnavailableException(`Could not ${what}: ${message || 'unknown error'}`);
+    throw storeError(what, message);
   }
 
   async list(): Promise<MockupItem[]> {
     const { data, error } = await this.db.from('mockups').select('*').order('updated_at', { ascending: false }).limit(500);
-    if (error) this.fail('list mockups', error.message);
+    if (error) this.fail('load the mockups', error.message);
     return (data as Row[]).map(this.toItem);
   }
 

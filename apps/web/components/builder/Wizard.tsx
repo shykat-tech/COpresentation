@@ -6,9 +6,9 @@ import { useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, CircleAlert, ImageUp, LayoutTemplate, Loader2, Search, Sparkles, Trash2, Wand2 } from 'lucide-react';
 import type { BuilderInput, ClientResearch, Relationship, ResearchDepth, ServiceLine } from '@pm-deck/shared';
-import { api, type ReferenceFacets } from '@/lib/api';
+import { api } from '@/lib/api';
 import { useUndo } from '@/lib/undo';
-import { merged, STARTER } from '@/components/library/parts';
+import { OptionInput } from '@/components/OptionInput';
 import { JobSteps, ResearchEditor } from './parts';
 import { useJob } from './useJob';
 import { RichText } from '../app/RichText';
@@ -73,7 +73,6 @@ export function Wizard() {
   const [s, setS] = useState<State>(EMPTY);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [facets, setFacets] = useState<ReferenceFacets | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const set = (patch: Partial<State>) => setS((x) => ({ ...x, ...patch }));
   const setInput = (patch: Partial<BuilderInput>) => setS((x) => ({ ...x, input: { ...x.input, ...patch } }));
@@ -94,7 +93,6 @@ export function Wizard() {
       /* ignore */
     }
     setLoaded(true);
-    api.referenceFacets().then(setFacets).catch(() => undefined);
   }, []);
   useEffect(() => {
     if (loaded) sessionStorage.setItem(KEY, JSON.stringify(s));
@@ -133,7 +131,7 @@ export function Wizard() {
         setClient({ logo: url });
         setSiteLogo(null);
       } catch (err) {
-        setError(`Logo upload failed: ${(err as Error).message}`);
+        setError(`The logo wasn’t added. ${(err as Error).message}`);
       } finally {
         setLogoBusy(false);
       }
@@ -212,7 +210,6 @@ export function Wizard() {
   const templateId = startTemplate(templates, s.input.templateId);
   const templateName = templates?.find((t) => t.id === templateId)?.title ?? 'COdesign';
   const generating = generate.job?.status === 'running' || (s.generateJob && !generate.job && !generate.error);
-  const industries = merged(facets?.industries, STARTER.industries);
 
   return (
     <div className="wizard">
@@ -242,12 +239,7 @@ export function Wizard() {
             </label>
             <label>
               Industry
-              <input className="field" list="builder-industries" value={s.input.client.industry} onChange={(e) => setClient({ industry: e.target.value })} placeholder="e.g. Real estate" />
-              <datalist id="builder-industries">
-                {industries.map((v) => (
-                  <option key={v} value={v} />
-                ))}
-              </datalist>
+              <OptionInput kind="industry" value={s.input.client.industry} onChange={(e) => setClient({ industry: e.target.value })} placeholder="e.g. Real estate" />
             </label>
             <label className="wide">
               Website <em>optional, but research is much better with it</em>

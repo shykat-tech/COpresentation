@@ -24,6 +24,7 @@ import type {
   WorkItem,
   LogoInput,
   LogoItem,
+  FieldOptions,
   TemplateDesign,
   WidgetLook,
   MockupInput,
@@ -44,9 +45,44 @@ import { accessToken, SESSION_ENDED } from './session';
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
 
+/** The server couldn't be reached at all (no connection, or it is restarting), as opposed to an answer that says no. */
+export class Unreachable extends Error {
+  constructor() {
+    super('Couldn’t reach the server. Check your connection and try again in a moment.');
+  }
+}
+
+/** What to tell the person: the API's own message, or plain words for the ones only a developer would understand. */
+function errorText(status: number, said: unknown): string {
+  const message = Array.isArray(said) ? said.join(', ') : typeof said === 'string' ? said : '';
+  if (status === 413) return 'That file is too large. Use a smaller one.';
+  // A route the API doesn't have: this tab is older (or newer) than the server.
+  if (/^Cannot (GET|POST|PUT|PATCH|DELETE) /.test(message)) return 'COpresentation was updated. Reload the page and try again.';
+  if (message && !/^(internal server error|not found|bad request|forbidden|unauthorized)$/i.test(message)) return message;
+  if (status === 404) return 'That doesn’t exist any more. It may have been deleted.';
+  if (status === 401 || status === 403) return 'You don’t have access to this. Ask an admin.';
+  return 'Something went wrong on our side. Try again; if it keeps happening, tell an admin.';
+}
+
+/** Waits before asking again; a deploy restarts the API in a few seconds. */
+const RETRY_MS = [500, 1500, 3000];
+
+/** Reading is safe to repeat, so a short interruption goes unnoticed. Anything else is sent once: it may have arrived. */
+async function send(path: string, init: RequestInit): Promise<Response> {
+  const waits = !init.method || init.method === 'GET' ? RETRY_MS : [];
+  for (let i = 0; ; i++) {
+    const res = await fetch(`${API_URL}${path}`, init).catch(() => null);
+    // The proxy's own error page: the API behind it is down. The API's own 503s are JSON and explain themselves.
+    const down = !res || ([502, 503, 504].includes(res.status) && !res.headers.get('content-type')?.includes('json'));
+    if (!down) return res;
+    if (i >= waits.length) throw new Unreachable();
+    await new Promise((r) => setTimeout(r, waits[i]));
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const token = await accessToken();
-  const res = await fetch(`${API_URL}${path}`, {
+  const res = await send(path, {
     ...init,
     headers: {
       'Content-Type': 'application/json',
@@ -58,14 +94,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (res.status === 401 && token) window.dispatchEvent(new Event(SESSION_ENDED));
   if (!res.ok) {
-    let message = `${res.status} ${res.statusText}`;
-    try {
-      const body = await res.json();
-      if (body?.message) message = Array.isArray(body.message) ? body.message.join(', ') : body.message;
-    } catch {
-      /* not json */
-    }
-    throw Object.assign(new Error(message), { status: res.status });
+    const body = await res.json().catch(() => null); // not JSON: a proxy's own page
+    throw Object.assign(new Error(errorText(res.status, body?.message)), { status: res.status });
   }
   return res.json() as Promise<T>;
 }
@@ -285,6 +315,8 @@ export const api = {
   addWork: (body: WorkInput) => request<WorkItem>('/works', { method: 'POST', body: JSON.stringify(body) }),
   updateWork: (id: string, patch: WorkInput) =>
     request<WorkItem>(`/works/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  /** Values for the "type or pick" fields (industry, site type, section, service). */
+  fieldOptions: () => request<FieldOptions>('/options'),
   listLogos: () => request<LogoItem[]>('/logos'),
   addLogo: (body: LogoInput) => request<LogoItem>('/logos', { method: 'POST', body: JSON.stringify(body) }),
   updateLogo: (id: string, patch: LogoInput) =>

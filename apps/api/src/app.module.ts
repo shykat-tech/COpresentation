@@ -13,6 +13,7 @@ import { AuthModule } from './auth/auth.module';
 import { CollabModule } from './collab/collab.module';
 import { SitesModule } from './sites/sites.module';
 import { LogosModule } from './logos/logos.module';
+import { OptionsModule } from './options/options.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { LogosModule } from './logos/logos.module';
     CollabModule,
     SitesModule,
     LogosModule,
+    OptionsModule,
   ],
 })
 export class AppModule {}

@@ -4,7 +4,6 @@ import {
   Injectable,
   Logger,
   NotFoundException,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 import { promises as fs } from 'fs';
 import * as path from 'path';
@@ -36,6 +35,7 @@ const AUTO_VERSIONS_KEPT = 40;
 const validId = (id: string) => /^[a-z0-9-]+$/i.test(id);
 
 import { HOUSE_TEMPLATE_ID, SEED_TEMPLATE_IDS, SEED_TEMPLATES } from './template-seeds';
+import { storeError } from '../common/store-error';
 export { HOUSE_TEMPLATE_ID };
 
 /** Starter templates first, in their own order. */
@@ -100,19 +100,19 @@ export class DecksService {
   }
 
   async get(id: string): Promise<Deck> {
-    if (!validId(id)) throw new BadRequestException('Invalid deck id');
+    if (!validId(id)) throw new BadRequestException('That deck link isn’t right. Open the deck from the Decks page.');
     await this.ensureSeed();
     const deck = await this.store.get(id);
-    if (!deck) throw new NotFoundException(`Deck ${id} not found`);
+    if (!deck) throw new NotFoundException('This deck doesn’t exist any more. It may have been deleted.');
     // Linked logos show the library's current pictures (editor, share links, exports alike).
     return this.logos.refresh(normalizeDeck(deck));
   }
 
   /** `admin`: the person saving is an admin (only admins change brand-locked elements). */
   async save(id: string, deck: Deck, actor: ActorRef, admin = true): Promise<Deck> {
-    if (!validId(id)) throw new BadRequestException('Invalid deck id');
+    if (!validId(id)) throw new BadRequestException('That deck link isn’t right. Open the deck from the Decks page.');
     if (!deck || deck.id !== id || !Array.isArray(deck.slides)) {
-      throw new BadRequestException('Body must be a deck with a matching id');
+      throw new BadRequestException('This deck couldn’t be saved. Reload the page and try again.');
     }
     await this.ensureSeed();
     const before = await this.store.get(id);
@@ -138,7 +138,7 @@ export class DecksService {
 
   /** Save a brand-new deck (deck builder, duplicate). Fails if the id is taken. */
   async create(deck: Deck, actor: ActorRef, from: 'builder' | 'duplicate'): Promise<Deck> {
-    if (!validId(deck.id)) throw new BadRequestException('Invalid deck id');
+    if (!validId(deck.id)) throw new BadRequestException('That deck link isn’t right. Open the deck from the Decks page.');
     await this.ensureSeed();
     if (await this.store.get(deck.id)) throw new BadRequestException(`Deck ${deck.id} already exists`);
     const { template: _template, ...plain } = deck;
@@ -480,9 +480,7 @@ export class DecksService {
       } catch (err) {
         // Stop instead of skipping: seeding the sample now would make the table non-empty
         // and this deck would never be imported. The next request retries the import.
-        throw new ServiceUnavailableException(
-          `Could not import ${name} into Supabase: ${(err as Error).message}. Has \`npm run db:migrate\` been run?`,
-        );
+        throw storeError('load the decks', `import of ${name} failed: ${(err as Error).message}. Has \`npm run db:migrate\` been run?`);
       }
     }
     if (!imported) await this.store.put(await this.moveDataUrlsToStorage(sampleDeck));

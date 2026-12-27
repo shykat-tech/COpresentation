@@ -47,7 +47,7 @@ export default function SettingsPage() {
 
           {error && (
             <p className="notice">
-              Can’t reach the API, so the connection status is unknown. Start it with <code>npm run dev:api</code>.
+              Can’t reach the server, so the connection status is unknown. Reload the page in a moment.
             </p>
           )}
 

@@ -3,6 +3,7 @@ import { promises as fs } from 'fs';
 import * as path from 'path';
 import { deckSummary, type Deck, type DeckSummary } from '@pm-deck/shared';
 import type { SupabaseService } from '../supabase/supabase.service';
+import { storeError } from '../common/store-error';
 
 export type { DeckSummary };
 
@@ -101,7 +102,7 @@ export class SupabaseDeckStore implements DeckStore {
   constructor(private readonly supabase: SupabaseService) {}
 
   private fail(what: string, message: string): never {
-    throw new ServiceUnavailableException(`Could not ${what}: ${message}`);
+    throw storeError(what, message);
   }
 
   async list() {
@@ -110,19 +111,19 @@ export class SupabaseDeckStore implements DeckStore {
       .from('decks')
       .select('id, title, client, created_by, created_by_id, created_via, updated_at, theme, settings, slides, template, template_id')
       .order('updated_at', { ascending: false });
-    if (error) this.fail('list decks', error.message || error.code || 'unknown error');
+    if (error) this.fail('load the decks', error.message || error.code || 'unknown error');
     return (data as DeckRow[]).map((r) => deckSummary(fromRow({ ...r, research: null, brief: null })));
   }
 
   async templates() {
     const { data, error } = await this.supabase.db.from('decks').select('*').not('template', 'is', null);
-    if (error) this.fail('list templates', error.message || error.code || 'unknown error');
+    if (error) this.fail('load the templates', error.message || error.code || 'unknown error');
     return (data as DeckRow[]).map(fromRow);
   }
 
   async get(id: string) {
     const { data, error } = await this.supabase.db.from('decks').select('*').eq('id', id).maybeSingle();
-    if (error) this.fail('load deck', error.message || error.code || 'unknown error');
+    if (error) this.fail('open the deck', error.message || error.code || 'unknown error');
     return data ? fromRow(data as DeckRow) : null;
   }
 
@@ -147,18 +148,18 @@ export class SupabaseDeckStore implements DeckStore {
       })
       .select('*')
       .single();
-    if (error) this.fail('save deck', error.message || error.code || 'unknown error');
+    if (error) this.fail('save the deck', error.message || error.code || 'unknown error');
     return fromRow(data as DeckRow);
   }
 
   async remove(id: string) {
     const { error } = await this.supabase.db.from('decks').delete().eq('id', id);
-    if (error) this.fail('delete deck', error.message || error.code || 'unknown error');
+    if (error) this.fail('delete the deck', error.message || error.code || 'unknown error');
   }
 
   async count() {
     const { count, error } = await this.supabase.db.from('decks').select('id', { count: 'exact', head: true });
-    if (error) this.fail('count decks', error.message || error.code || 'unknown error');
+    if (error) this.fail('load the decks', error.message || error.code || 'unknown error');
     return count ?? 0;
   }
 }

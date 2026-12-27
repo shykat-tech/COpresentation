@@ -496,6 +496,23 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   puts back just what was deleted, keeps later edits, and goes away when Ctrl+Z already did it; `update()` spots list items
   removed by a block's × by itself. Slides, sections, page pictures, client logo: `useSlideOps`. Cut (Ctrl+X) and Hide don't offer it. Claude API failures (out of credits, bad key,
   overloaded…) become readable messages via `claudeError` / the global `ClaudeErrorFilter` (`api/src/ai/claude-errors.ts`).
+- **Claude calls**: all go through `AiService.answer` (or `json` with a schema; `research` has its own loop): streamed, 32k `max_tokens`.
+  Never set a small `max_tokens`: Claude's thinking counts towards it, so a hard edit ended with no answer. A cut-off
+  or unusable answer is asked for once more.
+- **Screenshots** (`references/screenshot.service.ts`): the API container has 640 MB, heavy sites need more. One page at a time,
+  lean Chromium flags, no videos, the page in slices joined by sharp, browser killed after 30 s idle. After a crash or a blank
+  picture: screen by screen (what was taken before a crash counts), then that without 3D. `memory-guard.ts` kills the browser
+  just before the limit, otherwise Linux may kill the API itself. Test changes under a 640 MB limit, heavy sites included.
+- **Short interruptions** (a deploy restarts the API): `lib/api.ts` repeats GETs (`Unreachable` when it stays down), `AuthGate`
+  keeps the open screen and reconnects by itself, autosave retries. The API answers 503, never 401, when Supabase can't
+  be reached: a 401 signs the person out.
+- **Type-or-pick fields** (industry, site type, section; a work's "What we did"): `OptionInput kind=…` + `useOptions()` (`lib/options.ts`), one
+  list for every form: starter values (shared `options.ts`) + values in use (references, works, logos, decks) + values typed before
+  (table `field_options`, migration 0014, API `options` module). The API calls `options.remember(…)` after a save; the form calls
+  `refreshOptions()`. A new such field: a kind in `OPTION_KINDS`, `OptionInput`, `remember`. Service stays the fixed pair Tech / Creative.
+- **Error messages** are for PMs: what happened + what to do, no library text, no names of keys or tables. Database errors go through
+  `storeError(what, detail)` (`api/src/common/store-error.ts`: detail to the log), Claude's through `plainError`, screenshots' through
+  `plainShotError`; the web app's fallback is `errorText` in `lib/api.ts`.
 - **Autosave**: slide edits commit after 500ms, DeckEditor queues one PUT at a time (600ms debounce); flush before
   download, delete, restore, tab hide. Save state shows in the top bar.
 - **Version history**: table `deck_versions` (migration 0005; file store under `data/decks/versions` otherwise).

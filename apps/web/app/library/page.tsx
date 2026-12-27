@@ -7,7 +7,7 @@ import type { NewReferenceInput } from '@pm-deck/shared';
 import { api, type ReferenceFilters } from '@/lib/api';
 import { SideNav } from '@/components/app/SideNav';
 import { useAuth } from '@/lib/auth';
-import { AddReferenceForm, RefCardBody, RefThumb, TagLists } from '@/components/library/parts';
+import { AddReferenceForm, RefCardBody, RefThumb } from '@/components/library/parts';
 import { ReferenceDetail } from '@/components/library/ReferenceDetail';
 import { useReferences } from '@/components/library/useReferences';
 
@@ -54,7 +54,6 @@ function Library() {
           </div>
         </header>
 
-        <TagLists facets={facets} />
         {canEdit && <AddReferenceForm onAdd={add} />}
 
         <div className="lib-filters" role="search">

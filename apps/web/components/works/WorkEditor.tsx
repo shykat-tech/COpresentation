@@ -6,12 +6,15 @@ import {
   GALLERY_LAYOUTS,
   GALLERY_SLOTS,
   WORK_COVER_LAYOUTS,
+  optionKey,
   type GalleryLayout,
   type WorkGallery,
   type WorkInput,
   type WorkItem,
 } from '@pm-deck/shared';
 import { api } from '@/lib/api';
+import { refreshOptions, useOptions } from '@/lib/options';
+import { OptionInput } from '@/components/OptionInput';
 import { useUndo } from '@/lib/undo';
 import { deleteLater } from '@/lib/deleteLater';
 import { uploadFile } from '@/lib/images';
@@ -165,6 +168,7 @@ export function WorkEditor({
         }
       : { ...BLANK, galleries: [newGallery()] },
   );
+  const services = useOptions().service;
   const [servicesText, setServicesText] = useState(draft.services.join('\n'));
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -220,7 +224,7 @@ export function WorkEditor({
     try {
       for (let n = 0; n < files.length; n++) place(await uploadFile(files[n]), n);
     } catch (err) {
-      setError(`Upload failed: ${(err as Error).message}`);
+      setError(`The picture wasn’t added. ${(err as Error).message}`);
     } finally {
       setUploading((u) => {
         const next = new Set(u);
@@ -242,6 +246,7 @@ export function WorkEditor({
     try {
       const saved = work ? await api.updateWork(work.id, body) : await api.addWork(body);
       setDirty(false);
+      refreshOptions();
       onSaved(saved);
     } catch (err) {
       setError((err as Error).message);
@@ -257,6 +262,14 @@ export function WorkEditor({
   };
 
   const anyUpload = uploading.size > 0;
+  // "What we did" from other works, one click to add.
+  const lines = servicesText.split('\n').filter((l) => l.trim());
+  const has = new Set(lines.map(optionKey));
+  const usedBefore = services.filter((v) => !has.has(optionKey(v))).slice(0, 8);
+  const addService = (value: string) => {
+    setServicesText([...lines, value].join('\n'));
+    setDirty(true);
+  };
 
   return (
     <div className="lib-detail-wrap" onMouseDown={(e) => e.target === e.currentTarget && close()}>
@@ -282,7 +295,7 @@ export function WorkEditor({
           </label>
           <label>
             Industry
-            <input className="field" value={draft.industry} onChange={(e) => set({ industry: e.target.value })} placeholder="Retail / E-commerce" />
+            <OptionInput kind="industry" value={draft.industry} onChange={(e) => set({ industry: e.target.value })} placeholder="Retail / E-commerce" />
           </label>
           <label>
             Year
@@ -305,6 +318,15 @@ export function WorkEditor({
               placeholder={'Global UX/UI Design\nGlobal UX/UI Guideline Development'}
             />
           </label>
+          {usedBefore.length > 0 && (
+            <div className="used-before wide" role="group" aria-label="Used before">
+              {usedBefore.map((v) => (
+                <button key={v} type="button" className="chip" onClick={() => addService(v)}>
+                  <Plus size={12} /> {v}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <section className="work-sec">

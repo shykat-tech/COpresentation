@@ -18,6 +18,7 @@ export * from './lineart';
 export * from './templates';
 export * from './skins';
 export * from './logos';
+export * from './options';
 export * from './clientLogos';
 export * from './templateDesign';
 export * from './widgets';

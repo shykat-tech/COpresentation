@@ -1,5 +1,6 @@
 import { Global, Injectable, Module, ServiceUnavailableException } from '@nestjs/common';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { storeError } from '../common/store-error';
 
 export const ASSET_BUCKET = 'assets';
 
@@ -18,7 +19,7 @@ export class SupabaseService {
   get db(): SupabaseClient {
     if (!this.configured) {
       throw new ServiceUnavailableException(
-        'Supabase is not connected. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to apps/api/.env.',
+        'This isn’t available: the server has no database. An admin needs to connect Supabase (SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY).',
       );
     }
     this.client ??= createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
@@ -36,7 +37,7 @@ export class SupabaseService {
     const { error } = await this.db.storage
       .from(ASSET_BUCKET)
       .upload(path, bytes, { contentType, upsert: true, cacheControl: '31536000' });
-    if (error) throw new ServiceUnavailableException(`Storage upload failed: ${error.message}`);
+    if (error) throw storeError('save the file', error.message);
     return path;
   }
 }

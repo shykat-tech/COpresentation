@@ -145,7 +145,7 @@ export default function Home() {
 
         {offline && (
           <p className="notice">
-            The API isn’t reachable, so this is the built-in sample deck. Start it with <code>npm run dev:api</code>.
+            Your decks can’t be reached right now, so this is the built-in sample deck. Reload the page in a moment.
           </p>
         )}
 

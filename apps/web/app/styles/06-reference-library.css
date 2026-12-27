@@ -694,3 +694,53 @@ textarea.field {
     transition: none;
   }
 }
+
+/* Why a screenshot failed, and what to do about it (reference drawer). */
+.shot-problem {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid rgb(var(--tint) / 0.12);
+  border-radius: 10px;
+  background: rgb(var(--tint) / 0.04);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.shot-problem svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--ui-danger);
+}
+.shot-problem strong {
+  font-weight: 600;
+}
+.shot-problem p {
+  margin: 3px 0 0;
+  color: var(--ui-muted);
+}
+.shot-problem b {
+  font-weight: 500;
+  color: var(--ui-fg);
+}
+/* values used before, one click to add (the work editor's "What we did") */
+.used-before {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: -4px;
+}
+.used-before .chip {
+  height: 28px;
+  max-width: 100%;
+  border: 1px solid rgb(var(--tint) / 0.12);
+  background: rgb(var(--tint) / 0.04);
+  color: var(--ui-soft);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.used-before .chip:hover {
+  border-color: var(--ui-focus);
+  color: var(--ui-fg);
+}

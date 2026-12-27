@@ -28,7 +28,6 @@ export default function LogosPage() {
       .catch((err) => setError((err as Error).message));
   }, []);
 
-  const industries = useMemo(() => [...new Set((logos ?? []).map((l) => l.industry).filter(Boolean))].sort(), [logos]);
   const shown = useMemo(() => {
     const term = q.trim().toLowerCase();
     return (logos ?? []).filter(
@@ -90,7 +89,6 @@ export default function LogosPage() {
         <LogoEditor
           key={open === 'new' ? 'new' : open.id}
           logo={open === 'new' ? null : open}
-          industries={industries}
           onSaved={(l) => {
             setLogos((list) => [...(list ?? []).filter((x) => x.id !== l.id), l].sort((a, b) => a.name.localeCompare(b.name)));
             setOpen(null);

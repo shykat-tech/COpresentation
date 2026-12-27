@@ -32,6 +32,7 @@ import { Public } from '../auth/auth.module';
 import { SupabaseService } from '../supabase/supabase.service';
 import { DecksModule } from '../decks/decks.module';
 import { DecksService } from '../decks/decks.service';
+import { storeError } from '../common/store-error';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -45,11 +46,11 @@ export class CollabDb {
     return this.supabase.configured;
   }
   get db() {
-    if (!this.supabase.configured) throw new ServiceUnavailableException('This needs Supabase (set SUPABASE_URL in apps/api/.env)');
+    if (!this.supabase.configured) throw new ServiceUnavailableException('This isn’t available: the server has no database. An admin needs to connect Supabase (SUPABASE_URL).');
     return this.supabase.db;
   }
   fail(what: string, message?: string): never {
-    throw new ServiceUnavailableException(`Could not ${what}: ${message || 'unknown error'}`);
+    throw storeError(what, message);
   }
 }
 
@@ -114,7 +115,7 @@ export class BrandKitsController {
   async list(): Promise<BrandKit[]> {
     if (!this.c.on) return [];
     const { data, error } = await this.c.db.from('brand_kits').select('*').order('updated_at', { ascending: false }).limit(300);
-    if (error) this.c.fail('list brand kits', error.message);
+    if (error) this.c.fail('load the brand kits', error.message);
     return (data as KitRow[]).map(toKit);
   }
 
@@ -453,9 +454,9 @@ export class StockController {
   }
 
   private async call(url: string) {
-    if (!this.key) throw new ServiceUnavailableException('Add UNSPLASH_ACCESS_KEY to apps/api/.env to search photos');
+    if (!this.key) throw new ServiceUnavailableException('Photo search isn’t set up yet. An admin needs to add the Unsplash key (UNSPLASH_ACCESS_KEY) on the server.');
     const res = await fetch(url, { headers: { Authorization: `Client-ID ${this.key}`, 'Accept-Version': 'v1' } });
-    if (!res.ok) throw new ServiceUnavailableException(`Unsplash answered ${res.status}`);
+    if (!res.ok) throw new ServiceUnavailableException(res.status === 403 || res.status === 429 ? 'Photo search has reached its limit for this hour. Try again later, or upload a picture.' : 'Photo search isn’t answering right now. Try again in a moment, or upload a picture.');
     return res.json() as Promise<unknown>;
   }
 

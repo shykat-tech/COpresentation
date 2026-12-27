@@ -3,41 +3,10 @@
 import { FormEvent, useState } from 'react';
 import { CircleAlert, ExternalLink, Loader2, Plus, Star } from 'lucide-react';
 import type { NewReferenceInput, ReferenceItem, ServiceLine } from '@pm-deck/shared';
-import type { ReferenceFacets } from '@/lib/api';
+import { refreshOptions } from '@/lib/options';
+import { OptionInput } from '@/components/OptionInput';
 
 export const SERVICE_LABEL: Record<ServiceLine, string> = { tech: 'Tech', design: 'Creative' };
-
-/** Suggested tags before the library has its own values. */
-export const STARTER = {
-  siteTypes: ['Corporate', 'E-commerce', 'Real estate', 'Portfolio', 'SaaS', 'Brand identity', 'Hospitality', 'Education', 'Healthcare', 'NGO'],
-  sections: ['Hero', 'About', 'Services', 'Product listing', 'Product detail', 'Case studies', 'Team', 'Careers', 'Contact', 'Footer', 'Navigation', 'Checkout'],
-  industries: ['Conglomerate', 'Real estate', 'Manufacturing', 'Fashion & retail', 'FMCG', 'Banking & finance', 'Telecom', 'Hospitality', 'Healthcare', 'Education', 'Tech', 'Development / NGO'],
-};
-
-export const merged = (own: string[] | undefined, starter: string[]) =>
-  [...new Map([...(own ?? []), ...starter].map((v) => [v.toLowerCase(), v])).values()];
-
-export function TagLists({ facets }: { facets: ReferenceFacets | null }) {
-  return (
-    <>
-      <datalist id="ref-site-types">
-        {merged(facets?.siteTypes, STARTER.siteTypes).map((v) => (
-          <option key={v} value={v} />
-        ))}
-      </datalist>
-      <datalist id="ref-sections">
-        {merged(facets?.sections, STARTER.sections).map((v) => (
-          <option key={v} value={v} />
-        ))}
-      </datalist>
-      <datalist id="ref-industries">
-        {merged(facets?.industries, STARTER.industries).map((v) => (
-          <option key={v} value={v} />
-        ))}
-      </datalist>
-    </>
-  );
-}
 
 export function Stars({
   value,
@@ -90,7 +59,7 @@ export function RefThumb({ item }: { item: ReferenceItem }) {
     return (
       <div className="ref-thumb is-failed" title={item.shotError}>
         <CircleAlert size={18} />
-        <span>Screenshot failed</span>
+        <span>Couldn’t take the screenshot</span>
       </div>
     );
   }
@@ -148,6 +117,7 @@ export function AddReferenceForm({
     setError(null);
     try {
       await onAdd({ ...form, url });
+      refreshOptions();
       setForm({ ...EMPTY, ...defaults });
     } catch (err) {
       setError((err as Error).message);
@@ -184,13 +154,12 @@ export function AddReferenceForm({
       <div className="lib-add-row">
         <label>
           Site type
-          <input className="field" list="ref-site-types" placeholder="Corporate" value={form.siteType} onChange={(e) => set({ siteType: e.target.value })} />
+          <OptionInput kind="siteType" placeholder="Corporate" value={form.siteType} onChange={(e) => set({ siteType: e.target.value })} />
         </label>
         <label>
           Section <em>optional</em>
-          <input
-            className="field"
-            list="ref-sections"
+          <OptionInput
+            kind="section"
             placeholder="AI picks one"
             value={form.section}
             onChange={(e) => set({ section: e.target.value })}
@@ -198,7 +167,7 @@ export function AddReferenceForm({
         </label>
         <label>
           Industry
-          <input className="field" list="ref-industries" placeholder="Real estate" value={form.industry} onChange={(e) => set({ industry: e.target.value })} />
+          <OptionInput kind="industry" placeholder="Real estate" value={form.industry} onChange={(e) => set({ industry: e.target.value })} />
         </label>
         <label>
           Service

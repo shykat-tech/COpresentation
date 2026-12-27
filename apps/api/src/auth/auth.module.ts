@@ -13,6 +13,7 @@ import {
   NotFoundException,
   Param,
   Patch,
+  ServiceUnavailableException,
   SetMetadata,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -58,6 +59,9 @@ const list = (v: string | undefined) =>
 /** Signed-in requests are checked again after this long, so role changes apply within a minute. */
 const CACHE_MS = 60_000;
 
+/** Supabase didn't answer. Not the person's fault: a 503, never a 401 (the web app signs people out on a 401). */
+const unavailable = () => new ServiceUnavailableException('Couldn’t check your sign-in just now. Try again in a moment.');
+
 /** Without Supabase (local JSON files) there is nobody to sign in: everyone is a local admin. */
 const LOCAL_USER: UserProfile = { id: 'local', email: '', name: 'Local', role: 'admin' };
 
@@ -65,6 +69,8 @@ const LOCAL_USER: UserProfile = { id: 'local', email: '', name: 'Local', role: '
 export class AuthService {
   private readonly log = new Logger('Auth');
   private cache = new Map<string, { user: UserProfile; until: number }>();
+  /** Checks under way, so a page's many requests at once ask Supabase only once. */
+  private checking = new Map<string, Promise<UserProfile>>();
 
   constructor(private readonly supabase: SupabaseService) {
     if (!supabase.configured) this.log.warn('Supabase is not configured: sign-in is off, everyone is a local admin.');
@@ -79,11 +85,29 @@ export class AuthService {
     if (!this.supabase.configured) return LOCAL_USER;
     const token = /^Bearer\s+(.+)$/i.exec(header ?? '')?.[1];
     if (!token) throw new UnauthorizedException('Sign in to continue.');
-    const now = Date.now();
     const hit = this.cache.get(token);
-    if (hit && hit.until > now) return hit.user;
+    if (hit && hit.until > Date.now()) return hit.user;
+    let check = this.checking.get(token);
+    if (!check) {
+      check = this.check(token).finally(() => this.checking.delete(token));
+      this.checking.set(token, check);
+    }
+    return check;
+  }
 
-    const { data, error } = await this.supabase.db.auth.getUser(token);
+  private async check(token: string): Promise<UserProfile> {
+    const ask = () => this.supabase.db.auth.getUser(token);
+    /** Only a clear "no" ends the session; no connection, a Supabase error or its rate limit doesn't. */
+    const noAnswer = (e: { status?: number } | null) => Boolean(e) && !(e!.status && e!.status >= 400 && e!.status < 500 && e!.status !== 429);
+    let { data, error } = await ask();
+    if (noAnswer(error)) {
+      await new Promise((r) => setTimeout(r, 400));
+      ({ data, error } = await ask());
+    }
+    if (noAnswer(error)) {
+      this.log.warn(`Supabase sign-in check failed: ${error!.message}`);
+      throw unavailable();
+    }
     if (error || !data.user) throw new UnauthorizedException('Your session has ended. Sign in again.');
     const email = (data.user.email ?? '').toLowerCase();
     const domains = this.domains;
@@ -92,7 +116,7 @@ export class AuthService {
     }
     const user = await this.profileFor(data.user, email);
     if (this.cache.size > 2000) this.cache.clear();
-    this.cache.set(token, { user, until: now + CACHE_MS });
+    this.cache.set(token, { user, until: Date.now() + CACHE_MS });
     return user;
   }
 
@@ -104,7 +128,10 @@ export class AuthService {
       typeof meta.avatar_url === 'string' ? meta.avatar_url : typeof meta.picture === 'string' ? meta.picture : null;
     const db = this.supabase.db;
     const found = await db.from('profiles').select('*').eq('id', u.id).maybeSingle<ProfileRow>();
-    if (found.error) throw new Error(`profiles: ${found.error.message}`);
+    if (found.error) {
+      this.log.warn(`profiles: ${found.error.message}`);
+      throw unavailable();
+    }
     if (found.data) {
       const row = found.data;
       const patch: Partial<ProfileRow> = { last_seen_at: new Date().toISOString() };

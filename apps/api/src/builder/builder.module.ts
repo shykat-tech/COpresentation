@@ -8,22 +8,27 @@ import { DecksModule } from '../decks/decks.module';
 import { DecksService } from '../decks/decks.service';
 import { AiService } from '../ai/ai.service';
 import { ReferencesModule } from '../references/references.module';
+import { OptionsService } from '../options/options.module';
 import { LogosModule } from '../logos/logos.module';
 import { BuilderService } from './builder.service';
 
 @Controller('builder')
 export class BuilderController {
-  constructor(private readonly builder: BuilderService) {}
+  constructor(
+    private readonly builder: BuilderService,
+    private readonly options: OptionsService,
+  ) {}
 
   /** Brand colour, logo and title from the client's website (a few seconds). */
   @Post('inspect')
   inspect(@Body() body: { website?: string }) {
-    if (typeof body?.website !== 'string' || !body.website.trim()) throw new BadRequestException('website is required');
+    if (typeof body?.website !== 'string' || !body.website.trim()) throw new BadRequestException('Add the client’s website first');
     return this.builder.inspect(body.website);
   }
 
   @Post('research')
-  research(@Body() body: { client: BuilderInput['client']; depth: ResearchDepth; context?: unknown }) {
+  research(@Body() body: { client: BuilderInput['client']; depth: ResearchDepth; context?: unknown }, @Actor() actor: ActorRef) {
+    void this.options.remember({ industry: body?.client?.industry }, actor);
     return this.builder.startResearch(body);
   }
 
@@ -31,7 +36,7 @@ export class BuilderController {
   @Post('files')
   readFile(@Req() req: Request, @Headers('x-file-name') name?: string) {
     const body = req.body as unknown;
-    if (!Buffer.isBuffer(body) || !body.length) throw new BadRequestException('Send the file as application/octet-stream');
+    if (!Buffer.isBuffer(body) || !body.length) throw new BadRequestException('That file couldn’t be read. Try another one.');
     let file = 'file';
     try {
       file = decodeURIComponent(name ?? '').slice(0, 200) || file;
@@ -43,6 +48,7 @@ export class BuilderController {
 
   @Post('generate')
   generate(@Body() body: { input: BuilderInput; research?: ClientResearch | null }, @Actor() actor: ActorRef) {
+    void this.options.remember({ industry: body?.input?.client?.industry }, actor);
     return this.builder.startGenerate(body, actor);
   }
 
@@ -80,7 +86,7 @@ export class TemplateAiController {
 
   @Post('ai')
   async create(@Body() body: { prompt?: unknown; from?: unknown; title?: unknown }, @Actor() actor: ActorRef) {
-    if (!this.ai.configured) throw new BadRequestException('Claude is not connected (ANTHROPIC_API_KEY)');
+    if (!this.ai.configured) throw new BadRequestException('AI features are off: the server isn’t connected to Claude. An admin needs to add the API key (ANTHROPIC_API_KEY).');
     const prompt = typeof body?.prompt === 'string' ? body.prompt : '';
     const from = typeof body?.from === 'string' && /^[a-z0-9-]{1,80}$/i.test(body.from) ? body.from : undefined;
     const design = await this.ai.templateDesign({ prompt });

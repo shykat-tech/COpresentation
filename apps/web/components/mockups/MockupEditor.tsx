@@ -162,7 +162,7 @@ export function MockupEditor({
       if (res.note) setAiNote(res.note);
     } catch (e) {
       setStatus('manual');
-      setError(`AI couldn’t look at this photo: ${(e as Error).message}`);
+      setError(`Claude couldn’t check this photo. ${(e as Error).message}`);
     } finally {
       setAiBusy(false);
     }

@@ -23,10 +23,10 @@ export class AssetsService {
   /** Upload a `data:image/...;base64,` (or short `data:video/...`) URL; returns its public URL. */
   async uploadDataUrl(dataUrl: string, folder = 'uploads'): Promise<string> {
     const m = /^data:([a-z0-9.+/-]+);base64,(.+)$/i.exec(dataUrl ?? '');
-    if (!m) throw new BadRequestException('Expected a base64 data URL');
+    if (!m) throw new BadRequestException('That file couldn’t be read. Try another one.');
     const type = m[1].toLowerCase();
     const ext = TYPES[type];
-    if (!ext) throw new BadRequestException(`Unsupported file type ${type}`);
+    if (!ext) throw new BadRequestException('That kind of file can’t be used here. Try a PNG, JPEG, WebP, SVG or GIF.');
     const bytes = Buffer.from(m[2], 'base64');
     if (bytes.length > MAX_BYTES) throw new BadRequestException('Image is larger than 20 MB');
     const safeFolder = FOLDERS.has(folder) ? folder : 'uploads';
@@ -41,7 +41,7 @@ export class AssetsController {
 
   @Post()
   async upload(@Body() body: { dataUrl?: string; folder?: string }) {
-    if (typeof body?.dataUrl !== 'string') throw new BadRequestException('dataUrl is required');
+    if (typeof body?.dataUrl !== 'string') throw new BadRequestException('That file couldn’t be read. Try another one.');
     return { url: await this.assets.uploadDataUrl(body.dataUrl, body.folder) };
   }
 }

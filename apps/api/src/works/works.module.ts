@@ -10,7 +10,6 @@ import {
   Param,
   Patch,
   Post,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import {
@@ -24,6 +23,8 @@ import {
 } from '@pm-deck/shared';
 import { Actor, type ActorRef } from '../common/actor';
 import { SupabaseService } from '../supabase/supabase.service';
+import { storeError } from '../common/store-error';
+import { OptionsService } from '../options/options.module';
 
 interface Row {
   id: string;
@@ -91,7 +92,10 @@ export function cleanWork(input: WorkInput): Partial<Row> {
 
 @Injectable()
 export class WorksService {
-  constructor(private readonly supabase: SupabaseService) {}
+  constructor(
+    private readonly supabase: SupabaseService,
+    private readonly options: OptionsService,
+  ) {}
 
   private get db() {
     return this.supabase.db;
@@ -118,7 +122,7 @@ export class WorksService {
   });
 
   private fail(what: string, message?: string): never {
-    throw new ServiceUnavailableException(`Could not ${what}: ${message || 'unknown error'}`);
+    throw storeError(what, message);
   }
 
   async list(): Promise<WorkItem[]> {
@@ -127,7 +131,7 @@ export class WorksService {
       .select('*')
       .order('updated_at', { ascending: false })
       .limit(500);
-    if (error) this.fail('list works', error.message);
+    if (error) this.fail('load the works', error.message);
     return (data as Row[]).map(this.toItem);
   }
 
@@ -148,10 +152,11 @@ export class WorksService {
       .select('*')
       .single();
     if (error) this.fail('save the work', error.message);
+    void this.options.remember({ industry: row.industry, service: row.services }, actor);
     return this.toItem(data as Row);
   }
 
-  async update(id: string, input: WorkInput): Promise<WorkItem> {
+  async update(id: string, input: WorkInput, actor: ActorRef): Promise<WorkItem> {
     if (!UUID.test(id)) throw new NotFoundException('Work not found');
     const row = cleanWork(input ?? {});
     if (row.name === '') throw new BadRequestException('Give the work a name');
@@ -163,6 +168,7 @@ export class WorksService {
       .maybeSingle();
     if (error) this.fail('save the work', error.message);
     if (!data) throw new NotFoundException('Work not found');
+    void this.options.remember({ industry: row.industry, service: row.services }, actor);
     return this.toItem(data as Row);
   }
 
@@ -194,8 +200,8 @@ export class WorksController {
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() body: WorkInput) {
-    return this.works.update(id, body);
+  update(@Param('id') id: string, @Body() body: WorkInput, @Actor() actor: ActorRef) {
+    return this.works.update(id, body, actor);
   }
 
   @Delete(':id')

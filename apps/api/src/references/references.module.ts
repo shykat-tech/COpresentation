@@ -38,8 +38,8 @@ export class ReferencesController {
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() body: ReferencePatch) {
-    return this.refs.update(id, body ?? {});
+  update(@Param('id') id: string, @Body() body: ReferencePatch, @Actor() actor: ActorRef) {
+    return this.refs.update(id, body ?? {}, actor);
   }
 
   @Put(':id/section')

@@ -11,11 +11,12 @@ import {
   Param,
   Patch,
   Post,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 import { LOGO_SCOPES, deckLogoIds, refreshLogoLinks, type Deck, type LogoInput, type LogoItem, type LogoScope } from '@pm-deck/shared';
 import { Actor, type ActorRef } from '../common/actor';
 import { SupabaseService } from '../supabase/supabase.service';
+import { storeError } from '../common/store-error';
+import { OptionsService } from '../options/options.module';
 
 interface Row {
   id: string;
@@ -62,7 +63,10 @@ export function cleanLogo(input: LogoInput): Partial<Row> {
 @Injectable()
 export class LogosService {
   private readonly log = new Logger('Logos');
-  constructor(private readonly supabase: SupabaseService) {}
+  constructor(
+    private readonly supabase: SupabaseService,
+    private readonly options: OptionsService,
+  ) {}
 
   private get db() {
     return this.supabase.db;
@@ -84,12 +88,12 @@ export class LogosService {
   });
 
   private fail(what: string, message?: string): never {
-    throw new ServiceUnavailableException(`Could not ${what}: ${message || 'unknown error'}`);
+    throw storeError(what, message);
   }
 
   async list(): Promise<LogoItem[]> {
     const { data, error } = await this.db.from('logos').select('*').order('name').limit(2000);
-    if (error) this.fail('list logos', error.message);
+    if (error) this.fail('load the logos', error.message);
     return (data as Row[]).map(this.toItem);
   }
 
@@ -103,10 +107,11 @@ export class LogosService {
       .select('*')
       .single();
     if (error) this.fail('save the logo', error.message);
+    void this.options.remember({ industry: row.industry }, actor);
     return this.toItem(data as Row);
   }
 
-  async update(id: string, input: LogoInput): Promise<LogoItem> {
+  async update(id: string, input: LogoInput, actor: ActorRef): Promise<LogoItem> {
     if (!UUID.test(id)) throw new NotFoundException('Logo not found');
     const row = cleanLogo(input ?? {});
     if (row.name === '') throw new BadRequestException('Give the logo a client name');
@@ -118,6 +123,7 @@ export class LogosService {
       .maybeSingle();
     if (error) this.fail('save the logo', error.message);
     if (!data) throw new NotFoundException('Logo not found');
+    void this.options.remember({ industry: row.industry }, actor);
     return this.toItem(data as Row);
   }
 
@@ -162,8 +168,8 @@ export class LogosController {
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() body: LogoInput) {
-    return this.logos.update(id, body);
+  update(@Param('id') id: string, @Body() body: LogoInput, @Actor() actor: ActorRef) {
+    return this.logos.update(id, body, actor);
   }
 
   @Delete(':id')

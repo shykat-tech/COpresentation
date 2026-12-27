@@ -5,6 +5,7 @@ import * as path from 'path';
 import { unzipSync } from 'fflate';
 import type { UploadedSite } from '@pm-deck/shared';
 import { ASSET_BUCKET, SupabaseService } from '../supabase/supabase.service';
+import { storeError } from '../common/store-error';
 
 /** Largest upload (the zip or the .html), bytes. nginx allows 30 MB a request. */
 export const MAX_UPLOAD = 28 * 1024 * 1024;
@@ -152,7 +153,7 @@ export class SitesService {
       const { error } = await this.supabase.db.storage
         .from(ASSET_BUCKET)
         .upload(`sites/${id}/${file}`, body, { contentType: typeOf(file), upsert: true, cacheControl: '3600' });
-      if (error) throw new BadRequestException(`Storage upload failed: ${error.message}`);
+      if (error) throw storeError('save the design', error.message);
       return;
     }
     const dest = path.join(SITES_DIR, id, ...file.split('/'));

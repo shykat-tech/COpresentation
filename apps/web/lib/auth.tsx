@@ -63,7 +63,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
       if (status === 401 || status === 403) {
         await sb?.auth.signOut();
         setStatus({ kind: 'signed-out', message: status === 403 ? msg : undefined });
-      } else setStatus({ kind: 'offline' });
+      } else {
+        // Supabase says "signed in" again each time the tab is opened: if the server can't be reached just then,
+        // what is on screen (an open deck) stays. Only the first load has nothing to show.
+        setStatus((s) => (s.kind === 'ready' ? s : { kind: 'offline' }));
+      }
     }
   }, []);
 
@@ -81,6 +85,18 @@ export function AuthGate({ children }: { children: ReactNode }) {
       window.removeEventListener(SESSION_ENDED, ended);
     };
   }, [load]);
+
+  // No connection yet: keep trying, and at once when the browser is back online.
+  const waiting = status.kind === 'offline';
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setInterval(load, 5000);
+    window.addEventListener('online', load);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener('online', load);
+    };
+  }, [waiting, load]);
 
   const signOut = useCallback(async () => {
     await getSupabase()?.auth.signOut();
@@ -100,10 +116,16 @@ export function AuthGate({ children }: { children: ReactNode }) {
       <div className="login">
         <div className="login-card">
           <CodesignMark size={28} className="brand-mark" />
-          <h1>Can’t reach the API</h1>
+          <h1>Reconnecting…</h1>
           <p>
-            Start it with <code>npm run dev:api</code>, then try again.
+            COpresentation can’t be reached right now. It may be updating, or your connection dropped. This page
+            opens by itself as soon as it’s back.
           </p>
+          {process.env.NODE_ENV === 'development' && (
+            <p className="fine">
+              Working locally? Start the API with <code>npm run dev:api</code>.
+            </p>
+          )}
           <button type="button" className="login-btn" onClick={load}>
             Try again
           </button>

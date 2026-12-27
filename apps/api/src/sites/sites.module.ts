@@ -41,7 +41,7 @@ export class SitesController {
   @Post()
   upload(@Req() req: Request, @Headers('x-file-name') name?: string) {
     const body = req.body as unknown;
-    if (!Buffer.isBuffer(body)) throw new BadRequestException('Send the file as application/octet-stream');
+    if (!Buffer.isBuffer(body)) throw new BadRequestException('That file couldn’t be read. Try another one.');
     let file = 'design.zip';
     try {
       file = decodeURIComponent(name ?? '') || file;

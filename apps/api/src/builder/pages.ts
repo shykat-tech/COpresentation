@@ -120,7 +120,6 @@ Every demo shows something different. "brief" is "" unless rebuilding. Don't inv
       },
     },
     effort: 'medium',
-    maxTokens: 6000,
   });
   const plan = new Map<string, DemoPlan>();
   let rebuilds = 0;
