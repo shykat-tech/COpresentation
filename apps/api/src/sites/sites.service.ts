@@ -64,6 +64,40 @@ export function cleanPath(raw: string): string | null {
   return p;
 }
 
+/** The zip's files by clean path; a single folder at the top (my-site/…) is taken off. */
+export function unzipFiles(bytes: Buffer): Map<string, Uint8Array> {
+  let count = 0;
+  let total = 0;
+  let out: Record<string, Uint8Array>;
+  try {
+    out = unzipSync(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length), {
+      filter: (f) => {
+        if (!cleanPath(f.name)) return false;
+        count++;
+        total += f.originalSize;
+        if (count > MAX_FILES) throw new BadRequestException(`The zip has more than ${MAX_FILES} files`);
+        if (total > MAX_TOTAL) throw new BadRequestException('The zip is larger than 120 MB unpacked');
+        return true;
+      },
+    });
+  } catch (err) {
+    if (err instanceof BadRequestException) throw err;
+    throw new BadRequestException('That zip couldn’t be opened. It may be damaged: zip the files again and try once more.');
+  }
+  const files = new Map<string, Uint8Array>();
+  for (const [raw, data] of Object.entries(out)) {
+    const p = cleanPath(raw);
+    if (p) files.set(p, data);
+  }
+  if (!files.size) throw new BadRequestException('The zip is empty');
+  const tops = new Set([...files.keys()].map((f) => (f.includes('/') ? f.split('/')[0] : '')));
+  if (tops.size === 1 && !tops.has('')) {
+    const top = [...tops][0] + '/';
+    return new Map([...files.entries()].map(([f, d]) => [f.slice(top.length), d]));
+  }
+  return files;
+}
+
 /**
  * HTML designs uploaded for a deck (a zip of a static site, or one .html file). Files go to Storage under
  * `sites/<id>/` (or data/sites without Supabase) and are served back by `GET /api/sites/<id>/<path>` with a
@@ -84,7 +118,7 @@ export class SitesService {
     const isZip = bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
 
     let files: Map<string, Uint8Array>;
-    if (isZip) files = this.unzip(bytes);
+    if (isZip) files = unzipFiles(bytes);
     else if (/\.html?$/i.test(name) || /^\s*(<!doctype|<html|<head|<body|<)/i.test(bytes.subarray(0, 200).toString('utf8'))) {
       files = new Map([['index.html', bytes]]);
     } else {
@@ -112,40 +146,6 @@ export class SitesService {
     }
     this.log.log(`Uploaded design ${id}: ${list.length} files, ${(total / 1024 / 1024).toFixed(1)} MB`);
     return { id, entry, name, files: list.length, bytes: total };
-  }
-
-  /** The zip's files by clean path; a single folder at the top (my-site/…) is taken off. */
-  private unzip(bytes: Buffer): Map<string, Uint8Array> {
-    let count = 0;
-    let total = 0;
-    let out: Record<string, Uint8Array>;
-    try {
-      out = unzipSync(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length), {
-        filter: (f) => {
-          if (!cleanPath(f.name)) return false;
-          count++;
-          total += f.originalSize;
-          if (count > MAX_FILES) throw new BadRequestException(`The zip has more than ${MAX_FILES} files`);
-          if (total > MAX_TOTAL) throw new BadRequestException('The zip is larger than 120 MB unpacked');
-          return true;
-        },
-      });
-    } catch (err) {
-      if (err instanceof BadRequestException) throw err;
-      throw new BadRequestException('That zip could not be opened');
-    }
-    const files = new Map<string, Uint8Array>();
-    for (const [raw, data] of Object.entries(out)) {
-      const p = cleanPath(raw);
-      if (p) files.set(p, data);
-    }
-    if (!files.size) throw new BadRequestException('The zip is empty');
-    const tops = new Set([...files.keys()].map((f) => (f.includes('/') ? f.split('/')[0] : '')));
-    if (tops.size === 1 && !tops.has('')) {
-      const top = [...tops][0] + '/';
-      return new Map([...files.entries()].map(([f, d]) => [f.slice(top.length), d]));
-    }
-    return files;
   }
 
   private async put(id: string, file: string, body: Buffer) {

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Plus, Search, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { deckSummary, sampleDeck, type ActivityItem, type DeckSummary } from '@pm-deck/shared';
@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { deleteLater, useKept } from '@/lib/deleteLater';
 import { SideNav } from '@/components/app/SideNav';
 import { DeckCard } from '@/components/app/DeckCard';
+import { ImportDeck } from '@/components/app/ImportDeck';
 import { useAuth } from '@/lib/auth';
 import { ActivityLine, fmtDate } from '@/components/app/ActivityLine';
 import { confirmDialog } from '@/lib/dialog';
@@ -105,6 +106,12 @@ export default function Home() {
       .catch(() => setActivity([]));
   }, []);
 
+  /** An import finished while the list was open. */
+  const reload = useCallback(() => {
+    api.listDecks().then(setDecks).catch(() => undefined);
+    api.activity(1).then(setActivity).catch(() => undefined);
+  }, []);
+
   const isMine = (d: DeckSummary) => !!d.createdById && d.createdById === me.id;
   const mineCount = (decks ?? []).filter(isMine).length;
 
@@ -137,9 +144,12 @@ export default function Home() {
             <p>Every deck made here or from a PM’s Claude shows up in this list.</p>
           </div>
           {canEdit && (
-            <Link href="/decks/new" className="primary-btn page-cta">
-              <Plus size={15} /> New deck
-            </Link>
+            <div className="page-head-acts">
+              {!offline && <ImportDeck onImported={reload} />}
+              <Link href="/decks/new" className="primary-btn page-cta">
+                <Plus size={15} /> New deck
+              </Link>
+            </div>
           )}
         </header>
 
@@ -273,7 +283,7 @@ export default function Home() {
                 )}
               </>
             ) : (
-              <p>No decks yet.{canEdit && ' Start one with “New deck”.'}</p>
+              <p>No decks yet.{canEdit && ' Start one with “New deck”, or bring one in with “Import”.'}</p>
             )}
           </div>
         )}

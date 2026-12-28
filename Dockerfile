@@ -42,9 +42,10 @@ COPY apps/web/package.json apps/web/
 COPY apps/api/package.json apps/api/
 COPY packages/shared/package.json packages/shared/
 # Scripts off (the root postinstall needs TypeScript, a dev dependency); then the two packages whose own
-# install scripts matter run theirs.
+# install scripts matter run theirs. pdfjs-dist runs inside Chromium only: its canvas for Node (35 MB) stays out.
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
  && npm rebuild esbuild sharp \
+ && rm -rf node_modules/@napi-rs/canvas* \
  && npm cache clean --force
 
 # ---- 3. the image that runs ----

@@ -35,6 +35,13 @@ export function ActivityLine({ a }: { a: ActivityItem }) {
           </>
         );
       }
+      if (a.meta.from === 'import') {
+        return (
+          <>
+            <Import size={15} /> <strong>{a.actor}</strong> imported a deck for {deckLink}
+          </>
+        );
+      }
       return a.meta.via === 'mcp' ? (
         <>
           <Bot size={15} /> <strong>{a.actor}</strong> generated a deck for {deckLink} via Claude

@@ -99,12 +99,14 @@ export interface JobStep {
 
 export interface BuildJob {
   id: string;
-  kind: 'research' | 'generate' | 'regenerate';
+  kind: 'research' | 'generate' | 'regenerate' | 'import';
   status: 'running' | 'done' | 'failed';
   steps: JobStep[];
   error?: string;
   research?: ClientResearch;
   deckId?: string;
+  /** Import: what came in differently from the original, for the PM. */
+  notes?: string[];
   startedAt: string;
 }
 

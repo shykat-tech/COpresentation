@@ -16,6 +16,8 @@ async function bootstrap() {
   app.use('/api/sites', raw({ type: 'application/octet-stream', limit: '28mb' }));
   // Files from the client on the wizard's Brief step (BuilderController.readFile).
   app.use('/api/builder/files', raw({ type: 'application/octet-stream', limit: '21mb' }));
+  // Finished decks to import: .html, .zip or .pdf (ImportController).
+  app.use('/api/imports', raw({ type: 'application/octet-stream', limit: '28mb' }));
   app.enableCors({ origin: (process.env.WEB_ORIGIN ?? 'http://localhost:3000').split(',') });
   app.setGlobalPrefix('api');
   // Claude API failures (no credits, bad key, overloaded…) answer in plain words, not "Internal server error".

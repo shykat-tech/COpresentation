@@ -93,7 +93,7 @@ e-commerce), with **design services** as optional add-ons.
   - `components/controls.tsx` — Switch, CheckCard, Slider (shared UI controls).
   - `app/page.tsx` — Decks dashboard: cards show each deck's real cover slide (`DeckCard` → `Thumb`, rendered when
     near the screen; cover edge to edge on a glass card, client logo + name · industry, the project = the title after
-    "Client · " in two lines, footer who · when + Claude tag: `46-deck-cards.css`; `GET /decks` returns `DeckSummary` with theme, settings and the first visible slide), All / Mine
+    "Client · " in two lines, footer who · when + Claude tag: `46-deck-cards.css`; `GET /decks` returns `DeckSummary` with theme, settings and the first visible slide), Import, All / Mine
     (by `createdById`), search, sort (remembered in the browser). App pages (side nav + `.page`) are styled in globals.css "APP PAGES · CLEAN" (layout: sticky one-screen
     side nav, content centred ≤ 1440px) and "APP PAGES · GLASS" (the look: `.app::before` / `.login::before` = a
     fixed blurred color field `--app-ambient`; side nav, cards, panels = glass `--app-glass` + `--glass-sheen`,
@@ -102,7 +102,7 @@ e-commerce), with **design services** as optional add-ons.
     labels as `title` tooltips) · ≤ 760px the nav is a top bar (links scroll in one row). Grids use
     `minmax(0, 1fr)` so content never pushes a page sideways.
   - Styling: `app/globals.css` is only an index of `@import`s; the rules live in `app/styles/NN-name.css`, one file per
-    section (58 files, e.g. `27-editor-clean-pro.css`, `43-slides-phones.css`), imported in order. "globals.css
+    section (60 files, e.g. `27-editor-clean-pro.css`, `43-slides-phones.css`), imported in order. "globals.css
     'SECTION'" below = the file of that section. Order matters: later files override earlier ones (the editor-look files
     oldest → newest), so restyle in the newest file that styles a thing. A new section = a new numbered file, added to
     the index in its place; never put rules back in globals.css. Slide sizes use container units (cqw/cqh).
@@ -116,7 +116,8 @@ e-commerce), with **design services** as optional add-ons.
   Storage bucket `assets`), `references` (library CRUD, Playwright screenshots, section pick + crop with sharp),
   `activity` (dashboard feed), `works` (works library CRUD), `collab` (brand kits, comments, share links + view stats, Unsplash proxy; needs
   Supabase, answers 503 otherwise), `ai` (Claude: edit-element, edit-slide, pickSection, `json()` structured outputs,
-  `research()` with web search), `builder` (deck builder: site inspect, research jobs, generate jobs), `settings`.
+  `research()` with web search), `builder` (deck builder: site inspect, research jobs, generate jobs), `import` (HTML / PDF / zip → a deck), `jobs`
+  (`JobsService`: long work in memory, polled at `/builder/jobs/:id`), `settings`.
 - `supabase/migrations` — SQL, applied in order by `npm run db:migrate` (needs `SUPABASE_DB_URL`). Newer Supabase
   projects don't auto-grant table access: every new table needs an explicit `grant ... to service_role`.
 - `packages/shared` — deck schema (`deck.ts`), helpers (`utils.ts`: getAt/setAt, visibleSlides,
@@ -252,7 +253,7 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
 - **Brand colors**: `deck.theme.brand` {primary, secondary?, neutral?} (Brand tab); `deckPalette(deck)` (shared utils) = those +
   the brand kit's colors, the swatches of every color picker. The Brand tab's logo stage previews the logo as uploaded / on a
   dark / on a light slide (preview only).
-- **Fonts**: `packages/shared/src/fonts.ts` = the font library (`FONTS`, 19 bundled @fontsource fonts (Archivo with its width axis, `wdth.css`), imported in
+- **Fonts**: `packages/shared/src/fonts.ts` = the font library (`FONTS`, 20 bundled @fontsource fonts (Archivo with its width axis, `wdth.css`), imported in
   `app/layout.tsx`; nothing loads from a font CDN). `TextStyle.font` = 'display' | 'body' (the deck's heading / text
   font) or a library id; `deck.theme.fonts` {display, body} sets `--font-display` / `--font-ui` on each slide
   (`fontVars` in theme.ts). `FontSelect` (controls.tsx) draws each option in its own font. Fonts tab → Pairings (`FONT_PAIRS` in ControlPanel) sets both at once. The client export inlines
@@ -479,6 +480,17 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   **Skins**: `deck.theme.skin` (`SKINS` in `skins.ts`) adds `skin-<id>` to slides that aren't fixed (`51-skin-graphite.css`,
   `52-skin-line.css`), so house slides added to such a deck match. Two classes at most: a PM's style wins.
   Thumbnails (`Thumb.tsx`) are drawn when near the screen; pass `eager` where all must be there (print, presenter view).
+- **Import a deck** (Decks page → Import: `components/app/ImportDeck.tsx` keeps the job, `ImportDialog.tsx`, CSS `60-import.css`; `POST /api/imports`,
+  raw bytes + `X-File-Name`, ≤ 28 MB; `apps/api/src/import`): .html, .pdf, or a .zip of HTML pages | PDFs | pictures becomes a deck of **fixed
+  pages** (`Slide.fixed`, free elements). Every file is untrusted: it is opened only in Chromium through `ScreenshotService.workshop()`
+  (its own made-up origin `OWN`, public hosts only, no WebSockets). `import.service.ts` = what is in the file, steps, notes for the PM; `raw.ts` = the shape both
+  readers give (`RawPage`, px of a 1440 × 810 `VIEW`). HTML: `html-page.ts` runs in the page (finds the slides: toggled, scrolled, by keys, or a long
+  page cut up; lifts out texts, shapes, tables; the rest becomes pictures), `html-reader.ts` drives it. PDF: `pdf-page.ts` runs PDF.js in Chromium and
+  reads the page's drawing commands, `pdf-reader.ts` drives it; upright pages are cut into slides. Both put the page together again
+  and compare it with the original: too different → `flat` (one picture behind the texts). Functions given to `page.evaluate` must be self-contained
+  (tsc turns `import()` into a helper that isn't there). Then `fit-page.ts` / `to-deck.ts`: our closest font (`fonts.ts` `ourFont`), sized so lines break as they did;
+  `facts.ts`: Claude names title, client, industry and slide types (without Claude: from the headings). Slides a deck's own keys pass over come in switched
+  off. Our own "Download for client" file comes back whole (`takeBack`). Words that are part of a picture stay a picture: a note says so.
 - **Schema changes**: update `packages/shared`, add a migration step in `normalizeDeck`, keep old decks loading.
 - **Dialogs & errors**: every modal / sheet (`.modal` + `.modal-head` / `.modal-body` / `.scene-code-foot`, `.app-dialog`, shortcuts,
   find, version history `.drawer`, library `.picker`, palette) takes its look from globals.css "DIALOGS · CLEAN PRO" (the last
@@ -576,6 +588,7 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
 - ✅ Slide types, templates library (`/templates`, new deck / switch / save as template), apply design to similar slides.
 - ✅ Interactive HTML element; the starter templates' live slides; logo library; AI-built templates + Restyle with AI;
   built-in widgets (pricing calculator, stepper, compare toggle, option switcher); AI-made HTML widgets.
+- ✅ Import a deck from HTML, PDF or a zip (Decks page → Import).
 - ⏭ Next: logos beyond pictures (the cover's client lockup from the library), more built-in widgets.
 - Later: MCP server so PMs can
   generate decks from their own Claude (decks appear on the dashboard as "<PM> generated a deck

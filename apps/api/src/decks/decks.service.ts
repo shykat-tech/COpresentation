@@ -137,7 +137,7 @@ export class DecksService {
   }
 
   /** Save a brand-new deck (deck builder, duplicate). Fails if the id is taken. */
-  async create(deck: Deck, actor: ActorRef, from: 'builder' | 'duplicate'): Promise<Deck> {
+  async create(deck: Deck, actor: ActorRef, from: 'builder' | 'duplicate' | 'import'): Promise<Deck> {
     if (!validId(deck.id)) throw new BadRequestException('That deck link isn’t right. Open the deck from the Decks page.');
     await this.ensureSeed();
     if (await this.store.get(deck.id)) throw new BadRequestException(`Deck ${deck.id} already exists`);

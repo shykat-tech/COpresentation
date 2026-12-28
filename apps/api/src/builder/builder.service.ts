@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import {
   BudgetSuggestion,
@@ -41,6 +41,7 @@ import { PageRead, ScreenshotService } from '../references/screenshot.service';
 import { FillRules, mergeView, toView } from './fill';
 import type { ActorRef } from '../common/actor';
 import { plainError } from '../ai/claude-errors';
+import { JobsService } from '../jobs/jobs.module';
 import { briefSource } from './brief-files';
 import { fillPageReferences, hasDemo, isRewritable, isWritten, joinPages, pageDeck, planDemos, writePage, type DemoPlan } from './pages';
 
@@ -179,13 +180,11 @@ interface Draft {
   pages: Slide[];
 }
 
-const JOB_TTL_MS = 2 * 60 * 60 * 1000;
 const PARALLEL_SLIDES = 4;
 
 @Injectable()
 export class BuilderService {
   private readonly log = new Logger('Builder');
-  private readonly jobs = new Map<string, BuildJob>();
 
   constructor(
     private readonly ai: AiService,
@@ -193,53 +192,8 @@ export class BuilderService {
     private readonly decks: DecksService,
     private readonly refs: ReferencesService,
     private readonly logos: LogosService,
+    private readonly jobs: JobsService,
   ) {}
-
-  // ---------- jobs ----------
-
-  getJob(id: string): BuildJob {
-    const job = this.jobs.get(id);
-    if (!job) throw new NotFoundException('This job is not running any more. Start it again.');
-    return job;
-  }
-
-  private startJob(kind: BuildJob['kind'], steps: Omit<JobStep, 'status'>[], run: (job: BuildJob) => Promise<void>) {
-    const now = Date.now();
-    for (const [id, j] of this.jobs) if (now - Date.parse(j.startedAt) > JOB_TTL_MS) this.jobs.delete(id);
-    const job: BuildJob = {
-      id: randomUUID(),
-      kind,
-      status: 'running',
-      steps: steps.map((s) => ({ ...s, status: 'waiting' })),
-      startedAt: new Date().toISOString(),
-    };
-    this.jobs.set(job.id, job);
-    run(job)
-      .then(() => {
-        job.status = 'done';
-      })
-      .catch((err: Error) => {
-        this.log.warn(`${kind} job failed: ${err.message}`);
-        job.status = 'failed';
-        job.error = plainError(err, 'Something went wrong while making the deck. Try again.');
-        for (const s of job.steps) if (s.status === 'running') s.status = 'failed';
-      });
-    return job;
-  }
-
-  private async step<T>(job: BuildJob, key: string, fn: () => Promise<T>): Promise<T> {
-    const s = job.steps.find((x) => x.key === key)!;
-    s.status = 'running';
-    try {
-      const out = await fn();
-      if (s.status === 'running') s.status = 'done';
-      return out;
-    } catch (err) {
-      s.status = 'failed';
-      s.detail = plainError(err, 'Something went wrong here');
-      throw err;
-    }
-  }
 
   private requireAi() {
     if (!this.ai.configured) {
@@ -272,10 +226,10 @@ export class BuilderService {
         : []),
       { key: 'summary', label: 'Writing the research summary' },
     ];
-    return this.startJob('research', steps, async (job) => {
+    return this.jobs.start('research', steps, async (job) => {
       let pages: PageRead[] = [];
       if (client.website) {
-        pages = await this.step(job, 'site', () => this.readSite(client.website!));
+        pages = await this.jobs.step(job, 'site', () => this.readSite(client.website!));
       } else {
         job.steps[0].status = 'skipped';
       }
@@ -286,7 +240,7 @@ export class BuilderService {
       let notes = '';
       let sources: ClientResearch['sources'] = pages.map((p) => ({ title: p.title || p.url, url: p.url }));
       if (DEPTH[depth].searches) {
-        const out = await this.step(job, 'search', () =>
+        const out = await this.jobs.step(job, 'search', () =>
           this.ai.research({
             system: `${VOICE}
 You research a prospective client so a project manager can pitch them a website, app or design project.
@@ -307,7 +261,7 @@ Write plain research notes. Only state what your sources support; say when somet
         sources = dedupeSources([...sources, ...out.sources]);
       }
 
-      const research = await this.step(job, 'summary', () =>
+      const research = await this.jobs.step(job, 'summary', () =>
         this.ai.json<Omit<ClientResearch, 'depth' | 'sources' | 'createdAt'>>({
           system: `${VOICE}
 Turn the material below into a structured research summary for the PM. Be factual and specific; leave a list empty rather than guess.
@@ -510,7 +464,7 @@ Use the brief first, then the research. Don't invent facts about the client. Nev
     const { deck, specs, pages } = draft;
     const slides = new Map(deck.slides.map((s) => [s.id, s]));
     const demos = pages.some(hasDemo)
-      ? await this.step(job, 'demos', () => planDemos(this.ai, pages, `${context}\n\n${strategyText}`)).catch(() => {
+      ? await this.jobs.step(job, 'demos', () => planDemos(this.ai, pages, `${context}\n\n${strategyText}`)).catch(() => {
           const s = job.steps.find((x) => x.key === 'demos')!;
           s.detail = 'The template’s demos are used with new words';
           return new Map<string, DemoPlan>();
@@ -529,7 +483,7 @@ Use the brief first, then the research. Don't invent facts about the client. Nev
       })),
     ];
     await runLimited(jobs, PARALLEL_SLIDES, ({ id, run }) =>
-      this.step(job, id, async () => {
+      this.jobs.step(job, id, async () => {
         try {
           slides.set(id, await run());
         } catch (err) {
@@ -544,7 +498,7 @@ Use the brief first, then the research. Don't invent facts about the client. Nev
     joinPages(deck.slides, slides);
     if (jobs.length && jobs.every((j) => slides.get(j.id)?.hidden)) throw new BadRequestException('Claude could not write any slide. Try again in a moment.');
 
-    await this.step(job, 'refs', async () => {
+    await this.jobs.step(job, 'refs', async () => {
       // A library that can't be reached costs the references, never the written deck.
       const picked = new Map<ServiceLine, ReferenceItem[]>();
       const pick = async (service: ServiceLine) => {
@@ -599,14 +553,14 @@ Use the brief first, then the research. Don't invent facts about the client. Nev
       { key: 'save', label: 'Saving the deck' },
     ];
 
-    return this.startJob('generate', steps, async (job) => {
+    return this.jobs.start('generate', steps, async (job) => {
       const context = buildContext(input, research);
-      const strategy = await this.step(job, 'strategy', () => this.planPitch(context));
+      const strategy = await this.jobs.step(job, 'strategy', () => this.planPitch(context));
       const strategyText = `## Pitch plan\n${JSON.stringify(strategy, null, 2)}`;
 
       // No template: Claude designs the look for this client, while the slides are written.
       const design: Promise<TemplateDesign | null> = aiDesign
-        ? this.step(job, 'design', () => this.ai.templateDesign({ prompt: designPrompt(input, strategy, research) })).catch(() => {
+        ? this.jobs.step(job, 'design', () => this.ai.templateDesign({ prompt: designPrompt(input, strategy, research) })).catch(() => {
             const s = job.steps.find((x) => x.key === 'design')!;
             s.detail = `The house look is used instead: ${s.detail ?? 'the design failed'}`;
             return null;
@@ -615,7 +569,7 @@ Use the brief first, then the research. Don't invent facts about the client. Nev
 
       const slides = await this.writeDraft(job, draft, input, context, strategyText);
 
-      const deck = await this.step(job, 'save', async () => {
+      const deck = await this.jobs.step(job, 'save', async () => {
         let next: Deck = {
           ...draft.deck,
           title: strategy.title?.trim() || `${input.client.name} · ${strategy.projectType || 'Proposal'}`,
@@ -687,14 +641,14 @@ Use the brief first, then the research. Don't invent facts about the client. Nev
       { key: 'save', label: 'Saving the deck' },
     ];
 
-    return this.startJob('regenerate', steps, async (job) => {
+    return this.jobs.start('regenerate', steps, async (job) => {
       job.deckId = deckId;
-      await this.step(job, 'version', () => this.decks.saveVersion(deckId, 'Before generating again', actor));
+      await this.jobs.step(job, 'version', () => this.decks.saveVersion(deckId, 'Before generating again', actor));
 
       const written = new Map<string, Slide>();
       if (specs.length || pages.length) {
         const context = buildContext(input, deck.research);
-        const strategy = await this.step(job, 'strategy', () => this.planPitch(context, wishes));
+        const strategy = await this.jobs.step(job, 'strategy', () => this.planPitch(context, wishes));
         const strategyText = `## Pitch plan\n${JSON.stringify(strategy, null, 2)}`;
         const brief = { voice: VOICE, context: `${context}\n\n${strategyText}`, client: input.client.name, again: wishes };
         const jobs = [
@@ -705,7 +659,7 @@ Use the brief first, then the research. Don't invent facts about the client. Nev
           ...pages.map((p) => ({ id: p.id, run: async () => (await writePage(this.ai, deck, p, brief)).slide })),
         ];
         await runLimited(jobs, PARALLEL_SLIDES, ({ id, run }) =>
-          this.step(job, id, async () => {
+          this.jobs.step(job, id, async () => {
             try {
               written.set(id, await run());
             } catch (err) {
@@ -728,8 +682,8 @@ Use the brief first, then the research. Don't invent facts about the client. Nev
           return w ? { ...s, content: w.content, ...(s.fixed && !s.notes && w.notes ? { notes: w.notes } : {}) } : s;
         }),
       };
-      if (look) next = await this.step(job, 'look', async () => applyRegenLook(next, prefs));
-      await this.step(job, 'save', () => this.decks.save(deckId, next, actor, admin));
+      if (look) next = await this.jobs.step(job, 'look', async () => applyRegenLook(next, prefs));
+      await this.jobs.step(job, 'save', () => this.decks.save(deckId, next, actor, admin));
     });
   }
 
@@ -750,13 +704,13 @@ Use the brief first, then the research. Don't invent facts about the client. Nev
       .map((s) => `### ${s.label}\n${slideText(s.content)}`)
       .join('\n\n')
       .slice(0, 24000);
-    return this.startJob('regenerate', steps, async (job) => {
+    return this.jobs.start('regenerate', steps, async (job) => {
       job.deckId = deck.id;
-      await this.step(job, 'version', () => this.decks.saveVersion(deck.id, `Before writing it in “${tpl.title}”`.slice(0, 80), actor));
+      await this.jobs.step(job, 'version', () => this.decks.saveVersion(deck.id, `Before writing it in “${tpl.title}”`.slice(0, 80), actor));
       const context = `${buildContext(input, deck.research)}\n\n## The deck so far (same client: keep its facts, recommendation and wording where it fits)\n${now}`;
-      const strategy = await this.step(job, 'strategy', () => this.planPitch(context, wishes || 'Keep the pitch the deck makes now.'));
+      const strategy = await this.jobs.step(job, 'strategy', () => this.planPitch(context, wishes || 'Keep the pitch the deck makes now.'));
       const slides = await this.writeDraft(job, draft, input, context, `## Pitch plan\n${JSON.stringify(strategy, null, 2)}`, wishes || undefined);
-      await this.step(job, 'save', async () => {
+      await this.jobs.step(job, 'save', async () => {
         const latest = await this.decks.get(deck.id);
         const next = await this.dress({ ...latest, theme: draft.deck.theme, templateId: tpl.id, slides }, draft.tpl, input);
         return this.decks.save(deck.id, next, actor, admin);

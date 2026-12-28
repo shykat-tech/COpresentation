@@ -239,6 +239,14 @@ export const api = {
   pageStill: (body: { url?: string; site?: UploadedSite; width: number; height: number; settle?: number }) =>
     request<{ url: string }>('/sites/still', { method: 'POST', body: JSON.stringify(body) }),
 
+  /** A deck made elsewhere (.html, .pdf, or a .zip): a job that makes it a deck of ours (`job.deckId`). */
+  importDeck: (file: File) =>
+    request<BuildJob>('/imports', {
+      method: 'POST',
+      body: file,
+      headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) },
+    }),
+
   suggestBudget: (deckId: string, opts: { dayRate?: number; note?: string } = {}) =>
     request<BudgetSuggestion>('/builder/budget', { method: 'POST', body: JSON.stringify({ deckId, ...opts }) }),
   inspectSite: (website: string) =>

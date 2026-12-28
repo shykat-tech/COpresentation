@@ -20,6 +20,11 @@ const FOLDERS = new Set(['uploads', 'decks']);
 export class AssetsService {
   constructor(private readonly supabase: SupabaseService) {}
 
+  /** Pictures are kept as files (without Supabase they stay inside the deck). */
+  get stores() {
+    return this.supabase.configured;
+  }
+
   /** Upload a `data:image/...;base64,` (or short `data:video/...`) URL; returns its public URL. */
   async uploadDataUrl(dataUrl: string, folder = 'uploads'): Promise<string> {
     const m = /^data:([a-z0-9.+/-]+);base64,(.+)$/i.exec(dataUrl ?? '');
@@ -30,7 +35,13 @@ export class AssetsService {
     const bytes = Buffer.from(m[2], 'base64');
     if (bytes.length > MAX_BYTES) throw new BadRequestException('Image is larger than 20 MB');
     const safeFolder = FOLDERS.has(folder) ? folder : 'uploads';
-    const path = await this.supabase.upload(`${safeFolder}/${randomUUID()}.${ext}`, bytes, type);
+    return this.uploadBytes(bytes, type, safeFolder);
+  }
+
+  /** A picture made here (deck import): its public URL, or the picture itself as a data URL without Storage. */
+  async uploadBytes(bytes: Buffer, type: string, folder = 'decks'): Promise<string> {
+    if (!this.supabase.configured) return `data:${type};base64,${bytes.toString('base64')}`;
+    const path = await this.supabase.upload(`${folder}/${randomUUID()}.${TYPES[type]}`, bytes, type);
     return this.supabase.publicUrl(path)!;
   }
 }

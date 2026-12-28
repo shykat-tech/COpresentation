@@ -10,6 +10,7 @@ import { AiService } from '../ai/ai.service';
 import { ReferencesModule } from '../references/references.module';
 import { OptionsService } from '../options/options.module';
 import { LogosModule } from '../logos/logos.module';
+import { JobsModule, JobsService } from '../jobs/jobs.module';
 import { BuilderService } from './builder.service';
 
 @Controller('builder')
@@ -17,6 +18,7 @@ export class BuilderController {
   constructor(
     private readonly builder: BuilderService,
     private readonly options: OptionsService,
+    private readonly jobs: JobsService,
   ) {}
 
   /** Brand colour, logo and title from the client's website (a few seconds). */
@@ -72,7 +74,7 @@ export class BuilderController {
 
   @Get('jobs/:id')
   job(@Param('id') id: string) {
-    return this.builder.getJob(id);
+    return this.jobs.get(id);
   }
 }
 
@@ -96,7 +98,7 @@ export class TemplateAiController {
 }
 
 @Module({
-  imports: [AiModule, DecksModule, ReferencesModule, LogosModule],
+  imports: [AiModule, DecksModule, ReferencesModule, LogosModule, JobsModule],
   controllers: [BuilderController, TemplateAiController],
   providers: [BuilderService],
 })

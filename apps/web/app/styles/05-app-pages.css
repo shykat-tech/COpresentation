@@ -149,7 +149,7 @@
   background: radial-gradient(80% 90% at 10% 0%, rgba(47, 107, 255, 0.45), transparent 60%),
     radial-gradient(70% 70% at 100% 100%, rgba(140, 140, 160, 0.25), transparent 60%), #0b0b0d;
 }
-.deck-thumb span {
+.deck-thumb > span {
   font-family: var(--font-display);
   font-weight: 200;
   font-size: 30px;

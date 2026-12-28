@@ -948,7 +948,7 @@ export interface ActivityItem {
   verb: ActivityVerb;
   targetType: 'deck' | 'reference';
   targetId: string;
-  meta: { title?: string; client?: string; via?: 'web' | 'mcp'; siteName?: string; from?: 'builder' | 'duplicate' };
+  meta: { title?: string; client?: string; via?: 'web' | 'mcp'; siteName?: string; from?: 'builder' | 'duplicate' | 'import' };
   createdAt: string;
 }
 

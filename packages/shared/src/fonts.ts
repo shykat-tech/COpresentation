@@ -15,6 +15,7 @@ export interface FontDef {
 
 export const FONTS: FontDef[] = [
   { id: 'poppins', label: 'Poppins', family: "'Poppins', system-ui, sans-serif", group: 'Sans' },
+  { id: 'inter', label: 'Inter', family: "'Inter Variable', system-ui, sans-serif", group: 'Sans' },
   { id: 'inter-tight', label: 'Inter Tight', family: "'Inter Tight Variable', system-ui, sans-serif", group: 'Sans' },
   { id: 'dm-sans', label: 'DM Sans', family: "'DM Sans Variable', system-ui, sans-serif", group: 'Sans' },
   { id: 'manrope', label: 'Manrope', family: "'Manrope Variable', system-ui, sans-serif", group: 'Sans' },

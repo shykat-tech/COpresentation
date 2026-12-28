@@ -1,0 +1,98 @@
+/* =========================================================================
+   IMPORT: the Decks page's Import button and its dialog (components/app/ImportDeck.tsx, ImportDialog.tsx).
+   ========================================================================= */
+.app .page-cta.is-quiet {
+  border: 1px solid var(--ui-line-strong);
+  background: transparent;
+  color: var(--ui-fg);
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.app .page-cta.is-quiet:hover {
+  background: rgb(var(--tint) / 0.06);
+}
+.modal.import-deck {
+  width: min(520px, 100%);
+}
+.import-deck .modal-body {
+  display: grid;
+  gap: 14px;
+}
+.import-drop {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 34px 20px;
+  border: 1px dashed var(--ui-line-strong);
+  border-radius: 10px;
+  background: rgb(var(--tint) / 0.03);
+  color: var(--ui-muted);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.import-drop:hover {
+  background: rgb(var(--tint) / 0.06);
+}
+.import-drop.is-over {
+  border-color: var(--ui-primary);
+  background: color-mix(in srgb, var(--ui-primary) 10%, transparent);
+}
+.import-drop:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 2px;
+}
+.import-drop b {
+  margin-top: 8px;
+  color: var(--ui-fg);
+  font-size: 14px;
+  font-weight: 500;
+}
+.import-drop span {
+  font-size: 12.5px;
+}
+.import-tips,
+.import-notes ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0 0 0 16px;
+  color: var(--ui-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.import-sending {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ui-fg);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.import-hint {
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: 12.5px;
+}
+.import-notes {
+  padding: 12px 14px;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+}
+.import-notes h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 500;
+}

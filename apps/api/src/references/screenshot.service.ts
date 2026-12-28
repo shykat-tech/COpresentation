@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, Logger, OnModuleDestroy, ServiceUnavai
 import { promises as dns } from 'dns';
 import { isIP } from 'net';
 import sharp from 'sharp';
-import type { Browser, BrowserServer, Page } from 'playwright';
+import type { Browser, BrowserContext, BrowserServer, Page } from 'playwright';
 import type { PageSection } from '@pm-deck/shared';
 import { guardMemory } from './memory-guard';
 
@@ -202,14 +202,14 @@ export class ScreenshotService implements OnModuleDestroy {
    * Run `job` when it is its turn. When the page crashes the browser (or comes out blank), a new one tries again;
    * the last try is without 3D graphics, which take the most memory. `attempt` (0, 1, 2) lets the job ask for less.
    */
-  private take<T>(host: string, tries: number, job: (browser: Browser, attempt: number) => Promise<T>): Promise<T> {
+  private take<T>(host: string, tries: number, job: (browser: Browser, attempt: number) => Promise<T>, limit = TRY_MS): Promise<T> {
     const run = async (): Promise<T> => {
       if (this.idle) clearTimeout(this.idle);
       try {
         for (let attempt = 0; ; attempt++) {
           let timer: NodeJS.Timeout | undefined;
           const late = new Promise<never>((_, no) => {
-            timer = setTimeout(() => no(new Error('The page took too long')), TRY_MS);
+            timer = setTimeout(() => no(new Error('The page took too long')), limit);
           });
           const unguard = guardMemory(() => {
             this.log.warn(`${host}: nearly out of memory, stopping the browser`);
@@ -428,6 +428,55 @@ export class ScreenshotService implements OnModuleDestroy {
         await context.close().catch(() => undefined);
       }
     });
+  }
+
+  /**
+   * A private page for reading a file (deck import): everything under `own` is answered by `serve`, other addresses only
+   * when they are public, no live connections. `fn` may be run again after a crash (`attempt`), so it keeps its progress.
+   */
+  workshop<T>(
+    label: string,
+    opts: { own: string; serve: (file: string) => Promise<{ body: Buffer; type: string } | null>; viewport: { width: number; height: number }; scale: number; limit: number },
+    fn: (context: BrowserContext, attempt: number) => Promise<T>,
+  ): Promise<T> {
+    return this.take(
+      label,
+      3,
+      async (browser, attempt) => {
+        const context = await browser.newContext({ viewport: opts.viewport, deviceScaleFactor: opts.scale, reducedMotion: 'reduce', serviceWorkers: 'block' });
+        const checked = new Map<string, Promise<boolean>>();
+        const allowed = (u: string) => {
+          const host = new URL(u).host;
+          if (!checked.has(host)) checked.set(host, assertPublicUrl(u).then(() => true, () => false));
+          return checked.get(host)!;
+        };
+        try {
+          await context.routeWebSocket(/.*/, (ws) => ws.close());
+          await context.route('**/*', async (route) => {
+            const u = route.request().url();
+            if (u.startsWith(opts.own)) {
+              let file = u.slice(opts.own.length).split(/[?#]/)[0];
+              try {
+                file = decodeURIComponent(file);
+              } catch {
+                /* a stray %: as it is */
+              }
+              const f = await opts.serve(file).catch(() => null);
+              return route
+                .fulfill(f ? { status: 200, body: f.body, contentType: f.type, headers: { 'access-control-allow-origin': '*' } } : { status: 404, body: '' })
+                .catch(() => undefined);
+            }
+            if (/^(data|blob):/.test(u)) return route.continue().catch(() => undefined);
+            if (!/^https?:/.test(u) || !(await allowed(u))) return route.abort('blockedbyclient').catch(() => undefined);
+            return route.continue().catch(() => undefined);
+          });
+          return await fn(context, attempt);
+        } finally {
+          await context.close().catch(() => undefined);
+        }
+      },
+      opts.limit,
+    );
   }
 
   /** Read a page for research: visible text, description, brand colour, logo and an "about" link. */
