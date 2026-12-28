@@ -239,9 +239,10 @@ export const api = {
   pageStill: (body: { url?: string; site?: UploadedSite; width: number; height: number; settle?: number }) =>
     request<{ url: string }>('/sites/still', { method: 'POST', body: JSON.stringify(body) }),
 
-  /** A deck made elsewhere (.html, .pdf, or a .zip): a job that makes it a deck of ours (`job.deckId`). */
-  importDeck: (file: File) =>
-    request<BuildJob>('/imports', {
+  /** A deck made elsewhere (.html, .pdf, or a .zip): a job that makes it a deck of ours (`job.deckId`), or with `save`
+   *  off only reads it (`job.deck`), to replace the open deck with. */
+  importDeck: (file: File, save = true) =>
+    request<BuildJob>(save ? '/imports' : '/imports?save=no', {
       method: 'POST',
       body: file,
       headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) },

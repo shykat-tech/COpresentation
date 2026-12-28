@@ -8,10 +8,11 @@ import type { ActorRef } from '../common/actor';
 import { DecksService, newDeckId } from '../decks/decks.service';
 import { JobsService } from '../jobs/jobs.module';
 import { ScreenshotService } from '../references/screenshot.service';
-import { typeOf, unzipFiles } from '../sites/sites.service';
+import { SitesService, typeOf, unzipFiles } from '../sites/sites.service';
 import { readFacts, titleOf } from './facts';
 import { ourFont } from './fonts';
 import { MAX_PAGES, readHtml } from './html-reader';
+import { withRuntime } from './live-page';
 import { readPdf } from './pdf-reader';
 import { flatColor, meanColor, pack } from './pictures';
 import { VIEW, type Progress, type RawPage } from './raw';
@@ -36,17 +37,19 @@ export class ImportService {
     private readonly assets: AssetsService,
     private readonly decks: DecksService,
     private readonly jobs: JobsService,
+    private readonly sites: SitesService,
   ) {}
 
-  start(bytes: Buffer, name: string, actor: ActorRef): BuildJob {
+  /** `save` off: the deck is only read; it comes back on the job (`job.deck`) for the editor to take. */
+  start(bytes: Buffer, name: string, actor: ActorRef, save = true): BuildJob {
     const own = ownDeck(bytes);
-    if (own) return this.takeBack(own, name, actor);
+    if (own) return this.takeBack(own, name, actor, save);
     const sources = this.sourcesOf(bytes, name);
     const steps = [
       { key: 'read', label: 'Read the pages' },
       { key: 'fit', label: 'Make every text editable' },
       { key: 'facts', label: 'Work out what each slide is about' },
-      { key: 'save', label: 'Save the deck' },
+      { key: 'save', label: save ? 'Save the deck' : 'Put the new deck together' },
     ];
     return this.jobs.start('import', steps, async (job) => {
       const step = (key: string) => job.steps.find((s) => s.key === key)!;
@@ -68,12 +71,24 @@ export class ImportService {
           if (!kept.has(key)) kept.set(key, this.assets.uploadBytes(picture, 'image/webp'));
           return kept.get(key)!;
         };
-        const deck = await toDeck(pages, fitted, facts, keep);
-        const saved = await this.decks.create({ ...deck, id: newDeckId(facts.client), createdBy: actor.name }, actor, 'import');
-        job.deckId = saved.id;
+        const deck = await toDeck(pages, fitted, facts, keep, await this.storeFile(sources, pages, name));
+        await this.finish(job, { ...deck, id: newDeckId(facts.client), createdBy: actor.name }, actor, save);
       });
       job.notes = notesOn(pages, sources.some((s) => s.kind === 'pdf'));
     });
+  }
+
+  /** Its working parts run in the file itself: it is stored once, whole, with the script that shows one part. */
+  private async storeFile(sources: Source[], pages: RawPage[], name: string) {
+    const source = sources.find((s) => s.kind === 'html');
+    if (source?.kind !== 'html' || !pages.some((p) => p.items.some((i) => i.kind === 'live'))) return undefined;
+    const files = new Map([...source.files].map(([f, b]) => [f, /\.html?$/i.test(f) ? Buffer.from(withRuntime(Buffer.from(b).toString('utf8'))) : b] as const));
+    return { id: (await this.sites.store(files)).id, name };
+  }
+
+  private async finish(job: BuildJob, deck: Deck, actor: ActorRef, save: boolean) {
+    if (save) job.deckId = (await this.decks.create(deck, actor, 'import')).id;
+    else job.deck = normalizeDeck(deck);
   }
 
   /** What is in the file, in the order it is shown. */
@@ -131,7 +146,7 @@ export class ImportService {
   }
 
   /** A deck downloaded from here ("Download for client"): it carries itself, so it comes back whole. */
-  private takeBack(own: Deck, name: string, actor: ActorRef): BuildJob {
+  private takeBack(own: Deck, name: string, actor: ActorRef, save: boolean): BuildJob {
     return this.jobs.start('import', [{ key: 'save', label: 'Bring the deck back' }], async (job) => {
       await this.jobs.step(job, 'save', async () => {
         const kept = new Map<string, Promise<string>>();
@@ -147,14 +162,15 @@ export class ImportService {
         if (this.assets.stores) await walk(own);
         const deck = normalizeDeck({
           ...own,
-          id: newDeckId(own.client.name),
+          // Read only: its own id tells the editor whether the file is the open deck itself.
+          id: save ? newDeckId(own.client.name) : own.id,
           title: own.title || titleOf(name),
           createdBy: actor.name,
           createdById: actor.id ?? undefined,
           createdVia: 'web',
           updatedAt: new Date().toISOString(),
         });
-        job.deckId = (await this.decks.create(deck, actor, 'import')).id;
+        await this.finish(job, deck, actor, save);
       });
       job.notes = ['This deck was downloaded from COpresentation, so it came back with everything in it. Speaker notes and hidden slides were never part of the file.'];
     });
@@ -203,7 +219,7 @@ function wordless(pages: RawPage[]): number {
   const often = new Map<string, number>();
   for (const w of words) for (const t of w) often.set(t, (often.get(t) ?? 0) + 1);
   const repeated = (t: string) => !t || (t !== 'table' && often.get(t)! > 2 && often.get(t)! > pages.length * 0.3);
-  return pages.filter((p, i) => (p.backdrop || p.items.some((x) => x.kind === 'picture')) && [...words[i]].every(repeated)).length;
+  return pages.filter((p, i) => !p.items.some((x) => x.kind === 'live') && (p.backdrop || p.items.some((x) => x.kind === 'picture')) && [...words[i]].every(repeated)).length;
 }
 
 /** What the PM should know: what is different from the file. */
@@ -214,10 +230,12 @@ function notesOn(pages: RawPage[], pdf: boolean): string[] {
   const live = pages.filter((p) => p.live).length;
   const fonts = new Set(pages.flatMap((p) => p.items.flatMap((i) => (i.kind === 'text' && !ourFont(i.style.family).same ? [i.style.family.split(',')[0].replace(/['"]/g, '').trim()] : []))));
   const mute = wordless(pages);
+  const working = pages.filter((p) => p.items.some((i) => i.kind === 'live')).length;
   if (pages.length >= MAX_PAGES) out.push(`An import stops at ${MAX_PAGES} slides. If the file has more, split it and import the rest as a second deck.`);
   if (mute) out.push(`${mute === pages.length && mute > 1 ? 'The slides have no' : mute === 1 ? '1 slide has no' : `${mute} slides have no`} text you can edit. Words you see there are part of a picture in the file.${pdf ? ' If you have the deck as HTML, import that instead.' : ''}`);
   if (flat) out.push(`${count(flat)}: the artwork came in as one picture behind the texts, because its parts couldn’t be told apart.`);
-  if (live) out.push(`${count(live)} had moving or clickable parts. They came in as still pictures.`);
+  if (working) out.push(`${count(working)} ${working === 1 ? 'has' : 'have'} parts that work like in the file. They run when you present; double-click one in the editor to try it.`);
+  if (live) out.push(`${count(live)} had moving or clickable parts we couldn’t bring over. They came in as still pictures.`);
   const named = [...fonts].filter((f) => f && !/^(system-ui|sans-serif|serif|-apple-system|ui-)/i.test(f)).slice(0, 4);
   const hidden = pages.filter((p) => p.hidden).length;
   if (hidden) out.push(`${count(hidden)} the file itself never shows ${hidden === 1 ? 'is' : 'are'} in the deck too, switched off.`);

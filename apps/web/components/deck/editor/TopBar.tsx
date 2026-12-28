@@ -5,6 +5,7 @@ import { Fragment, useState, type ReactNode } from 'react';
 import {
   ArrowLeft,
   Download,
+  FileUp,
   FileText,
   History,
   Keyboard,
@@ -27,7 +28,7 @@ import { DeckTitle } from './DeckTitle';
 /**
  * The editor's one bar, flat over the canvas column: back, title (rename in place), save state, review, people here ·
  * the canvas tools in the middle (`toolSlot`: EditBar puts Insert, layers, rulers, undo / redo there) · search,
- * comments, "⋯" (everything used now and then: generate again, history, downloads, presenter view, find, shortcuts,
+ * comments, "⋯" (everything used now and then: generate again, replace the deck, history, downloads, presenter view, find, shortcuts,
  * appearance), Share and Present. The slide panel has its own toggle.
  */
 export function TopBar({
@@ -52,6 +53,7 @@ export function TopBar({
   onKeys,
   onShare,
   onRegenerate,
+  onReplaceDeck,
   toolSlot,
 }: {
   deck: Deck;
@@ -77,6 +79,8 @@ export function TopBar({
   onShare: () => void;
   /** Generate the deck again with new preferences (editors only). */
   onRegenerate: () => void;
+  /** Put a new design (HTML, PDF, zip) in this deck's place (editors only). */
+  onReplaceDeck: () => void;
   /** Where the canvas tools go (a portal from EditBar). */
   toolSlot: (el: HTMLElement | null) => void;
 }) {
@@ -92,7 +96,7 @@ export function TopBar({
   const groups: Entry[][] = [
     canEdit
       ? [
-          ...(tpl ? [] : [['Generate again…', <RefreshCw key="i" size={15} />, onRegenerate] as Entry]),
+          ...(tpl ? [] : [['Generate again…', <RefreshCw key="i" size={15} />, onRegenerate] as Entry, ['Replace the deck…', <FileUp key="i" size={15} />, onReplaceDeck, 'HTML, PDF, ZIP'] as Entry]),
           ['Version history', <History key="i" size={15} />, onHistory],
         ]
       : [],
@@ -152,7 +156,7 @@ export function TopBar({
             onClick={() => setMoreOpen((o) => !o)}
             aria-expanded={moreOpen}
             aria-haspopup="menu"
-            title="More: generate again, history, download, presenter view, find, appearance"
+            title="More: generate again, replace the deck, history, download, presenter view, find, appearance"
             aria-label="More"
           >
             {exporting ? <Loader2 size={17} className="spin" /> : <MoreHorizontal size={18} />}

@@ -2,9 +2,12 @@ import { createHash } from 'crypto';
 import type { BrowserContext, Page } from 'playwright';
 import { Logger, ServiceUnavailableException, UnprocessableEntityException } from '@nestjs/common';
 import type { ScreenshotService } from '../references/screenshot.service';
+import type { LiveShow } from '@pm-deck/shared';
 import { installReader } from './html-page';
+import { recordParts, withRuntime } from './live-page';
+import { BENCH, BENCH_HTML, Bench, type FoundPart } from './live-reader';
 import { difference, flatColor, meanColor, pack, stack } from './pictures';
-import { SHOT_SCALE, VIEW, type Progress, type RawItem, type RawPage, type RawPicture } from './raw';
+import { SHOT_SCALE, VIEW, type Progress, type RawItem, type RawLive, type RawPage, type RawPicture } from './raw';
 
 type Serve = (file: string) => Promise<{ body: Buffer; type: string } | null>;
 type Mode = 'toggle' | 'scroll' | 'keys' | 'long';
@@ -25,6 +28,12 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Reads an HTML file (or a small site) page by page. `entry` is served by `serve` under a private address. */
 export async function readHtml(shots: ScreenshotService, name: string, entry: string, serve: Serve, progress: Progress): Promise<{ pages: RawPage[]; deck: boolean }> {
   const pages: RawPage[] = [];
+  /** The file as it will be stored for its working parts: with the script that shows one of them. */
+  const file: Serve = async (f) => {
+    if (f === BENCH) return { body: Buffer.from(BENCH_HTML), type: 'text/html; charset=utf-8' };
+    const hit = await serve(f);
+    return hit && /^text\/html/.test(hit.type) ? { ...hit, body: Buffer.from(withRuntime(hit.body.toString('utf8'))) } : hit;
+  };
   let total = 0;
   let deck = false;
   let finished = false;
@@ -33,10 +42,12 @@ export async function readHtml(shots: ScreenshotService, name: string, entry: st
   while (!finished) {
     await shots.workshop(
       name,
-      { own: OWN, serve, viewport: VIEW, scale: SHOT_SCALE, limit: SHARE_MS + 75_000 },
+      { own: OWN, serve: file, viewport: VIEW, scale: SHOT_SCALE, limit: SHARE_MS + 75_000 },
       async (context, attempt) => {
         if (attempt) heavy.add(pages.length);
         const until = Date.now() + SHARE_MS;
+        await context.addInitScript(recordParts);
+        const bench = new Bench(context, OWN, entry);
         const { page, mode, count, cuts } = await open(context, entry, total);
         total = Math.min(MAX_PAGES, count || MAX_PAGES);
         deck = mode !== 'long';
@@ -52,7 +63,7 @@ export async function readHtml(shots: ScreenshotService, name: string, entry: st
           } else if (cuts) await page.evaluate((i) => window.__co.go(i), -1);
           else hidden = !(await show(page, mode, i, seen));
           progress(i, count || i + 1);
-          const read = await readPage(context, page, cuts?.[i], heavy.has(i));
+          const read = await readPage(context, page, cuts?.[i], heavy.has(i), mode === 'keys' && count !== 1 ? null : { bench, entry });
           // Slides the deck itself leaves out come along switched off.
           pages.push(hidden ? { ...read, hidden } : read);
           progress(i + 1, count || i + 1);
@@ -159,7 +170,7 @@ async function calm(page: Page) {
   }
 }
 
-async function readPage(context: BrowserContext, page: Page, cut: { top: number; bottom: number } | undefined, simple: boolean): Promise<RawPage> {
+async function readPage(context: BrowserContext, page: Page, cut: { top: number; bottom: number } | undefined, simple: boolean, live: { bench: Bench; entry: string } | null): Promise<RawPage> {
   let range: { top: number; bottom: number } | undefined;
   await page.evaluate(() => window.__co.iso(null));
   if (cut) range = await page.evaluate((c) => window.__co.lookAt(c), cut);
@@ -170,7 +181,15 @@ async function readPage(context: BrowserContext, page: Page, cut: { top: number;
   await page.evaluate(() => window.__co.settle());
   if (!cut) await page.evaluate(() => window.__co.count() && window.__co.frame());
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  const read = (await page.evaluate((r) => window.__co.collect(r), range)) as { items: RawItem[]; live: boolean; label: string; notes: string };
+  type Read = { items: RawItem[]; live: boolean; label: string; notes: string };
+  // Sliders, canvases, tabs…: what works in the file goes on working on the slide.
+  const useful = !!live && !simple && ((await page.evaluate((r) => window.__co.useful(r), range)) as boolean);
+  const show = useful ? ((await page.evaluate(() => window.__co.how())) as Omit<LiveShow, 'targets'>) : null;
+  const found = show ? await live!.bench.find(show, range).catch((err: Error) => (log.debug(`parts not tried: ${err.message}`), null)) : null;
+  await live?.bench.rest();
+  let parts = found ?? [];
+  const collect = () => page.evaluate(([r, p]) => window.__co.collect(r, p), [range, parts.map((x) => x.targets)] as const) as Promise<Read>;
+  let read = await collect();
 
   const full = { x: 0, y: 0, ...VIEW };
   /** `sketch` = page size, for comparing; else sharp, with what lies behind it left out. */
@@ -181,15 +200,27 @@ async function readPage(context: BrowserContext, page: Page, cut: { top: number;
       ? page.screenshot({ ...common, type: 'jpeg', quality: 95, scale: 'css' })
       : page.screenshot({ ...common, type: 'png', omitBackground: !!how.see });
   };
-  const base = { ...(read.label ? { label: read.label } : {}), ...(read.notes ? { notes: read.notes } : {}), ...(read.live ? { live: true } : {}) };
+  if (parts.length) {
+    const dark = (await page.evaluate(() => window.__co.dark())) as boolean;
+    const kept = await working(read.items, parts, show!, live!, dark, shoot);
+    // A part that doesn't come up by itself is read like everything else.
+    if (kept.length < parts.length) {
+      parts = kept;
+      read = await collect();
+    }
+    if (parts.length) read.items = await withParts(read.items, parts, show!, live!.entry, dark, shoot);
+  }
+  const lost = found ? parts.length < found.length : read.live;
+  const base = { ...(read.label ? { label: read.label } : {}), ...(read.notes ? { notes: read.notes } : {}), ...(lost ? { live: true } : {}) };
 
   // What lies behind the slide, then everything on it but the texts: the measure for what is put together below.
   const behind = await shoot('behind', { sketch: true });
   const wanted = await shoot('flat', { sketch: true });
+  const still = parts.length ? await shoot('still', { sketch: true }) : wanted;
   const flatten = async (): Promise<RawPage> => {
-    const items = read.items.filter((i) => i.kind === 'text' || i.kind === 'table');
-    const one = await flatColor(wanted);
-    return { ...base, surface: one ?? (await meanColor(wanted)), ...(one ? {} : { backdrop: (await pack(await shoot('flat')))! }), items, flat: !one };
+    const items = read.items.filter((i) => i.kind === 'text' || i.kind === 'table' || i.kind === 'live');
+    const one = await flatColor(still);
+    return { ...base, surface: one ?? (await meanColor(still)), ...(one ? {} : { backdrop: (await pack(await shoot(parts.length ? 'still' : 'flat')))! }), items, flat: !one };
   };
   const pictures = read.items.filter((i): i is RawPicture => i.kind === 'picture');
   const small = pictures.filter((p) => p.box.w * p.box.h < VIEW.width * VIEW.height * 0.35);
@@ -235,6 +266,62 @@ async function readPage(context: BrowserContext, page: Page, cut: { top: number;
   return done(page, out);
 }
 
+type Shoot = (what: unknown, how?: { clip?: { x: number; y: number; width: number; height: number }; see?: boolean }) => Promise<Buffer>;
+
+/** px around a working part. */
+const PART_ROOM = 16;
+
+/** The pictures that make up one working part, as one see-through picture and the place it takes. */
+async function partPicture(items: RawItem[], n: number, shoot: Shoot): Promise<{ box: RawPicture['box']; bytes: Buffer } | null> {
+  const own = items.filter((i): i is RawPicture => i.kind === 'picture' && i.live === n);
+  if (!own.length) return null;
+  // With some room around it: used, its texts may grow a line, its buttons a shadow.
+  const x = Math.max(0, Math.floor(Math.min(...own.map((i) => i.box.x)) - PART_ROOM));
+  const y = Math.max(0, Math.floor(Math.min(...own.map((i) => i.box.y)) - PART_ROOM));
+  const right = Math.min(VIEW.width, Math.ceil(Math.max(...own.map((i) => i.box.x + i.box.w)) + PART_ROOM));
+  const bottom = Math.min(VIEW.height, Math.ceil(Math.max(...own.map((i) => i.box.y + i.box.h)) + PART_ROOM));
+  const box = { x, y, w: right - x, h: bottom - y };
+  const layers: { input: Buffer; left: number; top: number }[] = [];
+  for (const i of own)
+    layers.push({
+      input: await shoot(i.shot, { clip: { x: i.box.x, y: i.box.y, width: i.box.w, height: i.box.h }, see: true }),
+      left: Math.round((i.box.x - x) * SHOT_SCALE),
+      top: Math.round((i.box.y - y) * SHOT_SCALE),
+    });
+  return { box, bytes: await stack({ width: Math.round(box.w * SHOT_SCALE), height: Math.round(box.h * SHOT_SCALE) }, '#00000000', layers) };
+}
+
+/** The parts that look right in a frame of their own. */
+async function working(items: RawItem[], parts: FoundPart[], show: Omit<LiveShow, 'targets'>, live: { bench: Bench }, dark: boolean, shoot: Shoot): Promise<FoundPart[]> {
+  const list: (FoundPart & { box: RawPicture['box']; bytes: Buffer })[] = [];
+  for (const [n, p] of parts.entries()) {
+    const picture = await partPicture(items, n, shoot);
+    if (picture) list.push({ ...p, ...picture });
+  }
+  const ok = await live.bench.check(show, list, dark).catch((err: Error) => (log.debug(`parts not checked: ${err.message}`), [] as boolean[]));
+  await live.bench.rest();
+  return parts.filter((p) => list.some((x, i) => ok[i] && x.targets === p.targets));
+}
+
+/** Each part as one item, where the topmost of its pictures was. */
+async function withParts(items: RawItem[], parts: FoundPart[], show: Omit<LiveShow, 'targets'>, entry: string, dark: boolean, shoot: Shoot): Promise<RawItem[]> {
+  let out = items;
+  for (const [n, p] of parts.entries()) {
+    const picture = await partPicture(items, n, shoot);
+    const mine = (i: RawItem) => i.kind === 'picture' && i.live === n;
+    const last = out.map(mine).lastIndexOf(true);
+    const bytes = picture && (await pack(picture.bytes));
+    if (!picture || !bytes) continue;
+    const item: RawLive = { kind: 'live', name: p.name || (p.media ? 'Animation' : 'Interactive'), box: picture.box, bytes, entry, show: { ...show, targets: p.targets }, ...(dark ? { dark } : {}) };
+    // Texts in the empty places of its box lie above it, else they couldn't be clicked.
+    const b = item.box;
+    const over = (i: RawItem, k: number) => k < last && (i.kind === 'text' || i.kind === 'table') && i.box.x < b.x + b.w && i.box.x + i.box.w > b.x && i.box.y < b.y + b.h && i.box.y + i.box.h > b.y;
+    const texts = out.filter(over);
+    out = out.flatMap((i, k) => (k === last ? [item, ...texts] : mine(i) || over(i, k) ? [] : [i]));
+  }
+  return out;
+}
+
 type Ground = { surface: string; backdrop?: Buffer };
 /** Slides of a deck often share their background: it is put together once. */
 const grounds = new Map<string, Ground>();
@@ -267,7 +354,7 @@ async function compose(context: BrowserContext, page: RawPage): Promise<Buffer> 
   try {
     const el = (i: RawItem) => {
       const at = `position:absolute;left:${i.box.x}px;top:${i.box.y}px;width:${i.box.w}px;height:${i.box.h}px;opacity:${i.opacity ?? 1};box-sizing:border-box;`;
-      if (i.kind === 'picture' && i.bytes) return `<img src="${url(i.bytes)}" style="${at}">`;
+      if ((i.kind === 'picture' || i.kind === 'live') && i.bytes) return `<img src="${url(i.bytes)}" style="${at}">`;
       if (i.kind === 'shape') {
         const r = i.shape === 'circle' ? '50%' : i.shape === 'pill' ? '9999px' : `${i.radius ?? 0}px`;
         return `<div style="${at}background:${i.fill || 'none'};border-radius:${r};${i.stroke ? `box-shadow:inset 0 0 0 ${i.strokeW ?? 1}px ${i.stroke}` : ''}"></div>`;

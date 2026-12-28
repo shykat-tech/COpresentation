@@ -11,6 +11,7 @@ export function editorSearchItems({
   downloadPdf,
   history,
   regenerate,
+  replaceDeck,
   addSlide,
   duplicateSlide,
   find,
@@ -27,6 +28,8 @@ export function editorSearchItems({
   history: () => void;
   /** Not for templates. */
   regenerate?: () => void;
+  /** Not for templates. */
+  replaceDeck?: () => void;
   addSlide: () => void;
   duplicateSlide: () => void;
   find: () => void;
@@ -54,6 +57,7 @@ export function editorSearchItems({
     ...(canEdit
       ? ([
           ...(regenerate ? [['Generate again', regenerate, 'regenerate rewrite tone look redo']] : []),
+          ...(replaceDeck ? [['Replace the deck with a file', replaceDeck, 'import upload new design html pdf zip claude swap whole']] : []),
           ['Version history', history, 'restore undo backup'],
           ['Add a slide', addSlide, 'new template'],
           ['Duplicate this slide', duplicateSlide, 'copy'],

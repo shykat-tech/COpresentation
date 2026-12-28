@@ -1,7 +1,7 @@
 /**
  * Deck builder: client research and generation jobs. Shared by the web wizard and the API.
  */
-import type { DeckClient, Relationship, ServiceLine } from './deck';
+import type { Deck, DeckClient, Relationship, ServiceLine } from './deck';
 
 export type ResearchDepth = 'quick' | 'focused' | 'deep';
 
@@ -105,6 +105,8 @@ export interface BuildJob {
   error?: string;
   research?: ClientResearch;
   deckId?: string;
+  /** Import into an open deck (Replace the deck): the deck read from the file. Nothing is saved; the editor takes it. */
+  deck?: Deck;
   /** Import: what came in differently from the original, for the PM. */
   notes?: string[];
   startedAt: string;

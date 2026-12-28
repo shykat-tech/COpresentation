@@ -10,6 +10,7 @@ import {
   type Slide,
   type SlideType,
   type TextElement,
+  type UploadedSite,
 } from '@pm-deck/shared';
 import type { ScreenshotService } from '../references/screenshot.service';
 import { fitTexts, type FitResult, type FitText } from './fit-page';
@@ -155,6 +156,8 @@ export async function toDeck(
   fitted: Map<RawText, FitResult>,
   facts: DeckFacts,
   keep: (picture: Buffer) => Promise<string>,
+  /** The imported file as stored, for the parts that go on working. */
+  site?: Omit<UploadedSite, 'entry'>,
 ): Promise<Omit<Deck, 'id' | 'createdBy'>> {
   // The two typefaces the deck uses most, for headings and for texts: the Fonts tab changes them everywhere.
   const use = { title: new Map<string, number>(), body: new Map<string, number>() };
@@ -172,6 +175,17 @@ export async function toDeck(
   const element = async (i: RawItem): Promise<DeckElement | null> => {
     const extra = { ...(i.link ? { link: i.link } : {}) };
     const box: ElementBox = { x: pw(i.box.x), y: ph(i.box.y), w: pw(i.box.w), ...(i.rotate ? { rotate: i.rotate } : {}), ...(i.opacity !== undefined ? { opacity: i.opacity } : {}) };
+    if (i.kind === 'live') {
+      const poster = await keep(i.bytes);
+      if (!site) return { kind: 'image', src: poster, alt: i.name, frame: 'none', box, ...extra };
+      return {
+        kind: 'widget',
+        name: i.name,
+        html: '',
+        live: { site: { ...site, entry: i.entry }, view: { w: VIEW.width, h: VIEW.height }, crop: { x: r3(i.box.x), y: r3(i.box.y), w: r3(i.box.w), h: r3(i.box.h) }, poster, show: i.show, ...(i.dark ? { dark: true } : {}) },
+        box: { ...box, h: ph(i.box.h) },
+      };
+    }
     if (i.kind === 'picture') {
       if (!i.bytes) return null;
       return { kind: 'image', src: await keep(i.bytes), alt: i.alt, frame: 'none', box, ...extra };
@@ -218,6 +232,8 @@ export async function toDeck(
     } satisfies TextElement;
   };
 
+  // Every import has its own slide ids: comments, view stats and a teammate's save find a slide by its id.
+  const tag = Math.random().toString(36).slice(2, 6);
   const slides: Slide[] = [];
   for (const [n, p] of pages.entries()) {
     const els: DeckElement[] = [];
@@ -229,7 +245,7 @@ export async function toDeck(
     const fact = facts.slides[n];
     slides.push({
       ...blankSlide(),
-      id: `p-${n + 1}`,
+      id: `p-${tag}-${n + 1}`,
       label: fact?.label || p.label || `Page ${n + 1}`,
       type: fact?.type ?? (n === 0 ? 'title' : 'body'),
       style: 'regular',

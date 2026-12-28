@@ -2,7 +2,8 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { MousePointerClick } from 'lucide-react';
-import { fontById, presetHtml, type Deck, type Slide, type WidgetElement, type WidgetLook } from '@pm-deck/shared';
+import { fontById, presetHtml, siteSrc, type Deck, type LivePart, type Slide, type WidgetElement, type WidgetLook } from '@pm-deck/shared';
+import { apiBase } from '@/lib/apiBase';
 import { widgetFaces } from '@/lib/widgetFonts';
 import { useSlide } from './context';
 import { Selectable, cls } from './elements';
@@ -52,8 +53,19 @@ export function widgetSource(el: WidgetElement, deck: Deck, slide: Slide): strin
   return el.preset ? presetHtml(el.preset, widgetLook(deck, slide)) : el.html;
 }
 
+/** Tells the file which part to show (its first script reads the frame's name). */
+const partName = (p: LivePart) => JSON.stringify({ coLive: p.show });
+/** The whole page of the file at its own size, moved so that the part lies in the element's box. */
+const partStyle = (p: LivePart, k: number): CSSProperties => ({
+  width: p.view.w,
+  height: p.view.h,
+  transform: `scale(${k}) translate(${-p.crop.x}px, ${-p.crop.y}px)`,
+  transformOrigin: '0 0',
+  colorScheme: p.dark ? 'dark' : 'normal',
+});
+
 /** Width the widget is laid out at, px. */
-export const widgetWidth = (el: WidgetElement) => el.width || Math.round((1280 * (el.box?.w ?? 50)) / 100);
+export const widgetWidth = (el: WidgetElement) => el.live?.crop.w || el.width || Math.round((1280 * (el.box?.w ?? 50)) / 100);
 
 /**
  * Interactive HTML on a slide. Presenting (and the client's file) it runs and takes clicks; in the editor it runs
@@ -107,6 +119,20 @@ export function Widget({ p, className }: { p: string; className?: string }) {
     return () => removeEventListener('message', onMessage);
   }, [presenting]);
 
+  // A working part of an imported deck: its picture stands in until the file has come to its slide.
+  const part = el?.kind === 'widget' ? el.live : undefined;
+  const [ready, setReady] = useState(false);
+  const running = !!part && live;
+  useEffect(() => {
+    setReady(false);
+    if (!running) return;
+    const onMessage = (e: MessageEvent) => {
+      if (e.source === frame.current?.contentWindow && (e.data as { type?: string } | null)?.type === 'co-ready') setReady(true);
+    };
+    addEventListener('message', onMessage);
+    return () => removeEventListener('message', onMessage);
+  }, [running, part]);
+
   if (!el || el.kind !== 'widget') return null;
   const W = widgetWidth(el);
   const k = size && size.w ? size.w / W : 1;
@@ -129,7 +155,19 @@ export function Widget({ p, className }: { p: string; className?: string }) {
       style={{ '--wg-ar': String(ratio) } as CSSProperties}
     >
       <span className="widget-screen" ref={screen}>
-        {size && (
+        {part && <img className={cls('widget-poster', ready && 'is-over')} src={part.poster} alt="" draggable={false} />}
+        {part && running && size && (
+          <iframe
+            ref={frame}
+            title={el.name || 'Interactive'}
+            name={partName(part)}
+            className={cls('widget-frame is-part', ready && 'is-ready')}
+            style={partStyle(part, k)}
+            sandbox="allow-scripts"
+            src={siteSrc(apiBase(), part.site)}
+          />
+        )}
+        {!part && size && (
           <iframe
             ref={frame}
             title={el.name || 'Interactive'}

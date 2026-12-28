@@ -132,6 +132,13 @@ export class SitesService {
           .sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b))[0];
     if (!entry) throw new BadRequestException('There is no HTML page in the zip');
 
+    const { id, bytes: total } = await this.store(files);
+    this.log.log(`Uploaded design ${id}: ${files.size} files, ${(total / 1024 / 1024).toFixed(1)} MB`);
+    return { id, entry, name, files: files.size, bytes: total };
+  }
+
+  /** Files of a design, kept under an id of their own. */
+  async store(files: Map<string, Uint8Array>): Promise<{ id: string; bytes: number }> {
     const id = randomUUID();
     let total = 0;
     const list = [...files.entries()];
@@ -144,8 +151,7 @@ export class SitesService {
         }),
       );
     }
-    this.log.log(`Uploaded design ${id}: ${list.length} files, ${(total / 1024 / 1024).toFixed(1)} MB`);
-    return { id, entry, name, files: list.length, bytes: total };
+    return { id, bytes: total };
   }
 
   private async put(id: string, file: string, body: Buffer) {

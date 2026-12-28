@@ -2071,6 +2071,12 @@ export function lookOf(node: HTMLElement | null): WidgetLook {
 /** An interactive element's content as a form, read from the data block in its HTML. */
 function WidgetContent({ el, onChange }: { el: WidgetElement; onChange: (el: DeckElement) => void }) {
   const data = useMemo(() => readWidgetData(el.html), [el.html]);
+  if (el.live)
+    return (
+      <InlineGroup icon={<SlidersHorizontal size={14} />} name="Content">
+        <p className="widget-note">This part runs from the file you imported, {el.live.site.name}. To change what it says or does, change that file and use “Replace the deck”.</p>
+      </InlineGroup>
+    );
   if (!data || !Object.keys(data).length)
     return (
       <InlineGroup icon={<SlidersHorizontal size={14} />} name="Content">
@@ -2109,14 +2115,14 @@ function WidgetControls({
           <SlidersHorizontal size={14} /> Edit
         </button>
       )}
-      <button
+      {!el.live && <button
         type="button"
         className="tool-btn"
         onClick={() => setOpen(true)}
         title={el.preset ? 'Its code, to change it freely (it then no longer follows the panel or the slide colors)' : 'Change its HTML, name or layout width'}
       >
         <Code2 size={14} /> {el.preset ? 'Code' : 'Edit code'}
-      </button>
+      </button>}
       {open && (
         <WidgetDialog
           el={asCode}

@@ -103,5 +103,6 @@ export class SitesController {
   imports: [ReferencesModule],
   controllers: [SitesController],
   providers: [SitesService],
+  exports: [SitesService],
 })
 export class SitesModule {}

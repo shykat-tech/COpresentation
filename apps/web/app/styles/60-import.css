@@ -96,3 +96,31 @@
   font-size: 13px;
   font-weight: 500;
 }
+
+/* The editor's "Replace the deck" (components/deck/editor/ReplaceDeck.tsx): the same dialog, with the new slides in it. */
+.replace-new {
+  display: grid;
+  gap: 12px;
+}
+.replace-new > p {
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: 13.5px;
+}
+.replace-new > p b {
+  color: var(--ui-fg);
+  font-weight: 600;
+}
+.replace-new .version-thumbs {
+  grid-template-columns: repeat(3, 150px);
+  justify-content: space-between;
+}
+.replace-new .version-thumbs .thumb {
+  overflow: hidden;
+  border-radius: 5px;
+}
+.replace-note-acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

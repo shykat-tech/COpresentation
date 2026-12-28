@@ -41,6 +41,8 @@ import { useDeckUndo } from './editor/useDeckUndo';
 import { useDeckAi } from './editor/useDeckAi';
 import { DeckBar } from './editor/DeckBar';
 import { BulkBar } from './editor/BulkBar';
+import { ReplaceDialog, ReplaceNote } from './editor/ReplaceDeck';
+import { useReplaceDeck } from './editor/useReplaceDeck';
 
 /**
  * The deck editor: deck rail + drawer, top bar, canvas (the open slide), filmstrip, slide inspector, and the dialogs
@@ -155,6 +157,19 @@ export function DeckEditor({ deckId }: { deckId: string }) {
   const undoable = useDeckUndo(persist, flushOpen);
   const deckAi = useDeckAi({ deckRef, flushSlide, flushAll, persist, remember: undoable.remember, isAdmin });
   const [askSignal, setAskSignal] = useState(0);
+  const replacing = useReplaceDeck({
+    deckRef,
+    persist,
+    flushAll,
+    flushOpen,
+    undo: ops.undo,
+    open: setCurrentId,
+    settle: () => {
+      deckAi.stop();
+      undoable.dismiss();
+      setPicked([]);
+    },
+  });
   /** A change to several slides at once, with one Undo. */
   const bulk = useCallback(
     (change: () => void, text: string) => {
@@ -215,7 +230,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
         zoomStep(e.code === 'Digit0' || e.code === 'Numpad0' ? 0 : e.code === 'Equal' || e.code === 'NumpadAdd' ? 1 : -1);
         return;
       }
-      if (isTyping(e.target) || historyOpen || adding) return;
+      if (isTyping(e.target) || historyOpen || adding || replacing.open) return;
       if (e.key === 'Escape' && mode === 'edit') setPicked([]);
       if (e.key === '?' && mode === 'edit') {
         e.preventDefault();
@@ -232,7 +247,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [step, historyOpen, adding, mode, zoomStep]);
+  }, [step, historyOpen, adding, replacing.open, mode, zoomStep]);
 
   const touch = useRef<number | null>(null);
 
@@ -391,6 +406,8 @@ export function DeckEditor({ deckId }: { deckId: string }) {
         </div>
       )}
 
+      {canEdit && !exp.note && <ReplaceNote state={replacing} />}
+
       <main className="workspace">
         {canEdit && (
           <DeckRail
@@ -427,6 +444,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
             toolSlot={setToolSlot}
             onShare={() => setShareOpen(true)}
             onRegenerate={() => setRegenOpen(true)}
+            onReplaceDeck={() => replacing.setOpen(true)}
           />
           <div className={cls('stage-frame', zoom !== 1 && 'is-zoomed')} style={{ '--zoom': zoom } as CSSProperties}>
             <div className="stage-scroll" ref={scrollRef}>
@@ -546,6 +564,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
             downloadPdf: () => void exp.downloadPdf(),
             history: () => setHistoryOpen(true),
             regenerate: deck.template ? undefined : () => setRegenOpen(true),
+            replaceDeck: deck.template ? undefined : () => replacing.setOpen(true),
             addSlide: () => addSlide(),
             duplicateSlide: () => ops.duplicateSlide(current.id),
             find: () => setFindOpen(true),
@@ -593,6 +612,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
       {historyOpen && (
         <HistoryDrawer deck={deck} onClose={() => setHistoryOpen(false)} beforeChange={flushAll} onRestored={(d) => (ops.undo.clear(), store.restored(d))} />
       )}
+      {replacing.open && <ReplaceDialog deck={deck} state={replacing} />}
       {regenOpen && (
         <RegenerateDialog
           deck={deck}

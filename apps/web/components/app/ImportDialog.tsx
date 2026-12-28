@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { ArrowRight, FileUp, Info, Loader2, X } from 'lucide-react';
 import type { BuildJob } from '@pm-deck/shared';
 import { JobSteps } from '@/components/builder/parts';
@@ -11,7 +11,8 @@ const ACCEPT = '.html,.htm,.zip,.pdf';
 
 /**
  * Decks page → Import: an HTML file, a PDF, or a zip of either (or of pictures) becomes a deck, page for page. The
- * page keeps the job (it goes on when this is closed); here it is picked, followed and opened.
+ * page keeps the job (it goes on when this is closed); here it is picked, followed and opened. The editor's "Replace
+ * the deck" is the same dialog with its own words and its own last step (`ready`, `action`).
  */
 export function ImportDialog({
   uploading,
@@ -21,6 +22,12 @@ export function ImportDialog({
   onAgain,
   onOpen,
   onClose,
+  title = 'Import a deck',
+  intro = 'Each page becomes a slide that looks the same, with its texts, pictures and shapes ready to edit.',
+  meanwhile = 'You can close this and carry on. The deck shows up in your list when it’s ready.',
+  again = 'Import another',
+  ready,
+  action,
 }: {
   /** Name of the file on its way to the API. */
   uploading: string | null;
@@ -28,8 +35,19 @@ export function ImportDialog({
   error: string | null;
   onFile: (file: File) => void;
   onAgain: () => void;
-  onOpen: (deckId: string) => void;
+  /** Open the deck the import saved. */
+  onOpen?: (deckId: string) => void;
   onClose: () => void;
+  title?: string;
+  intro?: string;
+  /** While the file is read: what the person can do meanwhile. */
+  meanwhile?: string;
+  /** The button that starts over with another file. */
+  again?: string;
+  /** Once the file is read: shown above the notes. */
+  ready?: ReactNode;
+  /** Once the file is read: the main button, instead of "Open the deck". */
+  action?: ReactNode;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
@@ -43,7 +61,8 @@ export function ImportDialog({
 
   const picking = !uploading && !job;
   const failed = error ?? (job?.status === 'failed' ? (job.error ?? 'The import stopped. Try again.') : null);
-  const done = job?.status === 'done' && job.deckId ? job.deckId : null;
+  const done = job?.status === 'done';
+  const saved = done ? job.deckId : undefined;
 
   const take = (list: FileList | null) => {
     const file = list?.[0];
@@ -67,8 +86,8 @@ export function ImportDialog({
       <div className="modal import-deck" role="dialog" aria-modal="true" aria-labelledby="import-title">
         <header className="modal-head">
           <div>
-            <h2 id="import-title">Import a deck</h2>
-            <p>Each page becomes a slide that looks the same, with its texts, pictures and shapes ready to edit.</p>
+            <h2 id="import-title">{title}</h2>
+            <p>{intro}</p>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
             <X size={18} />
@@ -103,8 +122,9 @@ export function ImportDialog({
               <Loader2 size={15} className="spin" /> Uploading {uploading}…
             </p>
           )}
-          {job && <JobSteps job={job} />}
-          {job?.status === 'running' && <p className="import-hint">You can close this and carry on. The deck shows up in your list when it’s ready.</p>}
+          {job && !(done && ready) && <JobSteps job={job} />}
+          {job?.status === 'running' && <p className="import-hint">{meanwhile}</p>}
+          {done && ready}
           {done && !!job?.notes?.length && (
             <div className="import-notes">
               <h3>
@@ -126,10 +146,11 @@ export function ImportDialog({
         {(done || (failed && !picking)) && (
           <footer className="scene-code-foot">
             <button type="button" className="tool-btn" onClick={onAgain}>
-              Import another
+              {again}
             </button>
-            {done && (
-              <button type="button" className="save-btn" onClick={() => onOpen(done)} autoFocus>
+            {done && action}
+            {saved && onOpen && (
+              <button type="button" className="save-btn" onClick={() => onOpen(saved)} autoFocus>
                 Open the deck <ArrowRight size={14} />
               </button>
             )}

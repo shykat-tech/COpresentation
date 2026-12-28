@@ -530,6 +530,38 @@ export interface WidgetElement extends BaseElement {
   preset?: import('./widgets').WidgetPreset;
   /** Colors turned light ↔ dark (a fixed page switched to the other tone). */
   invert?: boolean;
+  /** A working part of an imported HTML deck: the file itself runs, showing only this part. `html` stays empty. */
+  live?: LivePart;
+}
+
+/** Where a working part of an imported deck is found in its file (API `import/live-page.ts` reads it in the frame). */
+export interface LiveShow {
+  /** How the file shows its slides; 'long' = one page, or a long page cut up. */
+  mode: 'toggle' | 'scroll' | 'long';
+  /** The slides, as places in the page ("#id/2/0"), and which one it is on. */
+  slides: string[];
+  at: number;
+  /** What the file gives the slide it shows. */
+  on: { classes: string[]; style: string; display: string };
+  /** The page moved and scaled so the slide fills the view. */
+  camera?: string;
+  /** Height of a slide with more on it than fits, px. */
+  tall?: number;
+  /** The elements that make up the part; everything else is hidden. */
+  targets: string[];
+}
+
+export interface LivePart {
+  /** The imported file, stored like an uploaded design. */
+  site: UploadedSite;
+  /** The size the file is laid out at, px, and the piece of it this element shows. */
+  view: { w: number; h: number };
+  crop: { x: number; y: number; w: number; h: number };
+  /** A picture of it: in the editor, thumbnails and the PDF, and until the file runs (or when it can't, offline). */
+  poster: string;
+  show: LiveShow;
+  /** The file asks for a dark color scheme. */
+  dark?: boolean;
 }
 
 /** Largest interactive HTML accepted, in characters. */

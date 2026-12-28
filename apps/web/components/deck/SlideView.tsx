@@ -1950,7 +1950,7 @@ export function SlideView({
         ...(res.rebuild ?? []).map(async (r) => {
           const cur = getAt(draftRef.current, r.path);
           if (!isElement(cur) || cur.kind !== 'widget') return;
-          if (!cur.html) return void failed.push(`${cur.name || 'A built-in element'} is changed in its panel (or with Code first)`);
+          if (!cur.html) return void failed.push(cur.live ? `${cur.name || 'An imported part'} runs from the imported file, so it is changed there` : `${cur.name || 'A built-in element'} is changed in its panel (or with Code first)`);
           try {
             const w = await api.aiWidget({ prompt: r.prompt, html: cur.html, look, size: pxSize(cur.box) });
             const now = getAt(draftRef.current, r.path);

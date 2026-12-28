@@ -1,3 +1,5 @@
+import type { LiveShow } from '@pm-deck/shared';
+
 /** A page read from a file, before it becomes a slide: everything in pixels of a 16:9 page `VIEW.width` wide. */
 export const VIEW = { width: 1440, height: 810 };
 /** Pictures are taken at this many pixels per page pixel: sharp on large screens. */
@@ -66,6 +68,8 @@ export interface RawPicture extends RawBase {
   alt: string;
   /** How to photograph it (HTML), or the picture itself. */
   shot?: { id: number; mode: 'own' | 'whole' };
+  /** Belongs to this working part of the slide (their order as found). */
+  live?: number;
   bytes?: Buffer;
   /** Bytes as base64, on their way out of the browser. */
   data?: string;
@@ -89,7 +93,18 @@ export interface RawTable extends RawBase {
   };
 }
 
-export type RawItem = RawText | RawShape | RawPicture | RawTable;
+/** A part that keeps working: the file itself, showing only this (see live-page.ts). `bytes` = how it looks. */
+export interface RawLive extends RawBase {
+  kind: 'live';
+  name: string;
+  bytes: Buffer;
+  /** The HTML file it is in. */
+  entry: string;
+  show: LiveShow;
+  dark?: boolean;
+}
+
+export type RawItem = RawText | RawShape | RawPicture | RawTable | RawLive;
 
 export interface RawPage {
   surface: string;
@@ -98,7 +113,7 @@ export interface RawPage {
   /** Words of the page that ended up inside a picture, or a name it gives itself. */
   label?: string;
   notes?: string;
-  /** Has parts that move or react in the original. */
+  /** Has parts that move or react in the original and came in as pictures. */
   live?: boolean;
   /** The file leaves this page out when presenting. */
   hidden?: boolean;

@@ -20,6 +20,7 @@ export function installReader(view: { width: number; height: number }) {
     [data-co-mute]::marker { color: transparent !important; }
     [data-co-full] { -webkit-text-fill-color: currentcolor !important; }
     html[data-co-iso] { background: none !important; }
+    html[data-co-still] [data-co-live], html[data-co-still] [data-co-live] * { visibility: hidden !important; }
     ::-webkit-scrollbar { display: none !important; }
     html { scrollbar-width: none !important; scroll-behavior: auto !important; }
     * { scroll-snap-type: none !important; }`;
@@ -360,8 +361,12 @@ export function installReader(view: { width: number; height: number }) {
     return out;
   }
 
-  function collect(range?: { top: number; bottom: number }) {
+  /** `parts`: elements that go on working, by part; they are photographed as they are, not taken apart. */
+  function collect(range?: { top: number; bottom: number }, parts: string[][] = []) {
     const scope = root();
+    document.querySelectorAll('[data-co-live]').forEach((e) => e.removeAttribute('data-co-live'));
+    const partOf = new Map<Element, number>();
+    parts.forEach((list, i) => list.forEach((p) => ((el) => el && (partOf.set(el, i), el.setAttribute('data-co-live', '')))(w.__coParts?.find(p))));
     document.querySelectorAll('[data-co-mute],[data-co-full]').forEach((e) => (e.removeAttribute('data-co-mute'), e.removeAttribute('data-co-full')));
     /** Texts that became elements: hidden while the rest is photographed (marked at the end: it changes their color). */
     const mute = new Set<Element>();
@@ -377,7 +382,7 @@ export function installReader(view: { width: number; height: number }) {
       const mid = b.y + b.h / 2;
       return b.x < W - 1 && b.x + b.w > 1 && b.y < limit.bottom - 1 && b.y + b.h > limit.top + 1 && (!range || (mid >= limit.top && mid <= limit.bottom) || b.h > (limit.bottom - limit.top) * 0.6);
     };
-    const picture = (el: Element, m: 'own' | 'whole', key: Key, st: State, cs: CSSStyleDeclaration) => {
+    const picture = (el: Element, m: 'own' | 'whole', key: Key, st: State, cs: CSSStyleDeclaration, part?: number) => {
       let r = { l: 0, t: 0, r: 0, b: 0 };
       const b = el.getBoundingClientRect();
       r = { l: b.left, t: b.top, r: b.right, b: b.bottom };
@@ -402,7 +407,7 @@ export function installReader(view: { width: number; height: number }) {
       if (!inside(at)) return;
       targets.push(el);
       if (m === 'whole' && !(el instanceof SVGElement)) full.push(el);
-      add(key, { kind: 'picture', alt: (el.getAttribute('alt') || el.getAttribute('aria-label') || el.querySelector?.('title')?.textContent || '').trim().slice(0, 120), shot: { id: targets.length - 1, mode: m }, box: at, ...(st.link ? { link: st.link } : {}) });
+      add(key, { kind: 'picture', alt: (el.getAttribute('alt') || el.getAttribute('aria-label') || el.querySelector?.('title')?.textContent || '').trim().slice(0, 120), shot: { id: targets.length - 1, mode: m }, box: at, ...(part === undefined ? {} : { live: part }), ...(st.link ? { link: st.link } : {}) });
     };
 
     // ---- the element's own box ----
@@ -773,9 +778,10 @@ export function installReader(view: { width: number; height: number }) {
       };
       // Positioned out of its clipping parents: only the slide itself clips it.
       if (cs.position === 'fixed') next.clip = { l: -1e6, t: -1e6, r: 1e6, b: 1e6, round: 0 };
-      if (LIVE.has(el.tagName) || (el.tagName === 'BUTTON' && el !== scope) || el.hasAttribute('onclick')) live = live || (el.tagName !== 'INPUT' || (el as HTMLInputElement).type !== 'hidden');
+      if (LIVE.has(el.tagName) || (el.tagName === 'BUTTON' && el !== scope) || el.hasAttribute('onclick')) if (!partOf.has(el)) live = live || (el.tagName !== 'INPUT' || (el as HTMLInputElement).type !== 'hidden');
       const seenHere = cs.visibility === 'visible';
       const r = el.getBoundingClientRect();
+      if (partOf.has(el)) return picture(el, 'whole', mine, next, cs, partOf.get(el));
       if (REPLACED.has(el.tagName) || el instanceof SVGElement) {
         if (seenHere && r.width > 0.5 && r.height > 0.5) picture(el, 'whole', mine, next, cs);
         return;
@@ -895,7 +901,7 @@ export function installReader(view: { width: number; height: number }) {
   };
 
   // ---------- photographing one part alone ----------
-  function iso(what: { id: number; mode: 'own' | 'whole' } | 'behind' | 'flat' | null) {
+  function iso(what: { id: number; mode: 'own' | 'whole' } | 'behind' | 'flat' | 'still' | null) {
     document.querySelectorAll('[data-co-out],[data-co-anc],[data-co-keep]').forEach((e) => {
       e.removeAttribute('data-co-out');
       e.removeAttribute('data-co-anc');
@@ -903,6 +909,7 @@ export function installReader(view: { width: number; height: number }) {
     });
     const doc = document.documentElement;
     doc.removeAttribute('data-co-iso');
+    doc.toggleAttribute('data-co-still', what === 'still');
     if (!what) return;
     const scope = root();
     const chain = (el: Element, also: boolean) => {
@@ -925,7 +932,7 @@ export function installReader(view: { width: number; height: number }) {
       }
       return;
     }
-    if (what === 'flat') {
+    if (what === 'flat' || what === 'still') {
       if (scope === document.body) return;
       const stay = extras();
       chain(scope, false);
@@ -1006,7 +1013,30 @@ export function installReader(view: { width: number; height: number }) {
     return { top, bottom: top + p.bottom - p.top };
   };
 
+  /** How this slide is brought up again in a frame of its own (LiveShow without its targets). */
+  function how() {
+    const doc = document.documentElement;
+    const s = cur >= 0 ? slides[cur] : null;
+    return {
+      mode: mode === 'keys' ? 'long' : mode,
+      slides: slides.map((x) => w.__coParts.path(x)),
+      at: Math.max(0, cur),
+      on: { classes: shownClasses, style: shownStyle, display: shownDisplay },
+      ...(doc.style.transform ? { camera: doc.style.transform } : {}),
+      ...(s && s.style.getPropertyPriority('max-height') === 'important' ? { tall: parseFloat(s.style.height) } : {}),
+    };
+  }
+
   w.__co = {
+    how,
+    /** Is there anything here that may be used? */
+    useful: (range?: { top: number; bottom: number }) => !!w.__coParts?.candidates(root(), range).length,
+    /** Drawn in a dark color scheme: a frame around it must say so too, else the browser puts a solid sheet behind it. */
+    dark: () => {
+      const said = css(document.documentElement).colorScheme;
+      const s = said === 'normal' ? (document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')?.content ?? '') : said;
+      return /dark/.test(s) && (!/light/.test(s) || matchMedia('(prefers-color-scheme: dark)').matches);
+    },
     detect,
     signature,
     isShown,

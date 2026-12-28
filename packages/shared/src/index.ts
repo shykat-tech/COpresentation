@@ -26,3 +26,4 @@ export * from './widget-data';
 export * from './page-fit';
 export * from './pages';
 export * from './deckAi';
+export * from './replace';

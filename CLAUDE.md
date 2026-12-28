@@ -491,6 +491,22 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   (tsc turns `import()` into a helper that isn't there). Then `fit-page.ts` / `to-deck.ts`: our closest font (`fonts.ts` `ourFont`), sized so lines break as they did;
   `facts.ts`: Claude names title, client, industry and slide types (without Claude: from the headings). Slides a deck's own keys pass over come in switched
   off. Our own "Download for client" file comes back whole (`takeBack`). Words that are part of a picture stay a picture: a note says so.
+- **Working parts of an imported HTML deck** (sliders, canvases, tabs, calculators; `WidgetElement.live` = `LivePart`): the imported file
+  itself runs in the element's sandboxed frame and shows only that part of that slide. The file is stored once per import (`SitesService.store`,
+  served by `/sites/:id/*`, same sandbox rules) with `partRuntime` as its first script (`import/live-page.ts`: reads `LiveShow` from the
+  frame's name, brings the slide up, hides the rest with visibility, passes the presenter's keys on). Import: `html-reader.ts` asks
+  `useful()`, then `Bench` (`live-reader.ts`) loads the file in the same kind of frame, `probeParts` uses every control once and groups it with
+  what changes (buttons that leave the slide or do nothing stay texts), and `check` compares each part with the original: a part that
+  doesn't look right stays a picture, with a note. Texts beside a part stay editable; the words inside belong to the file. `Widget.tsx`
+  shows `poster` in the editor, thumbnails, PDF and offline; the file runs only when presenting or tried (double-click). The functions
+  that run in the page must be self-contained. Decks driven by keys that redraw one screen keep pictures.
+- **Replace the deck** (editor "⋯" and Ctrl+K, not on templates): a new design (same files as Import) takes the open deck's place.
+  `POST /imports?save=no` only reads the file and returns the deck on the job (`BuildJob.deck`); `editor/useReplaceDeck.ts` (lives in
+  DeckEditor, so the dialog can be closed or the deck presented meanwhile; `ReplaceNote` = the way back) shows it, then keeps a version
+  "Before replacing it with <file>", swaps with shared `replaceDeck(current, incoming)` through `persist`, and offers Undo. The swap is the editor's on
+  purpose: a job that saved the deck itself could be overwritten by the open editor's autosave. The deck keeps id (share links), title,
+  client, research, brief; slides, theme are the file's; review goes back to draft. Every import has its own slide ids (`p-<tag>-<n>`), so
+  comments, stats and merges never land on another design's slides. `ImportDialog` + `lib/useImport.ts` are shared with the Decks page.
 - **Schema changes**: update `packages/shared`, add a migration step in `normalizeDeck`, keep old decks loading.
 - **Dialogs & errors**: every modal / sheet (`.modal` + `.modal-head` / `.modal-body` / `.scene-code-foot`, `.app-dialog`, shortcuts,
   find, version history `.drawer`, library `.picker`, palette) takes its look from globals.css "DIALOGS · CLEAN PRO" (the last
@@ -588,7 +604,7 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
 - ✅ Slide types, templates library (`/templates`, new deck / switch / save as template), apply design to similar slides.
 - ✅ Interactive HTML element; the starter templates' live slides; logo library; AI-built templates + Restyle with AI;
   built-in widgets (pricing calculator, stepper, compare toggle, option switcher); AI-made HTML widgets.
-- ✅ Import a deck from HTML, PDF or a zip (Decks page → Import).
+- ✅ Import a deck from HTML, PDF or a zip (Decks page → Import); replace the open deck with a new design (editor "⋯").
 - ⏭ Next: logos beyond pictures (the cover's client lockup from the library), more built-in widgets.
 - Later: MCP server so PMs can
   generate decks from their own Claude (decks appear on the dashboard as "<PM> generated a deck
