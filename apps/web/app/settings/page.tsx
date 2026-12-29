@@ -1,9 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ArrowLeft, CheckCircle2, CircleAlert, Loader2, Lock, UserRound } from 'lucide-react';
+import { CheckCircle2, CircleAlert, Loader2, Lock, UserRound } from 'lucide-react';
 import { ROLES, type Role, type UserProfile } from '@pm-deck/shared';
+import { SideNav } from '@/components/app/SideNav';
 import { api, type AiSettings } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { confirmDialog } from '@/lib/dialog';
@@ -26,11 +26,11 @@ export default function SettingsPage() {
 
   return (
     <div className="app">
-      <main className="page narrow">
-        <Link href="/" className="back">
-          <ArrowLeft size={16} /> Decks
-        </Link>
-        <h1>Settings</h1>
+      <SideNav />
+      <main className="page">
+        <header className="page-head">
+          <h1>Settings</h1>
+        </header>
 
         <UsersCard />
 

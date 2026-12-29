@@ -1,15 +1,17 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Moon, Plus, Search, Sun } from 'lucide-react';
 import { LOGO_SCOPES, type LogoItem, type LogoScope } from '@pm-deck/shared';
 import { api } from '@/lib/api';
 import { useKept } from '@/lib/deleteLater';
+import { LibraryHead } from '@/components/app/LibraryHead';
 import { SideNav } from '@/components/app/SideNav';
 import { useAuth } from '@/lib/auth';
 import { LogoEditor, SCOPE_LABEL } from '@/components/logos/LogoEditor';
 import { cls } from '@/components/deck/elements';
 import { useInkTone } from '@/lib/logos';
+import { useTheme } from '@/lib/theme';
 
 export default function LogosPage() {
   const canEdit = useAuth().can('pm');
@@ -18,7 +20,10 @@ export default function LogosPage() {
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [scope, setScope] = useState<LogoScope | ''>('');
-  const [tone, setTone] = useState<'light' | 'dark'>('light');
+  // The tiles start on the page color the app itself is in.
+  const [theme] = useTheme();
+  const [picked, setTone] = useState<'light' | 'dark' | null>(null);
+  const tone = picked ?? theme;
   const [open, setOpen] = useState<LogoItem | 'new' | null>(null);
 
   useEffect(() => {
@@ -39,31 +44,31 @@ export default function LogosPage() {
     <div className="app">
       <SideNav />
       <main className="page">
-        <header className="page-head">
-          <div>
-            <h1>Logos</h1>
-            <p>Our clients’ logos, with a version for light and for dark pages. Decks link to them: fix one here and every deck shows the fix.</p>
-          </div>
-          {canEdit && (
-            <button type="button" className="present-btn" onClick={() => setOpen('new')}>
-              <Plus size={15} /> New logo
-            </button>
-          )}
-        </header>
+        <LibraryHead
+          title="Logos"
+          about="Client logos, each with a version for light and for dark slides."
+          action={
+            canEdit && (
+              <button type="button" className="present-btn" onClick={() => setOpen('new')}>
+                <Plus size={15} /> New logo
+              </button>
+            )
+          }
+        />
 
         <div className="lib-filters" role="search">
           <label className="lib-search">
             <Search size={15} />
             <input type="search" placeholder="Search clients, industries, tags…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search logos" />
           </label>
-          <div className="seg" role="radiogroup" aria-label="Group">
+          <div className="seg seg-scope" role="radiogroup" aria-label="Group">
             {(['', ...LOGO_SCOPES] as const).map((s) => (
               <button key={s || 'all'} type="button" role="radio" aria-checked={scope === s} className={cls(scope === s && 'on')} onClick={() => setScope(s)}>
                 {s ? SCOPE_LABEL[s] : 'All'}
               </button>
             ))}
           </div>
-          <div className="seg" role="radiogroup" aria-label="Preview on">
+          <div className="seg" style={{ '--cols': 2 } as CSSProperties} role="radiogroup" aria-label="Preview on">
             <button type="button" role="radio" aria-checked={tone === 'light'} className={cls(tone === 'light' && 'on')} onClick={() => setTone('light')} title="Preview on light pages">
               <Sun size={14} />
             </button>
@@ -77,7 +82,7 @@ export default function LogosPage() {
 
         <div className={cls('lib-grid logo-grid', `on-${tone}`)}>
           {logos === null && !error && [0, 1, 2, 3].map((i) => <div key={i} className="lib-card skeleton" />)}
-          {logos?.length === 0 && <p className="empty">No logos yet. Add the first client with “New logo”.</p>}
+          {logos?.length === 0 && <p className="empty">No logos yet. {canEdit ? 'Press “New logo” and upload the first client’s logo.' : 'They show here once a PM adds one.'}</p>}
           {logos?.length !== 0 && shown.length === 0 && logos && <p className="empty">Nothing matches.</p>}
           {shown.map((l) => (
             <LogoCard key={l.id} logo={l} tone={tone} onOpen={canEdit ? () => setOpen(l) : undefined} />

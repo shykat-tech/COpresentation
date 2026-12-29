@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+// Poppins: COdesign's typeface, the app's own interface and the house template's headings.
 import '@fontsource/poppins/200.css';
 import '@fontsource/poppins/300.css';
 import '@fontsource/poppins/400.css';
@@ -7,7 +8,6 @@ import '@fontsource/poppins/600.css';
 import '@fontsource/poppins/400-italic.css';
 // Font library (packages/shared/src/fonts.ts): bundled, so presenting never needs a font CDN.
 import '@fontsource-variable/inter-tight';
-// The app's own interface font (slides use the deck's fonts).
 import '@fontsource-variable/inter';
 import '@fontsource-variable/dm-sans';
 import '@fontsource-variable/manrope';
@@ -38,6 +38,7 @@ import './globals.css';
 import { AuthGate } from '@/lib/auth';
 import { DialogHost } from '@/lib/dialog';
 import { UndoHost } from '@/lib/undo';
+import { AppLight } from '@/components/app/AppLight';
 import { AnimatedFavicon } from '@/components/app/AnimatedFavicon';
 import { THEME_BOOT } from '@/lib/theme';
 
@@ -50,8 +51,8 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#e8e7e3' },
-    { media: '(prefers-color-scheme: dark)', color: '#0f0f11' },
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#0a0a0a' },
   ],
 };
 
@@ -66,7 +67,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body suppressHydrationWarning>
         <AnimatedFavicon />
-        <AuthGate>{children}</AuthGate>
+        <AuthGate>
+          <AppLight />
+          {children}
+        </AuthGate>
         <DialogHost />
         <UndoHost />
       </body>

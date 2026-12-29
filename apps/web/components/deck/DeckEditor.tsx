@@ -6,8 +6,9 @@ import { DEFAULT_TRANSITION, blankSlide, canEditTemplate, slideSteps, stripDecor
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme';
 import { AddSlideDialog } from './AddSlideDialog';
-import { SlidePanel, type DeckTab } from './ControlPanel';
-import { DeckRail } from './DeckRail';
+import { DECK_TABS, SlidePanel, type DeckTab } from './ControlPanel';
+import { DeckSettings } from './DeckSettings';
+import type { PanelSide } from './SideSwitch';
 import type { ArtSelection } from './LineArtPanel';
 import { StageAmbient } from './StageAmbient';
 import { SettingsSearch, type SettingPlace } from './SettingsSearch';
@@ -102,33 +103,33 @@ export function DeckEditor({ deckId }: { deckId: string }) {
   }, [currentId, setZoom]);
   useEffect(() => () => previewTimers.current.forEach(clearTimeout), []);
 
-  /** The deck drawer open beside the rail (null = closed); remembered in the browser. */
-  const [deckTab, setDeckTabState] = useState<DeckTab | null>(null);
-  const setDeckTab = useCallback((t: DeckTab | null) => {
+  /** The right panel: the open slide's settings, or the deck's (and which group of those, remembered in the browser). */
+  const [side, setSide] = useState<PanelSide>('slide');
+  const [deckTab, setDeckTabState] = useState<DeckTab>('brand');
+  const setDeckTab = useCallback((t: DeckTab) => {
     setDeckTabState(t);
     try {
-      localStorage.setItem('co-deck-tab', t ?? '');
+      localStorage.setItem('co-deck-tab', t);
     } catch {}
   }, []);
   const [rightOpen, setRightOpen] = useState(true);
   useEffect(() => {
-    // Below 1100px the slide panel floats over the canvas: start with it closed there (the tab on the canvas's right edge opens it).
-    if (window.matchMedia('(max-width: 1099px)').matches) setRightOpen(false);
+    // Below 1300px the panel floats over the canvas: start with it closed there (the tab on the canvas's right edge opens it).
+    if (window.matchMedia('(max-width: 1299px)').matches) setRightOpen(false);
     try {
       const t = localStorage.getItem('co-deck-tab');
-      if (t) setDeckTabState(t as DeckTab);
+      if (DECK_TABS.some((x) => x.id === t)) setDeckTabState(t as DeckTab);
     } catch {}
   }, []);
   /** The line drawing selected on the canvas (its options show in the right panel). */
   const [artSel, setArtSel] = useState<ArtSelection | null>(null);
-  /** Bring a setting to the front: open its deck drawer tab (or the slide inspector), then scroll to it and flash it. */
+  /** Bring a setting to the front: open the panel on its side (and group), then scroll to it and flash it. */
   const reveal = useCallback(
     (place: SettingPlace, focus = true) => {
+      setCommentsOn(false);
+      setRightOpen(true);
+      setSide('deck' in place ? 'deck' : 'slide');
       if ('deck' in place) setDeckTab(place.deck);
-      else {
-        setCommentsOn(false);
-        setRightOpen(true);
-      }
       if (place.setting) flashSetting('deck' in place ? '.deck-drawer' : '.inspector', place.setting, focus);
     },
     [setDeckTab],
@@ -391,8 +392,6 @@ export function DeckEditor({ deckId }: { deckId: string }) {
       className={cls(
         'editor',
         ((canEdit && rightOpen) || commentsOn) && 'has-right',
-        canEdit && 'has-rail',
-        canEdit && deckTab && 'has-drawer',
         commentsOn && 'is-commenting',
       )}
     >
@@ -408,44 +407,59 @@ export function DeckEditor({ deckId }: { deckId: string }) {
 
       {canEdit && !exp.note && <ReplaceNote state={replacing} />}
 
+      <TopBar
+        deck={deck}
+        canEdit={canEdit}
+        saveState={saveState}
+        peers={live.peers}
+        me={auth.me}
+        onGoTo={goTo}
+        onRename={(title) => persist((d) => ({ ...d, title }))}
+        onReview={(review) => persist((d) => ({ ...d, settings: { ...d.settings, review } }))}
+        onSearch={() => setSearchOpen(true)}
+        exporting={exp.exporting}
+        onDownload={() => void exp.download()}
+        onDownloadPdf={() => void exp.downloadPdf()}
+        onHistory={() => setHistoryOpen(true)}
+        commentsOn={commentsOn}
+        openComments={openComments}
+        onToggleComments={() => setCommentsOn((o) => !o)}
+        onPresent={(withPresenter) => void present(withPresenter)}
+        onFind={() => setFindOpen(true)}
+        onKeys={() => setKeysOpen(true)}
+        toolSlot={setToolSlot}
+        onShare={() => setShareOpen(true)}
+        onRegenerate={() => setRegenOpen(true)}
+        onReplaceDeck={() => replacing.setOpen(true)}
+      />
+
       <main className="workspace">
-        {canEdit && (
-          <DeckRail
-            deck={deck}
-            tab={deckTab}
-            onTab={setDeckTab}
-            onDeck={ops.changeDeck}
-            beforeChange={flushAll}
-            onGoTo={goTo}
-            onPreview={previewTransition}
-          />
-        )}
+        <SlideStrip
+          picked={picked}
+          onPick={canEdit ? setPicked : undefined}
+          onMoveMany={(ids, to) => bulk(() => ops.moveSlides(ids, to), `Moved ${ids.length} slides`)}
+          working={deckAi.run?.working}
+          deck={deck}
+          visible={visible}
+          currentId={current.id}
+          onSelect={(id) => {
+            goTo(id);
+            setGridOpen(false);
+          }}
+          grid={gridOpen}
+          onToggleGrid={() => setGridOpen((g) => !g)}
+          onSection={(id, name) => ops.patchSlide(id, { section: name })}
+          onApplySimilar={canEdit ? similar.applyNow : undefined}
+          onMove={ops.moveSlide}
+          onDuplicate={ops.duplicateSlide}
+          onSetShown={ops.setShown}
+          onDelete={ops.deleteSlide}
+          onAdd={() => addSlide()}
+          onPaste={ops.pasteAfter}
+          onInsert={(at, kind) => (kind === 'blank' ? ops.insertAt(at, blankSlide()) : addSlide(at))}
+          readOnly={!canEdit}
+        />
         <div className="stage-col">
-          <TopBar
-            deck={deck}
-            canEdit={canEdit}
-            saveState={saveState}
-            peers={live.peers}
-            me={auth.me}
-            onGoTo={goTo}
-            onRename={(title) => persist((d) => ({ ...d, title }))}
-            onReview={(review) => persist((d) => ({ ...d, settings: { ...d.settings, review } }))}
-            onSearch={() => setSearchOpen(true)}
-            exporting={exp.exporting}
-            onDownload={() => void exp.download()}
-            onDownloadPdf={() => void exp.downloadPdf()}
-            onHistory={() => setHistoryOpen(true)}
-            commentsOn={commentsOn}
-            openComments={openComments}
-            onToggleComments={() => setCommentsOn((o) => !o)}
-            onPresent={(withPresenter) => void present(withPresenter)}
-            onFind={() => setFindOpen(true)}
-            onKeys={() => setKeysOpen(true)}
-            toolSlot={setToolSlot}
-            onShare={() => setShareOpen(true)}
-            onRegenerate={() => setRegenOpen(true)}
-            onReplaceDeck={() => replacing.setOpen(true)}
-          />
           <div className={cls('stage-frame', zoom !== 1 && 'is-zoomed')} style={{ '--zoom': zoom } as CSSProperties}>
             <div className="stage-scroll" ref={scrollRef}>
               {stage}
@@ -456,12 +470,16 @@ export function DeckEditor({ deckId }: { deckId: string }) {
             ) : (
               !preview && <SimilarBar key={current.id} offer={similar.offer} slide={current} />
             )}
-            <ZoomControl zoom={zoom} zoomTo={zoomTo} onFit={() => setZoom(1)} />
             {canEdit && !rightOpen && !commentsOn && (
-              <button type="button" className="panel-tab" onClick={() => setRightOpen(true)} title="Show slide settings" aria-label="Show slide settings">
+              <button type="button" className="panel-tab" onClick={() => setRightOpen(true)} title="Show the settings" aria-label="Show the settings">
                 <PanelRight size={15} />
               </button>
             )}
+          </div>
+          {/* Under the canvas, never over the slide: zoom, and Ask AI's place (a portal from AskAI) */}
+          <div className="stage-dock">
+            <ZoomControl zoom={zoom} zoomTo={zoomTo} onFit={() => setZoom(1)} />
+            {canEdit && <div className="ask-slot" />}
           </div>
           <SpeakerNotes
             key={current.id}
@@ -490,31 +508,6 @@ export function DeckEditor({ deckId }: { deckId: string }) {
               }}
             />
           )}
-          <SlideStrip
-            picked={picked}
-            onPick={canEdit ? setPicked : undefined}
-            onMoveMany={(ids, to) => bulk(() => ops.moveSlides(ids, to), `Moved ${ids.length} slides`)}
-            working={deckAi.run?.working}
-            deck={deck}
-            visible={visible}
-            currentId={current.id}
-            onSelect={(id) => {
-              goTo(id);
-              setGridOpen(false);
-            }}
-            grid={gridOpen}
-            onToggleGrid={() => setGridOpen((g) => !g)}
-            onSection={(id, name) => ops.patchSlide(id, { section: name })}
-            onApplySimilar={canEdit ? similar.applyNow : undefined}
-            onMove={ops.moveSlide}
-            onDuplicate={ops.duplicateSlide}
-            onSetShown={ops.setShown}
-            onDelete={ops.deleteSlide}
-            onAdd={() => addSlide()}
-            onPaste={ops.pasteAfter}
-            onInsert={(at, kind) => (kind === 'blank' ? ops.insertAt(at, blankSlide()) : addSlide(at))}
-            readOnly={!canEdit}
-          />
         </div>
         {commentsOn && (
           <CommentsPanel
@@ -529,8 +522,29 @@ export function DeckEditor({ deckId }: { deckId: string }) {
           />
         )}
         {commentsOn && <CommentLayer slide={current} state={comments} active={activeComment} onActive={setActiveComment} />}
-        {!commentsOn && canEdit && rightOpen && (
+        {!commentsOn && canEdit && rightOpen && side === 'deck' && (
+          <DeckSettings
+            deck={deck}
+            tab={deckTab}
+            onTab={setDeckTab}
+            onDeck={ops.changeDeck}
+            beforeChange={flushAll}
+            onGoTo={goTo}
+            onPreview={previewTransition}
+            onSide={setSide}
+            onClose={() => setRightOpen(false)}
+          />
+        )}
+        {!commentsOn && canEdit && rightOpen && side === 'slide' && (
           <SlidePanel
+            onSide={setSide}
+            onContent={(change) => {
+              flushOpen();
+              persist((d) => ({
+                ...d,
+                slides: d.slides.map((s) => (s.id === current.id ? { ...s, content: stripDecor(change(withDecor(s.content, s.block)), s.block) } : s)),
+              }));
+            }}
             onPreview={previewTransition}
             deck={deck}
             slide={current}

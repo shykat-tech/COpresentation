@@ -1,6 +1,7 @@
 /**
  * Deck builder: client research and generation jobs. Shared by the web wizard and the API.
  */
+import { SCENE_NAMES } from './deck';
 import type { Deck, DeckClient, Relationship, ServiceLine } from './deck';
 
 export type ResearchDepth = 'quick' | 'focused' | 'deep';
@@ -186,7 +187,7 @@ export function cleanRegenPrefs(raw: unknown): RegeneratePrefs {
     brandColor: typeof p.brandColor === 'string' && HEX.test(p.brandColor) ? p.brandColor : undefined,
     base: pick(p.base, ['dark', 'light'] as const),
     layer: pick(p.layer, ['regular', 'premium', 'immersive'] as const),
-    scene: pick(p.scene, ['aurora', 'silk', 'mesh', 'drift', 'halo'] as const),
+    scene: pick(p.scene, SCENE_NAMES),
     accent: pick(p.accent, ['neutral', 'brand'] as const),
     fonts: fonts ? { display: id(fonts.display), body: id(fonts.body) } : undefined,
   };

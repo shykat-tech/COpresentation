@@ -14,7 +14,7 @@
   --dlg-shadow: 0 24px 64px -16px rgb(0 0 0 / calc(0.6 * var(--shade))),
     0 2px 6px rgb(0 0 0 / calc(0.12 * var(--shade)));
   border: 1px solid var(--ui-line-strong);
-  border-radius: 12px;
+  border-radius: 16px;
   background: var(--ui-panel);
   box-shadow: var(--dlg-shadow);
   color: var(--ui-fg);
@@ -135,19 +135,19 @@
 
 /* buttons in dialogs: one size, one radius */
 :is(.modal, .drawer, .picker, .find-panel) :is(.primary-btn, .tool-btn, .danger-btn):not(.icon-btn) {
-  height: 32px;
+  height: 36px;
   padding: 0 14px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 500;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
 }
 :is(.modal, .drawer, .picker, .find-panel) .tool-btn:not(.primary-btn):not(.danger-btn) {
-  border: 1px solid var(--ui-line-strong);
-  background: var(--ui-raise);
+  border: 0;
+  background: rgb(var(--tint) / 0.08);
   color: var(--ui-fg);
 }
 :is(.modal, .drawer, .picker, .find-panel) .tool-btn:not(.primary-btn):not(.danger-btn):hover:not(:disabled) {
-  background: rgb(var(--tint) / 0.08);
+  background: rgb(var(--tint) / 0.14);
 }
 .danger-btn {
   border-radius: 8px;
@@ -180,7 +180,7 @@
   background: rgb(220 38 38 / 0.12);
 }
 .app-dialog h2 {
-  font-size: 15px;
+  font-size: 17px;
 }
 .app-dialog p {
   margin-top: 6px;
@@ -193,9 +193,9 @@
 .app-dialog-acts .tool-btn,
 .app-dialog-acts .primary-btn,
 .app-dialog-acts .danger-btn {
-  height: 32px;
-  padding: 0 14px;
-  font-size: 13px;
+  height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
 }
 .app-dialog-acts button:focus-visible {
   outline: 2px solid var(--ui-primary);

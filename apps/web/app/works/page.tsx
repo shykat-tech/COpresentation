@@ -5,6 +5,7 @@ import { Plus, Search } from 'lucide-react';
 import type { WorkItem } from '@pm-deck/shared';
 import { api } from '@/lib/api';
 import { useKept } from '@/lib/deleteLater';
+import { LibraryHead } from '@/components/app/LibraryHead';
 import { SideNav } from '@/components/app/SideNav';
 import { useAuth } from '@/lib/auth';
 import { WorkEditor } from '@/components/works/WorkEditor';
@@ -37,17 +38,17 @@ export default function WorksPage() {
     <div className="app">
       <SideNav />
       <main className="page">
-        <header className="page-head">
-          <div>
-            <h1>Works</h1>
-            <p>Our past projects. Add one here once, then switch it on in any deck under Deck → Case studies.</p>
-          </div>
-          {canEdit && (
-            <button type="button" className="present-btn" onClick={() => setOpen('new')}>
-              <Plus size={15} /> New work
-            </button>
-          )}
-        </header>
+        <LibraryHead
+          title="Works"
+          about="Past projects, ready to drop into a deck as case studies."
+          action={
+            canEdit && (
+              <button type="button" className="present-btn" onClick={() => setOpen('new')}>
+                <Plus size={15} /> New work
+              </button>
+            )
+          }
+        />
 
         {(works?.length ?? 0) > 6 && (
           <div className="lib-filters" role="search">

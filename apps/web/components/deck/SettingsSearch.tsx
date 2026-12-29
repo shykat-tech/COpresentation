@@ -51,7 +51,7 @@ export const SETTINGS: { label: string; place: SettingPlace; keywords?: string }
   { label: 'Card background', place: { slide: true, setting: 'background' }, keywords: 'cards fill' },
   { label: 'Card border', place: { slide: true, setting: 'border' }, keywords: 'cards outline stroke' },
   { label: 'Card corners', place: { slide: true, setting: 'corners' }, keywords: 'cards radius rounded' },
-  { label: 'Background scene', place: { slide: true, setting: 'scene' }, keywords: 'aurora silk mesh drift halo shader immersive' },
+  { label: 'Background scene', place: { slide: true, setting: 'scene' }, keywords: 'aurora silk mesh drift halo horizon planet ribbed glass threads lines tide sea blocks columns pulse dots shader immersive' },
   { label: 'Scene color', place: { slide: true, setting: 'color' }, keywords: 'background tint' },
   { label: 'Scene intensity', place: { slide: true, setting: 'scene-intensity' }, keywords: 'background strength' },
   { label: 'Scene distortion', place: { slide: true, setting: 'scene-noise' }, keywords: 'wind noise background' },

@@ -58,10 +58,7 @@ export default function ActivityPage() {
       <SideNav />
       <main className="page">
         <header className="page-head">
-          <div>
-            <h1>Activity</h1>
-            <p>Everything that happened to decks and the reference library, newest first.</p>
-          </div>
+          <h1>Activity</h1>
         </header>
 
         {error && <p className="notice">{error}</p>}

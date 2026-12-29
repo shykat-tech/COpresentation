@@ -1,10 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { Switch } from '@/components/controls';
 import { useRouter } from 'next/navigation';
-import { FormEvent, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, CircleAlert, ImageUp, LayoutTemplate, Loader2, Search, Sparkles, Trash2, Wand2 } from 'lucide-react';
+import { FormEvent, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ArrowRight, Check, CircleAlert, ImageUp, Loader2, Search, Sparkles, Wand2, X } from 'lucide-react';
 import type { BuilderInput, ClientResearch, Relationship, ResearchDepth, ServiceLine } from '@pm-deck/shared';
 import { api } from '@/lib/api';
 import { useUndo } from '@/lib/undo';
@@ -14,6 +13,8 @@ import { useJob } from './useJob';
 import { RichText } from '../app/RichText';
 import { TemplatePicker } from '../templates/TemplatePreview';
 import { BriefFiles } from './BriefFiles';
+import { ClientCover } from './ClientCover';
+import { QuickDraft, nameFromSite } from './QuickDraft';
 import { startTemplate, useTemplates } from '@/lib/templates';
 
 const STEPS = ['Client', 'Research', 'Brief', 'Generate'] as const;
@@ -32,13 +33,18 @@ const DEPTHS: { id: ResearchDepth; name: string; time: string; desc: string }[] 
   { id: 'deep', name: 'Deep', time: '~3–5 min', desc: 'More searches, competitors’ websites and the wider industry.' },
 ];
 
-const RELATIONSHIPS: { id: Relationship; name: string; desc: string }[] = [
+/** How the sentence on the first step says it. */
+const AS_SAID: Record<Relationship, string> = { new: 'a new client', existing: 'an existing client', retainer: 'on a retainer' };
+
+export const RELATIONSHIPS: { id: Relationship; name: string; desc: string }[] = [
   { id: 'new', name: 'New client', desc: 'Full COdesign intro, clientele and awards' },
   { id: 'existing', name: 'Existing client', desc: 'Short intro' },
   { id: 'retainer', name: 'Retainer', desc: 'Straight to the work' },
 ];
 
-interface State {
+export interface State {
+  /** One screen from the client's website (QuickDraft) instead of the steps. */
+  quick?: boolean;
   step: number;
   input: BuilderInput;
   depth: ResearchDepth;
@@ -86,13 +92,29 @@ export function Wizard() {
       const saved = sessionStorage.getItem(KEY);
       let next: State = saved ? { ...EMPTY, ...(JSON.parse(saved) as State) } : EMPTY;
       // Templates → "New deck": that template's design.
-      const tpl = new URLSearchParams(window.location.search).get('template');
+      const params = new URLSearchParams(window.location.search);
+      const tpl = params.get('template');
       if (tpl) next = { ...next, input: { ...next.input, templateId: tpl } };
+      // Home → a client's website ("Make a first draft"), or "Add the brief" (then the steps, brief included).
+      const site = params.get('site')?.trim().slice(0, 500);
+      const brief = params.has('brief');
+      if (site) {
+        const before = next;
+        next = { ...EMPTY, quick: !brief, input: { ...EMPTY.input, client: { name: nameFromSite('', site), industry: '', website: site } } };
+        if (before.input.client.name && before.input.client.website !== site)
+          undo.offer(`Started a new draft. The one for ${before.input.client.name} was put aside`, () => setS(before));
+      } else if (brief && next.quick) next = { ...next, quick: false };
+      if (params.size) {
+        // Used once: a refresh goes on from here instead of starting over.
+        sessionStorage.setItem(KEY, JSON.stringify(next));
+        window.history.replaceState(null, '', window.location.pathname);
+      }
       setS(next);
     } catch {
       /* ignore */
     }
     setLoaded(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     if (loaded) sessionStorage.setItem(KEY, JSON.stringify(s));
@@ -194,6 +216,7 @@ export function Wizard() {
 
   const next = (e?: FormEvent) => {
     e?.preventDefault();
+    if (!s.input.client.name.trim()) return setError('Type the client’s name first.');
     setError(null);
     set({ step: Math.min(s.step + 1, STEPS.length - 1) });
   };
@@ -204,145 +227,168 @@ export function Wizard() {
     setDetected(null);
   };
 
-  if (!loaded) return <div className="loading">Loading…</div>;
+  if (!loaded) return <div className="activity-skeleton" />;
 
   const researching = research.job?.status === 'running';
   const templateId = startTemplate(templates, s.input.templateId);
-  const templateName = templates?.find((t) => t.id === templateId)?.title ?? 'COdesign';
   const generating = generate.job?.status === 'running' || (s.generateJob && !generate.job && !generate.error);
 
-  return (
-    <div className="wizard">
-      <ol className="wizard-steps" aria-label="Steps">
+  if (s.quick)
+    return (
+      <QuickDraft
+        s={s}
+        set={set}
+        setInput={setInput}
+        setClient={setClient}
+        toggleService={toggleService}
+        research={research}
+        generate={generate}
+        generating={Boolean(generating)}
+        error={error}
+        onError={setError}
+        onResearch={runResearch}
+        onGenerate={runGenerate}
+        templateId={templateId}
+      />
+    );
+
+  const { client } = s.input;
+  const clientName = client.name.trim() || 'the client';
+  const busy = Boolean(generating) || researching;
+
+  /** The floating bar every step ends in: the way back, where you are, the way on. */
+  const dock = (left: ReactNode, right: ReactNode) => (
+    <footer className="nd-dock">
+      <div>{left}</div>
+      <ol aria-label="Steps">
         {STEPS.map((label, i) => (
-          <li key={label} className={i === s.step ? 'on' : i < s.step ? 'done' : undefined} aria-current={i === s.step ? 'step' : undefined}>
-            <span>{i + 1}</span> {label}
+          <li key={label} aria-current={i === s.step ? 'step' : undefined}>
+            <button type="button" disabled={i >= s.step || busy} onClick={() => set({ step: i })}>
+              {i < s.step && <Check size={13} />}
+              {label}
+            </button>
           </li>
         ))}
       </ol>
-
+      <div>{right}</div>
+    </footer>
+  );
+  const backBtn = (
+    <button type="button" className="tool-btn" onClick={back} disabled={busy}>
+      Back
+    </button>
+  );
+  const head = (title: string, lead?: string) => (
+    <header className="nd-head">
+      <h1 ref={headingRef} tabIndex={-1}>
+        {title}
+      </h1>
+      {lead && <p>{lead}</p>}
       {error && (
         <p className="form-error" role="alert">
           <CircleAlert size={14} /> {error}
         </p>
       )}
+    </header>
+  );
 
+  return (
+    <div className="nd" data-step={s.step}>
       {s.step === 0 && (
-        <form className="wizard-card" onSubmit={next}>
-          <h2 ref={headingRef} tabIndex={-1}>
-            Who is the deck for?
-          </h2>
-          <div className="wizard-grid">
-            <label>
-              Client name
-              <input className="field" required value={s.input.client.name} onChange={(e) => setClient({ name: e.target.value })} placeholder="e.g. Doreen Group" autoFocus />
-            </label>
-            <label>
-              Industry
-              <OptionInput kind="industry" value={s.input.client.industry} onChange={(v) => setClient({ industry: v })} placeholder="e.g. Real estate" />
-            </label>
-            <label className="wide">
-              Website <em>optional, but research is much better with it</em>
-              <input
-                className="field"
-                inputMode="url"
-                value={s.input.client.website ?? ''}
-                onChange={(e) => setClient({ website: e.target.value })}
-                onBlur={() => !s.input.brandColor && detect()}
-                placeholder="example.com"
-              />
-            </label>
-            <div className="wide">
-              <span className="field-label">Relationship</span>
-              <div className="choice-row" role="radiogroup" aria-label="Relationship">
-                {RELATIONSHIPS.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={s.input.relationship === r.id}
-                    className={s.input.relationship === r.id ? 'choice on' : 'choice'}
-                    onClick={() => setInput({ relationship: r.id })}
-                  >
-                    <strong>{r.name}</strong>
-                    <span>{r.desc}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
+        <form className="nd-step" onSubmit={next}>
+          <div className="nd-cols">
             <div>
-              <span className="field-label">Services in this pitch</span>
-              <div className="switches">
-                {(['tech', 'design'] as ServiceLine[]).map((svc) => (
-                  <Switch
-                    key={svc}
-                    label={svc === 'tech' ? 'Tech' : 'Creative'}
-                    hint={svc === 'tech' ? 'Web, apps, e-commerce' : 'Brand, art direction'}
-                    checked={s.input.services.includes(svc)}
-                    onChange={() => toggleService(svc)}
+              {head('Who are you pitching to?')}
+              {/* One sentence instead of a form: every gap is a field. */}
+              <div className="nd-say">
+                <p>
+                  We’re pitching{' '}
+                  <span className="nd-pills" role="group" aria-label="Services in this pitch">
+                    {(['tech', 'design'] as ServiceLine[]).map((svc) => (
+                      <button
+                        key={svc}
+                        type="button"
+                        aria-pressed={s.input.services.includes(svc)}
+                        title={svc === 'tech' ? 'Web, apps, e-commerce' : 'Brand, art direction'}
+                        onClick={() => toggleService(svc)}
+                      >
+                        {svc === 'tech' ? 'Tech' : 'Creative'}
+                      </button>
+                    ))}
+                  </span>{' '}
+                  to{' '}
+                  <input className="nd-in" required value={client.name} onChange={(e) => setClient({ name: e.target.value })} placeholder="client name" aria-label="Client name" autoComplete="off" spellCheck={false} />
+                </p>
+                <p>
+                  They work in{' '}
+                  <OptionInput kind="industry" className="nd-in" value={client.industry} onChange={(v) => setClient({ industry: v })} placeholder="industry" aria-label="Industry" />
+                </p>
+                <p>
+                  Their website is{' '}
+                  <input
+                    className="nd-in"
+                    inputMode="url"
+                    value={client.website ?? ''}
+                    onChange={(e) => setClient({ website: e.target.value })}
+                    onBlur={() => !s.input.brandColor && detect()}
+                    placeholder="example.com"
+                    aria-label="Website (optional)"
+                    autoComplete="off"
+                    spellCheck={false}
                   />
-                ))}
+                </p>
+                <p>
+                  They are{' '}
+                  <span className="nd-pills" role="radiogroup" aria-label="Relationship">
+                    {RELATIONSHIPS.map((r) => (
+                      <button key={r.id} type="button" role="radio" aria-checked={s.input.relationship === r.id} onClick={() => setInput({ relationship: r.id })}>
+                        {AS_SAID[r.id]}
+                      </button>
+                    ))}
+                  </span>
+                </p>
               </div>
+              <p className="nd-note">
+                {RELATIONSHIPS.find((r) => r.id === s.input.relationship)?.desc} at the start of the deck.
+                {!client.website && ' Research works much better with their website.'}
+              </p>
             </div>
-            <div>
-              <span className="field-label">Brand colour</span>
-              <div className="color-pick">
-                <input
-                  type="color"
-                  value={s.input.brandColor || '#2f6bff'}
-                  onChange={(e) => setInput({ brandColor: e.target.value })}
-                  aria-label="Brand colour"
-                />
-                <input
-                  className="field"
-                  value={s.input.brandColor ?? ''}
-                  onChange={(e) => setInput({ brandColor: e.target.value })}
-                  placeholder="#2f6bff"
-                  aria-label="Brand colour hex"
-                />
-                <button type="button" className="tool-btn" onClick={detect} disabled={!s.input.client.website || detecting}>
-                  {detecting ? <Loader2 size={14} className="spin" /> : <Wand2 size={14} />} From website
-                </button>
-              </div>
-              {detected && <p className="fine-note">{detected}</p>}
-            </div>
-            <div>
-              <span className="field-label">
-                Client logo <em>optional · shown on the cover and the dashboard</em>
-              </span>
-              <div className="logo-pick">
-                {s.input.client.logo ? (
-                  <div className="logo-stage">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={s.input.client.logo} alt={`${s.input.client.name || 'Client'} logo`} className="logo-preview" />
-                  </div>
-                ) : (
-                  <button type="button" className="logo-stage is-empty" onClick={() => logoRef.current?.click()} disabled={logoBusy}>
-                    {logoBusy ? <Loader2 size={18} className="spin" /> : <ImageUp size={18} />}
-                    <span>{logoBusy ? 'Uploading…' : 'Upload logo'}</span>
-                    <small>PNG, SVG or WebP, transparent works best</small>
+
+            <aside className="nd-cover" aria-label="Their cover">
+              <ClientCover template={templates?.find((t) => t.id === templateId)} input={s.input} />
+              <div className="nd-brand">
+                <label className="nd-color">
+                  <input type="color" value={/^#[0-9a-f]{6}$/i.test(s.input.brandColor ?? '') ? s.input.brandColor : '#2f6bff'} onChange={(e) => setInput({ brandColor: e.target.value })} aria-label="Pick their brand color" />
+                  <input value={s.input.brandColor ?? ''} onChange={(e) => setInput({ brandColor: e.target.value })} placeholder="Brand color" aria-label="Brand color code" spellCheck={false} />
+                </label>
+                {client.website && (
+                  <button type="button" className="tool-btn" onClick={detect} disabled={detecting}>
+                    {detecting ? <Loader2 size={15} className="spin" /> : <Wand2 size={15} />} From their website
                   </button>
                 )}
-                {s.input.client.logo && (
-                  <div className="logo-acts">
-                    <button type="button" className="tool-btn" onClick={() => logoRef.current?.click()} disabled={logoBusy}>
-                      {logoBusy ? <Loader2 size={14} className="spin" /> : <ImageUp size={14} />} Replace
-                    </button>
-                    <button type="button" className="tool-btn" onClick={() => {
-                        const { logo } = s.input.client;
-                        setClient({ logo: undefined });
-                        undo.offer('Removed the client logo', () => setClient({ logo }));
-                      }} aria-label="Remove logo">
-                      <Trash2 size={14} /> Remove
-                    </button>
-                  </div>
+                <button type="button" className="tool-btn" onClick={() => logoRef.current?.click()} disabled={logoBusy}>
+                  {logoBusy ? <Loader2 size={15} className="spin" /> : <ImageUp size={15} />} {logoBusy ? 'Uploading…' : client.logo ? 'Replace logo' : 'Add logo'}
+                </button>
+                {client.logo && (
+                  <button
+                    type="button"
+                    className="tool-btn"
+                    onClick={() => {
+                      const { logo } = client;
+                      setClient({ logo: undefined });
+                      undo.offer('Removed the client logo', () => setClient({ logo }));
+                    }}
+                  >
+                    <X size={15} /> Remove logo
+                  </button>
                 )}
                 <input ref={logoRef} type="file" accept="image/*" hidden onChange={(e) => uploadLogo(e.target.files?.[0])} />
               </div>
+              {detected && <p className="nd-note">{detected}</p>}
               {siteLogo && (
-                <p className="fine-note logo-suggest">
+                <p className="nd-note logo-suggest">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={siteLogo} alt="" /> Found an image that may be the logo on their site.
+                  <img src={siteLogo} alt="" /> This may be their logo.
                   <button
                     type="button"
                     className="link-btn"
@@ -355,252 +401,194 @@ export function Wizard() {
                   </button>
                 </p>
               )}
-            </div>
+            </aside>
           </div>
-          <footer className="wizard-foot">
-            <Link href="/" className="tool-btn">
+          {dock(
+            <Link href="/decks" className="tool-btn">
               Cancel
-            </Link>
-            <button type="submit" className="save-btn" disabled={!s.input.client.name.trim()}>
+            </Link>,
+            <button type="submit" className="save-btn">
               Next <ArrowRight size={15} />
-            </button>
-          </footer>
+            </button>,
+          )}
         </form>
       )}
 
       {s.step === 1 && (
-        <section className="wizard-card">
-          <h2 ref={headingRef} tabIndex={-1}>
-            Research {s.input.client.name}
-          </h2>
-          <div className="choice-row three" role="radiogroup" aria-label="Research depth">
-            {DEPTHS.map((d) => (
-              <button
-                key={d.id}
-                type="button"
-                role="radio"
-                aria-checked={s.depth === d.id}
-                className={s.depth === d.id ? 'choice on' : 'choice'}
-                onClick={() => set({ depth: d.id })}
-                disabled={researching}
-              >
-                <strong>
-                  {d.name} <em>{d.time}</em>
-                </strong>
-                <span>{d.desc}</span>
-              </button>
-            ))}
-          </div>
-          <label className="research-context">
-            <span className="field-label">
-              What should Claude look into? <em>optional · used while researching, and kept with the research</em>
-            </span>
-            <textarea
-              className="field"
-              rows={3}
-              value={s.researchContext}
-              onChange={(e) => set({ researchContext: e.target.value })}
-              disabled={researching}
-              maxLength={2000}
-              placeholder={`e.g. “They plan an online store next year: look at local e-commerce rivals.” · “Focus on ${
-                s.input.client.name || 'their'
-              }’s real-estate business, not the rest.” · “We met their marketing head; they find the current site slow.”`}
-            />
-          </label>
-          {!s.input.client.website && <p className="fine-note">No website given: research uses web search only.</p>}
-          <div className="wizard-actions">
-            <button type="button" className="save-btn" onClick={runResearch} disabled={researching || (!s.input.client.website && s.depth === 'quick')}>
-              {researching ? <Loader2 size={15} className="spin" /> : <Search size={15} />}{' '}
-              {s.research ? 'Research again' : 'Run research'}
-            </button>
-          </div>
-
-          {research.job && research.job.status !== 'done' && <JobSteps job={research.job} />}
-          {research.job?.status === 'failed' && <p className="form-error">{research.job.error}</p>}
-          {research.error && <p className="form-error">{research.error}</p>}
-
-          {s.research && (
+        <section className="nd-step">
+          {head(s.research ? `What we found about ${clientName}` : `What should Claude find out about ${clientName}?`, s.research ? 'Change anything here before the deck is written.' : undefined)}
+          {s.research ? (
+            <ResearchEditor research={s.research} onChange={(r) => set({ research: r })} />
+          ) : research.job && research.job.status !== 'done' ? (
+            <div className="nd-job">
+              <JobSteps job={research.job} />
+            </div>
+          ) : (
             <>
-              <h3 className="wizard-sub">Research summary · edit anything before the deck is written</h3>
-              <ResearchEditor research={s.research} onChange={(research) => set({ research })} />
+              <textarea
+                className="nd-ask"
+                rows={2}
+                value={s.researchContext}
+                onChange={(e) => set({ researchContext: e.target.value })}
+                maxLength={2000}
+                aria-label="What Claude should look into (optional)"
+                placeholder="They plan an online store next year. Look at local rivals."
+              />
+              <div className="nd-depths" role="radiogroup" aria-label="How deep to look">
+                {DEPTHS.map((d) => (
+                  <button key={d.id} type="button" role="radio" aria-checked={s.depth === d.id} disabled={!client.website && d.id === 'quick'} onClick={() => set({ depth: d.id })}>
+                    <b>{d.time.replace('~', '')}</b>
+                    <strong>{d.name}</strong>
+                    <span>{d.desc}</span>
+                  </button>
+                ))}
+              </div>
+              {!client.website && <p className="nd-note">There’s no website to read, so Claude searches the web only.</p>}
             </>
           )}
-
-          <footer className="wizard-foot">
-            <button type="button" className="tool-btn" onClick={back}>
-              <ArrowLeft size={15} /> Back
-            </button>
-            <button type="button" className="save-btn" onClick={() => next()} disabled={researching}>
-              {s.research ? 'Next' : 'Skip research'} <ArrowRight size={15} />
-            </button>
-          </footer>
+          {(research.job?.status === 'failed' || research.error) && (
+            <p className="form-error" role="alert">
+              {research.job?.error ?? research.error}
+            </p>
+          )}
+          {dock(
+            backBtn,
+            s.research ? (
+              <>
+                <button type="button" className="tool-btn" onClick={() => set({ research: null, researchJob: null })}>
+                  Research again
+                </button>
+                <button type="button" className="save-btn" onClick={() => next()}>
+                  Next <ArrowRight size={15} />
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" className="tool-btn" onClick={() => next()} disabled={researching}>
+                  Skip
+                </button>
+                <button type="button" className="save-btn" onClick={runResearch} disabled={researching || (!client.website && s.depth === 'quick')}>
+                  {researching ? <Loader2 size={15} className="spin" /> : <Search size={15} />} {researching ? 'Looking…' : 'Research'}
+                </button>
+              </>
+            ),
+          )}
         </section>
       )}
 
       {s.step === 2 && (
-        <form className="wizard-card" onSubmit={next}>
-          <h2 ref={headingRef} tabIndex={-1}>
-            The brief
-          </h2>
-          <div className="wizard-grid">
-            <div className="wide">
-              Files from the client <em>the forms they filled in and sent back, RFPs, requirement sheets (optional)</em>
-              <BriefFiles
-                files={s.input.files ?? []}
-                onChange={(fn) => setS((x) => ({ ...x, input: { ...x.input, files: fn(x.input.files ?? []) } }))}
-              />
+        <form className="nd-step" onSubmit={next}>
+          {head(`What did ${clientName} ask for?`, 'Paste their words or drop their files. You can also leave this empty.')}
+          <div className="nd-brief">
+            <div className="nd-paper">
+              <RichText label="Brief from the client" minRows={14} value={s.input.brief} onChange={(brief) => setInput({ brief })} placeholder="We want a new corporate website that…" />
             </div>
-            <div className="wide">
-              From the client <em>paste their email, RFP or requirements (optional)</em>
-              <RichText
-                label="Brief from the client"
-                minRows={9}
-                value={s.input.brief}
-                onChange={(brief) => setInput({ brief })}
-                placeholder="We want a new corporate website that…"
-              />
-            </div>
-            <div className="wide">
-              Your notes <em>deadline, budget range, things to stress or avoid</em>
-              <RichText
-                label="Your notes"
-                minRows={4}
-                value={s.input.notes}
-                onChange={(notes) => setInput({ notes })}
-                placeholder="Launch before Eid. They liked our work for Bata."
-              />
+            <div className="nd-brief-side">
+              <BriefFiles files={s.input.files ?? []} onChange={(fn) => setS((x) => ({ ...x, input: { ...x.input, files: fn(x.input.files ?? []) } }))} />
+              <div>
+                <h2>Your notes</h2>
+                <RichText label="Your notes" minRows={4} value={s.input.notes} onChange={(notes) => setInput({ notes })} placeholder="Launch before Eid. They liked our work for Bata." />
+              </div>
             </div>
           </div>
-          <footer className="wizard-foot">
-            <button type="button" className="tool-btn" onClick={back}>
-              <ArrowLeft size={15} /> Back
-            </button>
+          {dock(
+            backBtn,
             <button type="submit" className="save-btn">
               Next <ArrowRight size={15} />
-            </button>
-          </footer>
+            </button>,
+          )}
         </form>
       )}
 
       {s.step === 3 && (
-        <section className="wizard-card">
-          <h2 ref={headingRef} tabIndex={-1}>
-            Generate the deck
-          </h2>
-          <dl className="wizard-summary">
+        <section className="nd-step">
+          {head(generating ? `Writing the deck for ${clientName}` : 'How should it look?', generating ? 'A few minutes. The deck opens by itself.' : undefined)}
+          <div className="nd-last">
             <div>
-              <dt>Client</dt>
-              <dd>
-                {s.input.client.name}
-                {s.input.client.industry && ` · ${s.input.client.industry}`}
-              </dd>
+              {generate.job && generate.job.status !== 'done' ? (
+                <div className="nd-job">
+                  <JobSteps job={generate.job} />
+                </div>
+              ) : null}
+              {(generate.job?.status === 'failed' || generate.error) && (
+                <p className="form-error" role="alert">
+                  {generate.job?.error ?? generate.error}
+                </p>
+              )}
+              {!generating && (
+                <>
+                  <div className="tabs" role="radiogroup" aria-label="Design">
+                    <button type="button" role="radio" className="tab" aria-checked={s.input.design !== 'ai'} aria-pressed={s.input.design !== 'ai'} onClick={() => setInput({ design: 'template' })}>
+                      From a template
+                    </button>
+                    <button type="button" role="radio" className="tab" aria-checked={s.input.design === 'ai'} aria-pressed={s.input.design === 'ai'} onClick={() => setInput({ design: 'ai' })}>
+                      <Sparkles size={15} /> Claude designs it
+                    </button>
+                  </div>
+                  {s.input.design === 'ai' ? (
+                    <div className="nd-wish">
+                      <textarea
+                        className="nd-ask"
+                        rows={2}
+                        maxLength={1000}
+                        value={s.input.designHint ?? ''}
+                        onChange={(e) => setInput({ designHint: e.target.value })}
+                        aria-label="Wishes for the look (optional)"
+                        placeholder="Calm and premium, light pages, serif headings."
+                      />
+                      <span className="design-ideas">
+                        {DESIGN_IDEAS.map((idea) => (
+                          <button key={idea} type="button" className="chip-btn" onClick={() => setInput({ designHint: idea })}>
+                            {idea}
+                          </button>
+                        ))}
+                      </span>
+                      <p className="nd-note">Fonts, page colors, cards and rhythm made for this client. Leave it empty and Claude picks what suits them.</p>
+                    </div>
+                  ) : (
+                    <TemplatePicker value={templateId} onChange={(id) => setInput({ templateId: id })} />
+                  )}
+                </>
+              )}
             </div>
-            <div>
-              <dt>Pitch</dt>
-              <dd>
-                {RELATIONSHIPS.find((r) => r.id === s.input.relationship)?.name} ·{' '}
-                {s.input.services.map((x) => (x === 'tech' ? 'Tech' : 'Creative')).join(' + ')}
-              </dd>
-            </div>
-            <div>
-              <dt>Research</dt>
-              <dd>{s.research ? `${DEPTHS.find((d) => d.id === s.research!.depth)?.name} · ${s.research.sources.length} sources` : 'None'}</dd>
-            </div>
-            <div>
-              <dt>Brief</dt>
-              <dd>{s.input.brief ? `${s.input.brief.slice(0, 90)}${s.input.brief.length > 90 ? '…' : ''}` : 'None'}</dd>
-            </div>
-            <div>
-              <dt>Files</dt>
-              <dd>
-                {s.input.files?.length
-                  ? s.input.files.map((f) => f.name).join(', ')
-                  : 'None'}
-              </dd>
-            </div>
-          </dl>
-          <h3 className="wizard-sub">Design</h3>
-          <div className="choice-row two design-choice" role="radiogroup" aria-label="Design">
-            <button
-              type="button"
-              role="radio"
-              aria-checked={s.input.design !== 'ai'}
-              className={s.input.design !== 'ai' ? 'choice on' : 'choice'}
-              onClick={() => setInput({ design: 'template' })}
-              disabled={Boolean(generating)}
-            >
-              <strong>
-                <LayoutTemplate size={15} /> From a template
-              </strong>
-              <span>
-                Every slide type takes the template’s design.{' '}
-                {s.input.design !== 'ai' && <b className="choice-pick">Using: {templateName}</b>}
-              </span>
-            </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={s.input.design === 'ai'}
-              className={s.input.design === 'ai' ? 'choice on' : 'choice'}
-              onClick={() => setInput({ design: 'ai' })}
-              disabled={Boolean(generating)}
-            >
-              <strong>
-                <Sparkles size={15} /> No template: Claude designs it
-              </strong>
-              <span>A look of its own for this client: fonts, page colors, cards, rhythm, transitions. Their brand color stays.</span>
-            </button>
-          </div>
-          {s.input.design === 'ai' ? (
-            <label className="design-hint">
-              <span className="field-label">
-                Any wishes for the look? <em>optional · otherwise Claude picks what suits the client</em>
-              </span>
-              <textarea
-                className="field"
-                rows={2}
-                maxLength={1000}
-                value={s.input.designHint ?? ''}
-                onChange={(e) => setInput({ designHint: e.target.value })}
-                disabled={Boolean(generating)}
-                placeholder="e.g. “Calm and premium, light pages, serif headings.” · “Bold and young: big type, dark pages.”"
-              />
-              <span className="design-ideas">
-                {DESIGN_IDEAS.map((idea) => (
-                  <button key={idea} type="button" className="chip-btn" onClick={() => setInput({ designHint: idea })} disabled={Boolean(generating)}>
-                    {idea}
-                  </button>
+            <aside className="nd-recap">
+              <h2>What goes in</h2>
+              <dl>
+                {[
+                  { at: 0, label: 'Client', text: [client.name, client.industry].filter(Boolean).join(', ') },
+                  {
+                    at: 0,
+                    label: 'Pitch',
+                    text: `${s.input.services.map((x) => (x === 'tech' ? 'Tech' : 'Creative')).join(' and ')}, ${AS_SAID[s.input.relationship]}`,
+                  },
+                  { at: 1, label: 'Research', text: s.research ? `${DEPTHS.find((d) => d.id === s.research!.depth)?.name}, ${s.research.sources.length} sources` : 'None' },
+                  { at: 2, label: 'Brief', text: s.input.brief ? `${s.input.brief.slice(0, 120)}${s.input.brief.length > 120 ? '…' : ''}` : 'None' },
+                  { at: 2, label: 'Files', text: s.input.files?.length ? s.input.files.map((f) => f.name).join(', ') : 'None' },
+                ].map((r) => (
+                  <div key={r.label}>
+                    <dt>{r.label}</dt>
+                    <dd>{r.text}</dd>
+                    <button type="button" className="link-btn" onClick={() => set({ step: r.at })} disabled={busy} aria-label={`Change: ${r.label}`}>
+                      Change
+                    </button>
+                  </div>
                 ))}
-              </span>
-            </label>
-          ) : (
-            <TemplatePicker value={templateId} onChange={(id) => setInput({ templateId: id })} />
-          )}
-          <p className="fine-note">
-            <Sparkles size={13} /> Claude writes the client-specific slides. COdesign’s own slides stay as they are, references come
-            from the library, and budget amounts are left for you to fill in.
-          </p>
-
-          {generate.job && <JobSteps job={generate.job} />}
-          {generate.job?.status === 'failed' && <p className="form-error">{generate.job.error}</p>}
-          {generate.error && <p className="form-error">{generate.error}</p>}
-
-          <footer className="wizard-foot">
-            <button type="button" className="tool-btn" onClick={back} disabled={Boolean(generating)}>
-              <ArrowLeft size={15} /> Back
-            </button>
+              </dl>
+              <p className="nd-note">COdesign’s own slides stay as they are. References come from the library. Prices are left for you to fill in.</p>
+              {!generating && (
+                <button type="button" className="link-btn" onClick={startOver}>
+                  Start over
+                </button>
+              )}
+            </aside>
+          </div>
+          {dock(
+            backBtn,
             <button type="button" className="save-btn" onClick={runGenerate} disabled={Boolean(generating)}>
-              {generating ? <Loader2 size={15} className="spin" /> : <Sparkles size={15} />}{' '}
-              {generating ? 'Writing the deck…' : 'Generate deck'}
-            </button>
-          </footer>
+              {generating ? <Loader2 size={15} className="spin" /> : <Sparkles size={15} />} {generating ? 'Writing…' : 'Write the deck'}
+            </button>,
+          )}
         </section>
-      )}
-
-      {s.step > 0 && !generating && (
-        <button type="button" className="link-btn start-over" onClick={startOver}>
-          Start over
-        </button>
       )}
     </div>
   );

@@ -1,0 +1,1502 @@
+/* =========================================================================
+   APP PAGES (Home, Decks, Client views, Templates, Library, Brand, Activity, Settings, New deck).
+   The layout of every page; its light, motion and Home's opening are in 64-light-depth.css. Neutral black and white: white is
+   the main action, a soft fill is what is picked, slides bring the color. No boxes around cards; lists split by hairlines;
+   filled fields; 38px controls, radius 10. Colors: the --ui-* tokens, never raw ones.
+
+   Widths: ≥ 1024px full nav · 761–1023px a 72px icon rail (labels as tooltips) · ≤ 760px a top bar.
+   ========================================================================= */
+.app {
+  --page-x: clamp(24px, 4vw, 56px);
+  --pic-r: 6px;
+  --sel-fill: var(--ui-well);
+  --fill: var(--ui-well);
+  --fill-hover: var(--ui-hover);
+  isolation: isolate;
+  grid-template-columns: 232px minmax(0, 1fr);
+  background: var(--ui-bg);
+  color: var(--ui-fg);
+  font-family: var(--font-app);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.app .page :focus-visible {
+  outline-color: var(--ui-focus);
+}
+
+/* ---------- the sign: COdesign's logo and the name ---------- */
+.brand {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+}
+.brand .brand-mark {
+  flex: none;
+  margin: 0;
+}
+.brand .wordmark {
+  font: 500 15px/1 var(--font-app);
+  letter-spacing: -0.02em;
+}
+
+/* ---------- side nav ---------- */
+.app .sidenav {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  padding: 24px 12px 16px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  border: 0;
+  background: var(--ui-side);
+}
+.app .sidenav::-webkit-scrollbar {
+  display: none;
+}
+.app .sidenav .brand-link {
+  padding: 4px 12px 24px;
+  border-radius: 10px;
+  color: var(--ui-fg);
+  text-decoration: none;
+}
+.app .sidenav nav {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.app .sidenav nav a {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: none;
+  color: var(--ui-muted);
+  font-size: 14px;
+  font-weight: 500;
+  transition: background 0.15s, color 0.15s;
+}
+.app .sidenav nav a svg {
+  flex: none;
+}
+.app .sidenav nav a:hover {
+  color: var(--ui-fg);
+}
+.app .sidenav nav a.on {
+  background: var(--ui-raise);
+  color: var(--ui-fg);
+  font-weight: 500;
+}
+.app .nav-gap {
+  flex: 1;
+  min-height: 20px;
+}
+.app .sidenav-foot {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 0 0;
+  border: 0;
+}
+.app .sidenav-foot .theme-switch {
+  justify-self: start;
+  margin-left: 8px;
+}
+.app .sidenav .whoami {
+  margin: 0;
+  padding: 0 0 0 10px;
+  border: 0;
+  background: none;
+}
+.app .sidenav .whoami-text b {
+  font-size: 14px;
+}
+.app .sidenav .whoami-text small {
+  font-size: 13px;
+}
+.app .whoami-avatar {
+  background: var(--ui-raise);
+}
+
+/* ---------- page + header ---------- */
+.app .page {
+  width: 100%;
+  max-width: 1600px;
+  padding: 48px var(--page-x) 64px;
+}
+.app .page-head {
+  align-items: center;
+  gap: 16px 32px;
+  margin-bottom: 32px;
+}
+.app .page h1:not(.slide *) {
+  margin: 0;
+  font-family: var(--font-app);
+  font-size: 34px;
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.app .page-head p {
+  max-width: 60ch;
+  margin: 12px 0 0;
+  color: var(--ui-muted);
+  font-size: 15px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.app .page-head-acts {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.app .page h2:where(:not(.slide *)) {
+  margin: 0 0 20px;
+  color: var(--ui-fg);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  text-transform: none;
+}
+.sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.app .page .sec-head h2 {
+  margin: 0;
+}
+.app .page .empty {
+  margin: 0;
+  max-width: 52ch;
+  color: var(--ui-muted);
+  font-size: 14px;
+}
+
+/* ---------- buttons ---------- */
+.app .page :is(.present-btn, .page-cta, .save-btn, .tool-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ui-go);
+  color: var(--ui-go-ink);
+  box-shadow: none;
+  font: 500 14px var(--font-app);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+.app .page :is(.present-btn, .page-cta, .save-btn):hover:not(:disabled) {
+  background: var(--ui-go-hover);
+  filter: none;
+}
+.app .page :is(.tool-btn, .page-cta.is-quiet) {
+  background: var(--fill);
+  color: var(--ui-fg);
+}
+.app .page :is(.tool-btn, .page-cta.is-quiet):hover:not(:disabled) {
+  background: var(--fill-hover);
+  opacity: 1;
+}
+.app .page :is(.save-btn, .tool-btn):disabled {
+  opacity: 0.45;
+}
+
+/* ---------- filled wells: search, fields, segments, choices ---------- */
+.app .page :is(.lib-search, .field) {
+  height: 38px;
+  border: 0;
+  border-radius: 10px;
+  background-color: var(--fill);
+  box-shadow: none;
+  font-size: 14px;
+}
+.app .page .field {
+  padding-inline: 14px;
+}
+.app .page :is(textarea, .rich-text).field {
+  height: auto;
+}
+.app .page .lib-search {
+  gap: 10px;
+  padding: 0 14px;
+}
+.app .page .lib-search input {
+  font-size: 14px;
+}
+.app .page .lib-search input::placeholder,
+.app .page .field::placeholder {
+  color: var(--ui-muted);
+  opacity: 1;
+}
+.app .page :is(.lib-search:focus-within, .field:focus, .rich-text:focus-within) {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 0;
+  background-color: var(--fill);
+  box-shadow: none;
+}
+.app .page .lib-search input:focus-visible {
+  outline: 0;
+}
+/* tabs: the open one has a soft fill */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: var(--ui-muted);
+  font: 500 14px var(--font-app);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+}
+.tab em {
+  font-style: normal;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.tab:hover:not(:disabled) {
+  color: var(--ui-fg);
+}
+.tab:is([aria-pressed='true'], [aria-current='page']) {
+  background: var(--sel-fill);
+  color: var(--ui-fg);
+}
+.tab:disabled {
+  cursor: default;
+}
+.app .page .seg {
+  height: 38px;
+  padding: 3px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--fill);
+}
+.app .page .seg button {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 7px;
+  font-size: 14px;
+}
+.app .page .seg button.on {
+  background: var(--ui-bg);
+  color: var(--ui-fg);
+  box-shadow: none;
+}
+.app .notice {
+  margin: 0 0 24px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--fill);
+  font-size: 14px;
+}
+
+/* ---------- toolbars ---------- */
+.app .deck-tools,
+.app .lib-filters {
+  gap: 8px;
+  margin-bottom: 28px;
+}
+.app .deck-tools .tabs {
+  margin-right: auto;
+}
+.app .deck-search {
+  flex: 0 1 300px;
+  margin: 0;
+}
+.app .page :is(.deck-sort, .deck-whose) {
+  width: auto;
+  padding-right: 32px;
+  background-position: right 12px center;
+}
+.app .lib-filters .lib-search {
+  flex: 1 1 260px;
+}
+.app .mockup-filters {
+  gap: 4px;
+  margin-bottom: 28px;
+}
+.app .mockup-chip {
+  height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: var(--ui-muted);
+  font: 500 14px var(--font-app);
+}
+.app .mockup-chip:hover {
+  background: none;
+  color: var(--ui-fg);
+}
+.app .mockup-chip.on {
+  background: var(--fill);
+  color: var(--ui-fg);
+}
+
+/* ---------- cards: the picture, its words underneath ---------- */
+.app .deck-grid,
+.app .lib-grid {
+  gap: 36px 24px;
+}
+.app :is(.deck-grid, .work-grid) {
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+}
+.app .lib-grid:not(.work-grid, .logo-grid) {
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+}
+.app .lib-grid.logo-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+}
+.app .page :is(.deck-card, .lib-card) {
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pic-r);
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  transform: none;
+}
+.app .page :is(.deck-thumb, .work-thumb, .ref-thumb, .logo-card-pic, .mockup-card-art, .tpl-preview .thumb) {
+  border-radius: var(--pic-r);
+  overflow: hidden;
+  box-shadow: 0 0 0 1px rgb(var(--tint) / 0.12);
+  transition: transform 0.2s var(--ease);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .app .page :is(.deck-card:not(.skeleton), .lib-card:not(:disabled, div, .skeleton)):hover :is(.deck-thumb, .work-thumb, .ref-thumb, .logo-card-pic, .mockup-card-art) {
+    transform: translateY(-3px);
+  }
+}
+.app .page :is(.deck-card, .lib-card):focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 4px;
+}
+.app .deck-thumb::after {
+  content: none;
+}
+.app .page :is(.deck-info, .work-card-body, .lib-card-body, .logo-card-body, .mockup-card-body) {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px 0 0;
+  color: var(--ui-muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.app .page :is(.work-card-body strong, .lib-card-top strong, .logo-card-body strong, .mockup-card-body strong, .deck-name) {
+  color: var(--ui-fg);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+.app .page :is(.work-card-body, .logo-card-body, .mockup-card-body) :is(span, small) {
+  font-size: 14px;
+}
+.app .stars {
+  color: var(--ui-soft);
+}
+
+/* decks */
+.app .deck-card-wrap .deck-card {
+  height: auto;
+}
+.app .deck-thumb > .thumb,
+.app .deck-card:hover .deck-thumb > .thumb {
+  transform: none;
+}
+.deck-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.deck-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.deck-name:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.app .deck-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app .deck-info .by {
+  margin: 0;
+  font-size: 13px;
+}
+/* where the pitch stands: a word, and for editors the list to change it */
+.deck-stage {
+  flex: none;
+  color: var(--ui-muted);
+  font: 500 14px/1.4 var(--font-app);
+}
+.deck-stage {
+  --dot: rgb(var(--tint) / 0.35);
+  padding-left: 13px;
+  background: radial-gradient(circle at 3.5px 50%, var(--dot) 3px, transparent 3.6px) no-repeat;
+}
+.deck-stage.is-sent {
+  --dot: var(--ui-fg);
+  color: var(--ui-fg);
+}
+.deck-stage.is-won {
+  --dot: var(--ui-ok);
+  color: var(--ui-ok);
+}
+select.deck-stage {
+  margin: -4px -8px;
+  padding: 4px 8px 4px 21px;
+  border: 0;
+  border-radius: 8px;
+  background-position-x: 8px;
+  appearance: none;
+  cursor: pointer;
+}
+select.deck-stage:hover {
+  background-color: rgb(var(--tint) / 0.08);
+}
+select.deck-stage option {
+  background: var(--ui-panel);
+  color: var(--ui-fg);
+}
+/* over the cover picture: fixed colors */
+.app .deck-thumb .deck-count-pill {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 1;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: rgb(12 12 14 / 0.82);
+  color: #f2f2f3;
+  font: 500 13px/1.3 var(--font-app);
+  letter-spacing: 0;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.app .deck-card:is(:hover, :focus-visible) .deck-count-pill {
+  opacity: 1;
+}
+.app .deck-actions {
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgb(12 12 14 / 0.94);
+  backdrop-filter: none;
+}
+.app .deck-actions .icon-btn {
+  color: rgb(255 255 255 / 0.85);
+}
+.app .deck-actions .icon-btn:hover {
+  background: rgb(255 255 255 / 0.16);
+  color: #fff;
+}
+.app .page .deck-empty {
+  align-items: flex-start;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: var(--ui-muted);
+  font-size: 15px;
+  text-align: left;
+}
+
+/* ---------- Home ---------- */
+.app .home {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+}
+.home > * {
+  flex: none;
+}
+.app .home .notice {
+  margin: 0;
+}
+.home-start {
+  display: grid;
+  gap: 24px;
+  max-width: 860px;
+}
+.home-ask {
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 16px;
+  background: var(--ui-well);
+}
+.home-ask:focus-within {
+  outline: 2px solid var(--ui-focus);
+}
+.home-ask input {
+  flex: 1;
+  min-width: 0;
+  height: 56px;
+  padding: 0 14px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ui-fg);
+  font: 400 17px var(--font-app);
+}
+.home-ask input::placeholder {
+  color: var(--ui-muted);
+  opacity: 1;
+}
+.app .page .home-ask .save-btn {
+  height: 56px;
+  padding: 0 24px;
+}
+.home-other {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: -12px 0 0 -10px;
+}
+.app .page :is(.home-other, .sec-head) .page-cta.is-quiet {
+  padding: 0 14px;
+  background: none;
+}
+.app .page :is(.home-other, .sec-head) .page-cta.is-quiet:hover {
+  background: var(--fill);
+}
+.reads {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.reads > li {
+  border-top: 1px solid var(--ui-line);
+}
+.reads > li:last-child {
+  border-bottom: 1px solid var(--ui-line);
+}
+.reads > li:not(:has(> a)),
+.reads > li > a {
+  display: grid;
+  gap: 4px;
+  padding: 16px 0;
+  color: inherit;
+  text-decoration: none;
+}
+.reads-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.reads-top b {
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.reads-top b + b {
+  flex: none;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.reads time {
+  flex: none;
+  color: var(--ui-muted);
+}
+.views .reads li > span:last-child {
+  color: var(--ui-muted);
+}
+
+/* ---------- Client views ---------- */
+.app .views .page-head {
+  align-items: flex-end;
+  margin-bottom: 48px;
+}
+.app .views .views-deck {
+  margin: 0 0 12px;
+}
+.views-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  gap: 48px 64px;
+}
+.views-bars {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.views-bars li {
+  display: grid;
+  grid-template-columns: minmax(96px, 168px) minmax(0, 1fr) 52px;
+  align-items: center;
+  gap: 16px;
+}
+.views-bars li > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.views-bar i {
+  display: block;
+  height: 32px;
+  border-radius: 6px;
+  background: rgb(var(--tint) / 0.16);
+}
+.views-bars .is-top i {
+  background: var(--ui-go);
+}
+.views-bars b {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.app .page :is(.views-sum, .views-note) {
+  margin: 12px 0 0;
+  color: var(--ui-muted);
+}
+.app .page .views-sum {
+  margin-top: 20px;
+}
+.app .page .views-cols .reads + h2 {
+  margin-top: 36px;
+}
+.views-cols .tabs,
+.quick .tabs {
+  margin-left: -4px;
+}
+.views-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 48px;
+  padding: 28px;
+  border-radius: 16px;
+  background: var(--ui-well);
+}
+.views-next > div {
+  flex: 1 1 380px;
+}
+.app .page .views-next h2 {
+  margin-bottom: 6px;
+}
+.views-next p {
+  max-width: 60ch;
+  margin: 0;
+}
+
+/* ---------- Templates: the picked look large, all of them to choose from ---------- */
+.app .tpl-preview {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.app .page .tlib-sec {
+  margin-top: 48px;
+}
+.app .page .tlib-removed {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.app .page .tpl-pick-card {
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  padding: 8px;
+}
+.app .page .tpl-pick-card:hover {
+  background: var(--ui-side);
+}
+.app .page .tpl-pick-card.on {
+  background: none;
+  box-shadow: 0 0 0 2px var(--ui-primary);
+}
+.app .page .tpl-pick-card > small {
+  color: var(--ui-muted);
+  font-size: 13px;
+}
+
+/* references: search + one Filter button; the filters that are on are chips under it */
+.app .stars {
+  color: var(--ui-soft);
+}
+.lib-card-about {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app .page .ref-tools {
+  display: flex;
+  flex-wrap: nowrap;
+}
+.ref-filter {
+  position: relative;
+  flex: none;
+}
+.ref-filter-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  gap: 10px;
+  width: min(300px, calc(100vw - 24px));
+  padding: 14px;
+  border: 1px solid var(--pop-line);
+  border-radius: 16px;
+  background: var(--pop-sheen), var(--pop-glass);
+  -webkit-backdrop-filter: var(--pop-blur);
+  backdrop-filter: var(--pop-blur);
+  box-shadow: var(--pop-hi), 0 16px 40px -12px rgb(0 0 0 / calc(0.6 * var(--shade)));
+}
+.ref-filter-pop label {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: center;
+  color: var(--ui-soft);
+  font-size: 13px;
+}
+.app .page .ref-filter-pop .field {
+  width: 100%;
+  height: 34px;
+  font-size: 13px;
+}
+.ref-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: -6px 0 16px;
+}
+.ref-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px 0 11px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: rgb(var(--tint) / 0.1);
+  color: var(--ui-fg);
+  font: 500 12.5px var(--font-app);
+}
+.ref-chip:hover {
+  background: rgb(var(--tint) / 0.16);
+}
+.ref-chips .link-btn {
+  margin-left: 6px;
+  font-size: 12.5px;
+}
+.new-ref {
+  width: min(520px, calc(100vw - 48px));
+}
+.new-ref-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 12px;
+}
+.new-ref-fields > * {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--ui-soft);
+  font-size: 13px;
+}
+.new-ref-fields > .is-wide {
+  grid-column: 1 / -1;
+}
+.new-ref-fields > .form-error {
+  display: flex;
+  margin: 0;
+  color: var(--ui-danger);
+}
+.new-ref-fields em {
+  color: var(--ui-muted);
+  font-style: normal;
+}
+.new-ref-fields .field {
+  width: 100%;
+  height: 38px;
+}
+.new-ref-service {
+  --cols: 2;
+}
+/* mockups, logos */
+.app .page .mockup-card-art {
+  background-color: var(--fill);
+}
+.app .page .mockup-section {
+  margin-top: 48px;
+}
+.app .page .mockup-filters + .mockup-section,
+.app .page .notice + .mockup-section {
+  margin-top: 0;
+}
+
+/* ---------- Client brands: one line each ---------- */
+.brands {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.brands li {
+  border-top: 1px solid var(--ui-line);
+}
+.brands li:last-child {
+  border-bottom: 1px solid var(--ui-line);
+}
+.brands button {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 1fr) 120px;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+  min-height: 76px;
+  padding: 12px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.brands button:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.brands button:disabled {
+  color: inherit;
+  cursor: default;
+}
+.brands b {
+  font-size: 15px;
+  font-weight: 500;
+}
+.kit-swatches {
+  display: flex;
+  gap: 6px;
+}
+.kit-swatches span {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.35);
+}
+.kit-swatches span:first-child {
+  width: 72px;
+}
+.brand-fonts {
+  color: var(--ui-muted);
+}
+/* logos may be black or white: a mid grey shows both */
+.brand-logo {
+  display: grid;
+  place-items: center;
+  height: 52px;
+}
+.brand-logo img {
+  box-sizing: border-box;
+  max-width: 100%;
+  height: 52px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: #8d8983;
+  object-fit: contain;
+}
+
+/* loading: the picture's shape, a quiet shimmer */
+.app .page :is(.deck-card.skeleton, .lib-card.skeleton) {
+  height: auto;
+  min-height: 0;
+  pointer-events: none;
+}
+.app .page :is(.deck-card.skeleton .deck-thumb, .lib-card.skeleton, .deck-card.skeleton .deck-info i, .activity-skeleton) {
+  border: 0;
+  background: linear-gradient(90deg, var(--fill), var(--fill-hover), var(--fill)) 0 0 / 200% 100%;
+  box-shadow: none;
+  animation: page-shimmer 1.4s ease-in-out infinite;
+}
+.app .page .lib-card.skeleton {
+  aspect-ratio: 16 / 10;
+}
+.app .deck-card.skeleton .deck-info i {
+  width: 60%;
+  height: 14px;
+  margin-top: 4px;
+  border-radius: 4px;
+}
+.app .deck-card.skeleton .deck-info i + i {
+  width: 36%;
+}
+@keyframes page-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+/* ---------- activity: the day on the left, what happened as rows on the right ---------- */
+.app .page .activity {
+  gap: 0;
+  margin: 0;
+  border-bottom: 1px solid var(--ui-line);
+}
+.app .page .activity p {
+  gap: 10px;
+  padding: 14px 0;
+  border: 0;
+  border-top: 1px solid var(--ui-line);
+  border-radius: 0;
+  background: none;
+  font-size: 14px;
+}
+.app .page .activity time {
+  padding-left: 16px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.app .activity-day {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.28fr) minmax(0, 1fr);
+  gap: 0 32px;
+}
+.app .activity-day + .activity-day {
+  margin-top: 40px;
+}
+.app .page .activity-day h2 {
+  position: sticky;
+  top: 24px;
+  align-self: start;
+  margin: 0;
+  padding-top: 12px;
+}
+
+/* ---------- settings: what it is on the left, the setting on the right ---------- */
+.app .page .setting-card {
+  display: grid;
+  grid-template-columns: minmax(200px, 0.42fr) minmax(0, 1fr);
+  gap: 0 56px;
+  margin: 0;
+  padding: 32px 0;
+  border: 0;
+  border-top: 1px solid var(--ui-line);
+  border-radius: 0;
+  background: none;
+}
+.app .page .setting-card > * {
+  grid-column: 2;
+}
+.app .page .setting-card > .setting-head {
+  grid-column: 1;
+  grid-row: 1 / span 6;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 14px;
+}
+.app .page .setting-head h2 {
+  margin: 0;
+}
+.app .setting-head p {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.app .lock {
+  padding: 0;
+  border: 0;
+  font-size: 13px;
+}
+.app .page .setting-grid {
+  gap: 18px;
+  margin: 0;
+}
+.app .page .setting-grid select {
+  height: 38px;
+  border: 0;
+  border-radius: 10px;
+  background-color: var(--fill);
+}
+.app .page .people {
+  margin: 0;
+}
+.app .page .people li {
+  padding: 14px 0;
+}
+.app .page .people li:first-child {
+  padding-top: 0;
+}
+.app .people .whoami-avatar {
+  width: 38px;
+  height: 38px;
+}
+.app .people .whoami-text b {
+  font-size: 14px;
+  font-weight: 500;
+}
+.app .people .whoami-text small {
+  font-size: 13px;
+}
+.app .page .fine {
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+/* ---------- new deck: from a website (QuickDraft) ---------- */
+.quick-cols {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(0, 2.2fr);
+  gap: 40px 64px;
+}
+.quick-side {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 32px;
+  min-width: 0;
+}
+.quick-side > * {
+  max-width: 100%;
+}
+.quick-steps {
+  justify-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.quick-steps li {
+  display: flex;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--ui-line);
+}
+.quick-steps li:last-child {
+  border-bottom: 1px solid var(--ui-line);
+}
+.quick-steps li.is-waiting {
+  color: var(--ui-muted);
+}
+.quick-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 25px;
+}
+.is-done > .quick-icon {
+  color: var(--ui-ok);
+}
+.is-failed > .quick-icon {
+  color: var(--ui-danger);
+}
+.quick-steps li > span:last-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.quick-steps b {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 25px;
+}
+.quick-steps small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: var(--ui-muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.quick-steps small i {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.4);
+  vertical-align: -2px;
+}
+.quick-side fieldset {
+  justify-self: stretch;
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.quick-side label {
+  display: grid;
+  gap: 8px;
+  font-weight: 500;
+}
+.quick-side .field {
+  width: 100%;
+  font-weight: 400;
+}
+.app .page .quick-side h2 {
+  margin-bottom: 10px;
+}
+.quick-main {
+  min-width: 0;
+}
+/* every look in its own colors: the ring says which one is picked */
+.app .page .tpl-pick .tpl-preview {
+  opacity: 1 !important;
+  filter: none !important;
+}
+.app .page .tpl-pick-flag {
+  display: none;
+}
+.app .quick-main .tpl-pick {
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: 20px;
+}
+
+/* ---------- new deck: step by step ---------- */
+.research {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.app .research {
+  gap: 24px 20px;
+}
+.research label {
+  min-width: 0;
+}
+.research .field {
+  width: 100%;
+  min-width: 0;
+}
+.app .page :is(.switch-row, .ccard, .logo-stage.is-empty) {
+  border: 0;
+  border-radius: 10px;
+  background: var(--fill);
+}
+.app .page .ccard:hover:not(:disabled) {
+  background: var(--fill-hover);
+}
+.app .page .ccard.on {
+  background: var(--fill);
+  box-shadow: 0 0 0 2px var(--ui-primary);
+}
+.color-pick {
+  flex-wrap: wrap;
+}
+.app .page .color-pick .field {
+  width: 120px;
+}
+.app .page .color-pick input[type='color'] {
+  width: 44px;
+  height: 38px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--fill);
+}
+/* the form scrolls under it */
+
+/* ---------- pop-ups over the pages: glass, dense enough to read over bright pictures ---------- */
+.lib-detail-wrap {
+  background: rgb(0 0 0 / calc(0.5 * var(--shade)));
+}
+.lib-detail {
+  border-left-color: var(--pop-line);
+  background: var(--pop-glass);
+  -webkit-backdrop-filter: var(--pop-blur);
+  backdrop-filter: var(--pop-blur);
+  animation-name: glass-slide;
+}
+.lib-detail:has(> .work-foot) {
+  display: flex;
+  flex-direction: column;
+}
+.lib-detail:has(> .work-foot) > * {
+  flex: none;
+}
+.lib-detail > .work-foot {
+  margin-top: auto;
+  margin-bottom: -22px;
+}
+.lib-detail .work-foot {
+  background: var(--ui-panel);
+}
+.lib-detail .field {
+  border-color: transparent;
+  background-color: var(--ui-well);
+}
+
+/* ---------- the version: the bottom right corner of Home and Decks, after the last deck when the list is long ---------- */
+.app .page:has(> .app-version) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 20px;
+}
+.app .page:has(> .app-version) > * {
+  flex: none;
+}
+.app-version {
+  width: fit-content;
+  margin: auto 0 0 auto;
+  padding-top: 40px;
+  color: var(--ui-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+}
+.app .home .app-version {
+  padding-top: 0;
+}
+/* a local dev server: clear of Next's own button in the same corner */
+.app-version.is-dev {
+  margin-right: calc(64px - var(--page-x));
+}
+
+/* ---------- tablets: the nav is an icon rail ---------- */
+@media (min-width: 761px) and (max-width: 1023px) {
+  .app {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+  .app .sidenav {
+    align-items: center;
+  }
+  .app .sidenav .brand-link {
+    padding: 4px 0 24px;
+  }
+  .app .sidenav :is(.wordmark, .nav-label, .whoami-text) {
+    display: none;
+  }
+  .app .sidenav nav {
+    width: 100%;
+  }
+  .app .sidenav nav a {
+    justify-content: center;
+    padding: 0;
+  }
+  .app .sidenav-foot {
+    justify-items: center;
+  }
+  .app .sidenav-foot .theme-switch {
+    grid-auto-flow: row;
+    margin: 0;
+  }
+  .app .sidenav .whoami {
+    flex-direction: column;
+    gap: 6px;
+    padding: 0;
+  }
+}
+@media (max-width: 1100px) {
+  .app .page .setting-card,
+  .views-cols,
+  .quick-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app .page .setting-card {
+    gap: 24px;
+  }
+  .app .page .setting-card > *,
+  .app .page .setting-card > .setting-head {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .app .page .setting-card > .fine {
+    margin: 0;
+  }
+  .app .deck-search {
+    flex: 1 1 200px;
+  }
+  .app .deck-tools .tabs {
+    flex: 1 1 100%;
+  }
+}
+@media (max-width: 900px) {
+  .app .page-head {
+    flex-wrap: wrap;
+  }
+}
+
+/* ---------- phones: the nav is a top bar, its links one scrolling row ---------- */
+@media (max-width: 760px) {
+  .app {
+    --page-x: 16px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .app .sidenav {
+    position: static;
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: space-between;
+    height: auto;
+    min-width: 0;
+    gap: 8px;
+    padding: 12px 16px 8px;
+    overflow: visible;
+  }
+  .app .sidenav .brand-link {
+    padding: 4px 0;
+  }
+  .app .sidenav nav {
+    order: 3;
+    flex: 0 0 calc(100% + 32px);
+    flex-flow: row nowrap;
+    margin: 0 -16px;
+    padding: 2px 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .app .nav-gap {
+    display: none;
+  }
+  .app .sidenav nav a {
+    gap: 8px;
+  }
+  .app .sidenav-foot {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+  }
+  .app .sidenav-foot .theme-switch {
+    margin: 0;
+  }
+  .app .sidenav .whoami {
+    padding: 0;
+  }
+  .app .page {
+    padding: 28px var(--page-x) 48px;
+  }
+  .app .page-head {
+    gap: 20px;
+    margin-bottom: 24px;
+  }
+  .app .views .page-head {
+    margin-bottom: 32px;
+  }
+  .app .page h1:not(.slide *) {
+    font-size: 32px;
+  }
+  .app .home {
+    gap: 40px;
+  }
+  .home-ask {
+    flex-direction: column;
+  }
+  .app :is(.deck-grid, .lib-grid) {
+    gap: 28px 16px;
+  }
+  /* one row that scrolls, as the menu above it */
+  .app .page .deck-tools .tabs {
+    flex-wrap: nowrap;
+    margin-inline: calc(-1 * var(--page-x));
+    padding-inline: var(--page-x);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .app .deck-tools .tabs {
+    flex-basis: calc(100% + 2 * var(--page-x));
+  }
+  .app .deck-search {
+    flex: 1 1 100%;
+  }
+  .app .page :is(.deck-sort, .deck-whose) {
+    flex: 1 1 0;
+  }
+  .views-bars li {
+    grid-template-columns: 96px minmax(0, 1fr) 44px;
+    gap: 10px;
+  }
+  .views-next {
+    padding: 20px;
+  }
+  /* References: search on its own row, filters two by two */
+  .app .lib-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .app .lib-filters .lib-search,
+  .app .page .lib-filters .seg-scope {
+    grid-column: 1 / -1;
+  }
+  .app .lib-filters .field {
+    width: 100%;
+    min-width: 0;
+  }
+  /* small pictures: two to a row */
+  .app .lib-grid:is(.mockup-grid, .logo-grid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .brands button {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 16px;
+  }
+  .brand-logo {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .brand-logo img {
+    max-width: 104px;
+  }
+  .app .activity-day {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .app .page .activity-day h2 {
+    position: static;
+    padding: 0;
+  }
+  .app .page .activity-day .activity p {
+    flex-wrap: wrap;
+  }
+  .research {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* small phones: the profile picture goes (sign out stays), so the top bar is one row */
+@media (max-width: 420px) {
+  .app .sidenav .whoami-avatar {
+    display: none;
+  }
+  .app .sidenav-foot .theme-switch.is-compact button {
+    width: 27px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app .page :is(.skeleton, .skeleton *, .activity-skeleton) {
+    animation: none;
+  }
+}

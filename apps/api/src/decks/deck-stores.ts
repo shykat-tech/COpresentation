@@ -15,6 +15,8 @@ export interface DeckStore {
   /** Returns null when the deck does not exist. */
   get(id: string): Promise<Deck | null>;
   put(deck: Deck): Promise<Deck>;
+  /** Only the settings: slides being saved at the same moment aren't touched, and "last edited" stays. */
+  putSettings(id: string, settings: Deck['settings']): Promise<void>;
   remove(id: string): Promise<void>;
   count(): Promise<number>;
 }
@@ -53,6 +55,11 @@ export class FileDeckStore implements DeckStore {
     await fs.mkdir(DECKS_DIR, { recursive: true });
     await fs.writeFile(this.file(deck.id), JSON.stringify(deck, null, 2));
     return deck;
+  }
+
+  async putSettings(id: string, settings: Deck['settings']) {
+    const deck = await this.get(id);
+    if (deck) await this.put({ ...deck, settings });
   }
 
   async remove(id: string) {
@@ -100,6 +107,11 @@ const fromRow = (r: DeckRow): Deck => ({
 
 export class SupabaseDeckStore implements DeckStore {
   constructor(private readonly supabase: SupabaseService) {}
+
+  async putSettings(id: string, settings: Deck['settings']) {
+    const { error } = await this.supabase.db.from('decks').update({ settings }).eq('id', id);
+    if (error) this.fail('save the deck', error.message || error.code || 'unknown error');
+  }
 
   private fail(what: string, message: string): never {
     throw storeError(what, message);

@@ -13,6 +13,7 @@ import {
   Deck,
   DeckVersion,
   enforceAdminLocks,
+  isDeckStage,
   isElement,
   normalizeDeck,
   sampleDeck,
@@ -31,6 +32,13 @@ import { FileVersionStore, SupabaseVersionStore, VersionStore } from './version-
 /** Autosave snapshots: at most one per this interval while editing, and the newest this many are kept. */
 const AUTO_VERSION_EVERY_MS = 10 * 60_000;
 const AUTO_VERSIONS_KEPT = 40;
+
+/** `deck` with the stage of `from` (none = back to draft): the stage is the server's record. */
+const withStage = (deck: Deck, from?: Deck | null): Deck => {
+  const { stage: _sent, ...settings } = deck.settings;
+  const stage = from?.settings.stage;
+  return { ...deck, settings: { ...settings, ...(stage ? { stage } : {}) } };
+};
 
 const validId = (id: string) => /^[a-z0-9-]+$/i.test(id);
 
@@ -126,7 +134,7 @@ export class DecksService {
     // Who created it is the server's record, never the client's: keep it from before (or this person, if new).
     const createdById = before ? before.createdById : (actor.id ?? undefined);
     const checked = admin ? body : enforceAdminLocks(before, body);
-    const saved = await this.write({ ...checked, createdById });
+    const saved = await this.write(withStage({ ...checked, createdById }, before));
     if (saved.template) return saved; // templates stay out of the activity feed
     await this.activity.record(actor, existed ? 'deck.updated' : 'deck.created', 'deck', id, {
       title: saved.title,
@@ -142,11 +150,13 @@ export class DecksService {
     await this.ensureSeed();
     if (await this.store.get(deck.id)) throw new BadRequestException(`Deck ${deck.id} already exists`);
     const { template: _template, ...plain } = deck;
-    const saved = await this.write({
-      ...plain,
-      createdBy: deck.createdBy || actor.name,
-      createdById: deck.createdById ?? actor.id ?? undefined,
-    });
+    const saved = await this.write(
+      withStage({
+        ...plain,
+        createdBy: deck.createdBy || actor.name,
+        createdById: deck.createdById ?? actor.id ?? undefined,
+      }),
+    );
     await this.versions
       .add({
         deckId: saved.id,
@@ -164,6 +174,16 @@ export class DecksService {
       from,
     });
     return saved;
+  }
+
+  /** Where the pitch stands: draft, sent, won or lost. */
+  async setStage(id: string, stage: unknown): Promise<{ stage: string }> {
+    if (!isDeckStage(stage)) throw new BadRequestException('Pick Draft, Sent, Won or Lost.');
+    const deck = await this.get(id);
+    if (deck.template) throw new BadRequestException('A template isn’t sent to anyone, so it has no stage.');
+    const { stage: _old, ...settings } = deck.settings;
+    await this.store.putSettings(id, stage === 'draft' ? settings : { ...settings, stage });
+    return { stage };
   }
 
   async duplicate(id: string, actor: ActorRef): Promise<Deck> {
@@ -268,7 +288,7 @@ export class DecksService {
     const source = await this.get(fromId);
     const title = cleanLine(input?.title, 80) || (source.template ? `${source.title} (copy)` : `${source.title} template`);
     const { research: _r, brief: _b, templateId: _t, ...rest } = structuredClone(source);
-    const { review: _review, ...settings } = rest.settings;
+    const { review: _review, stage: _stage, ...settings } = rest.settings;
     const tpl: Deck = {
       ...rest,
       settings,
@@ -362,7 +382,7 @@ export class DecksService {
     // Brand-locked elements stay as they are now unless an admin restores.
     const restored = admin ? snapshot : enforceAdminLocks(current, snapshot);
     const saved = await this.write({
-      ...restored,
+      ...withStage(restored, current),
       id,
       createdBy: current.createdBy,
       createdById: current.createdById,

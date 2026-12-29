@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, Monitor, Play, Share2 } from 'lucide-react';
 import type { Deck, Slide } from '@pm-deck/shared';
+import { StageAmbient } from './StageAmbient';
 import { Thumb } from './Thumb';
 
 /**
@@ -36,8 +37,9 @@ export function PhoneDeck({
 
   return (
     <div className="phone-deck">
+      {slides[0] && <StageAmbient deck={deck} slide={slides[0]} />}
       <header className="phone-bar">
-        <Link href="/" className="icon-btn" aria-label="All decks">
+        <Link href="/decks" className="icon-btn" aria-label="All decks">
           <ArrowLeft size={18} />
         </Link>
         <div className="phone-title">

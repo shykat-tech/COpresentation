@@ -34,6 +34,9 @@ import type {
   CommentInput,
   DeckComment,
   LinkStats,
+  ClientRead,
+  DeckStage,
+  DeckViews,
   ShareLink,
   TemplateSummary,
   DeckOutlineSlide,
@@ -155,6 +158,7 @@ export const api = {
   listDecks: () => request<DeckSummary[]>('/decks'),
   getDeck: (id: string) => request<Deck>(`/decks/${id}`),
   saveDeck: (deck: Deck) => request<Deck>(`/decks/${deck.id}`, { method: 'PUT', body: JSON.stringify(deck) }),
+  setStage: (id: string, stage: DeckStage) => request<{ stage: DeckStage }>(`/decks/${id}/stage`, { method: 'PUT', body: JSON.stringify({ stage }) }),
   duplicateDeck: (id: string) => request<Deck>(`/decks/${id}/duplicate`, { method: 'POST' }),
   resetDeck: (id: string) => request<Deck>(`/decks/${id}/reset`, { method: 'POST' }),
   /** Templates: listed and made here; opened, saved and deleted as decks (/decks/:id). */
@@ -313,6 +317,9 @@ export const api = {
   updateLink: (deckId: string, id: string, patch: { active?: boolean; label?: string }) =>
     request<ShareLink>(`/decks/${encodeURIComponent(deckId)}/links/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
   linkStats: (deckId: string, id: string) => request<LinkStats>(`/decks/${encodeURIComponent(deckId)}/links/${id}/stats`),
+  /** Everyone who read one deck / the decks clients read last. */
+  deckViews: (deckId: string) => request<DeckViews>(`/decks/${encodeURIComponent(deckId)}/views`),
+  clientReads: () => request<ClientRead[]>('/client-reads'),
   openShare: (token: string) => request<{ deck: Deck; linkId: string }>(`/share/${encodeURIComponent(token)}`),
 
   // Stock photos (Unsplash, through the API)

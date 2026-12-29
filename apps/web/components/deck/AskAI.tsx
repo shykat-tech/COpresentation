@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowUp, Loader2, Sparkles, X } from 'lucide-react';
+import { ArrowUp, Loader2, Sparkles } from 'lucide-react';
 import type { DeckElement } from '@pm-deck/shared';
 import { cls } from './elements';
 
@@ -57,9 +57,9 @@ export interface DeckAsk {
 }
 
 /**
- * Ask AI, in the bottom right corner of the canvas (a portal into .stage-frame): the one AI button of the editor. It
- * opens into a field; the chips above it say what the request changes: the selection, this slide, the slides picked in
- * the filmstrip or the whole deck (starting from what is selected). Enter asks, Esc or the × closes it.
+ * Ask AI: a small button in the middle under the canvas (a portal into .ask-slot) that opens into the one AI field of the
+ * editor; left empty, it folds back. Over it: ideas to start from, and once it is in use, what the request changes: the selection, this slide,
+ * the slides picked in the filmstrip or the whole deck (starting from what is selected). Enter asks, Esc leaves it.
  */
 export function AskAI({
   slideRef,
@@ -89,71 +89,42 @@ export function AskAI({
   const start: AskScope = picked > 1 ? 'picked' : selection ? 'selection' : 'slide';
   const [scope, setScope] = useState<AskScope>(start);
   const [host, setHost] = useState<HTMLElement | null>(null);
+  /** The field is in use (focus inside). */
   const [open, setOpen] = useState(false);
+  /** Unfolded from its button. */
+  const [on, setOn] = useState(false);
   const [prompt, setPrompt] = useState('');
-  const input = useRef<HTMLInputElement>(null);
   const dock = useRef<HTMLDivElement>(null);
+  const typed = useRef('');
+  typed.current = prompt;
+  const input = useRef<HTMLInputElement>(null);
 
-  useEffect(() => setHost(slideRef.current?.closest<HTMLElement>('.stage-frame') ?? null), [slideRef]);
-  // In the canvas corner: where the slide's own footer lies under the pill (no room beside or below the slide), it
-  // shrinks to the sparkle; the zoom buttons in the left corner do the same (data-tight). Messages at the bottom center
-  // (SimilarBar, DeckBar) sit between the two, and above the field while it is open (--ask-top).
-  useEffect(() => {
-    if (!host) return;
-    let raf = 0;
-    let last = '';
-    const tick = () => {
-      const s = slideRef.current;
-      const d = dock.current;
-      if (s && d) {
-        const h = host.getBoundingClientRect();
-        const r = s.getBoundingClientRect();
-        // Slides keep about 7% free at the sides and 3% under the footer.
-        const side = r.width * 0.068;
-        const low = r.bottom - r.height * 0.03 > h.bottom - 48;
-        const compact = low && r.right - side > h.right - 106;
-        const tight = low && r.left + side < h.left + 130;
-        const reach = d.querySelector<HTMLElement>('.ask-ai-reach');
-        const top = d.querySelector('.ask-ai.is-open') ? 56 + (reach ? reach.offsetHeight + 10 : 0) : 0;
-        const key = `${compact}|${tight}|${top}`;
-        if (key !== last) {
-          last = key;
-          d.toggleAttribute('data-compact', compact);
-          host.toggleAttribute('data-tight', tight);
-          host.style.setProperty('--ask-top', `${top}px`);
-        }
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => {
-      cancelAnimationFrame(raf);
-      host.style.removeProperty('--ask-top');
-      host.removeAttribute('data-tight');
-    };
-  }, [host, slideRef]);
-  // A new selection: back to the button (unless the AI is still working on the last one).
-  // A sentence half typed stays: picking the element it is about only changes the reach.
+  useEffect(() => setHost(slideRef.current?.closest('.stage-col')?.querySelector<HTMLElement>('.ask-slot') ?? null), [slideRef]);
+  // A new selection changes the reach; a sentence half typed stays.
   useEffect(() => {
     setScope(start);
-    if (!busy && !prompt.trim()) setOpen(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetKey, picked]);
   const signal = useRef(openSignal);
   useEffect(() => {
     if (signal.current === openSignal) return;
     signal.current = openSignal;
-    setOpen(true);
+    setOn(true);
     setTimeout(() => input.current?.focus(), 0);
   }, [openSignal]);
-  useEffect(() => {
-    if (open) input.current?.focus();
-  }, [open]);
-  // Done: close the field again.
+  /** The keyboard left it: with nothing typed it folds back into its button. */
+  const left = () =>
+    setTimeout(() => {
+      if (dock.current?.contains(document.activeElement)) return;
+      setOpen(false);
+      if (!typed.current.trim()) setOn(false);
+    }, 0);
+  // Done: empty the field again.
   const wasBusy = useRef(false);
   useEffect(() => {
     if (wasBusy.current && !busy) {
       setOpen(false);
+      setOn(false);
       setPrompt('');
     }
     wasBusy.current = busy;
@@ -164,13 +135,12 @@ export function AskAI({
     e.preventDefault();
     if (!prompt.trim() || busy || deckBusy) return;
     onAsk(scope, prompt.trim());
-    // Work across the deck has its own bar: the field closes and the canvas stays free.
+    // Work across the deck has its own bar: the field is free again.
     if (scope === 'deck' || scope === 'picked') {
-      setOpen(false);
+      input.current?.blur();
       setPrompt('');
     }
   };
-  const expanded = open || busy;
   const el = selection?.element ?? null;
   const scopes: { id: AskScope; label: string; hint: string }[] = [
     ...(selection
@@ -188,16 +158,40 @@ export function AskAI({
         : 'Ask AI, e.g. “shorter, same length each”'
       : PLACEHOLDERS[scope];
 
+  const scopesOn = !busy && (open || !!selection || picked > 1);
+
+  if (!on && !busy) {
+    return createPortal(
+      <div className="ask-ai-dock is-shut" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+        <button
+          type="button"
+          className="ask-ai"
+          title="Change this slide or the whole deck in your own words"
+          onClick={() => {
+            setOn(true);
+            setTimeout(() => input.current?.focus(), 0);
+          }}
+        >
+          <AiSpark />
+          {prompt.trim() ? 'Ask AI: go on typing' : 'Ask AI'}
+        </button>
+      </div>,
+      host,
+    );
+  }
+
   return createPortal(
     <div
       ref={dock}
-      className="ask-ai-dock"
+      className={cls('ask-ai-dock', open && 'is-open')}
       // Clicks here are not "outside the slide": the selection stays.
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
+      onFocus={() => setOpen(true)}
+      onBlur={left}
     >
-      {open && !busy && (
-        <div className="ask-ai-reach">
+      <div className="ask-ai-reach">
+        {scopesOn && (
           <div className="ask-ai-scopes" role="radiogroup" aria-label="What Ask AI changes">
             {scopes.map((o) => (
               <button
@@ -216,77 +210,61 @@ export function AskAI({
               </button>
             ))}
           </div>
-          {!prompt && !deckBusy && (
-            <div className="ask-ai-ideas">
-              {(el && el.kind !== 'text' && scope === 'selection' ? [] : IDEAS[scope]).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => {
-                    setPrompt(t);
-                    input.current?.focus();
-                  }}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-      {/* The glow: the ring's shades, blurred (mounted with the pill so both flow in step). */}
-      <span key={`glow-${targetKey}`} className={cls('ask-ai-glow', busy && 'is-busy')} aria-hidden />
-      <form
-        key={targetKey}
-        className={cls('ask-ai', expanded && 'is-open', busy && 'is-busy', selection ? 'for-element' : 'for-slide')}
-        onSubmit={submit}
-        aria-busy={busy}
-      >
-        {!expanded ? (
-          <button type="button" className="ask-ai-btn" aria-label="Ask AI" onClick={() => setOpen(true)} title="Ask AI to change the selection, this slide or the whole deck">
-            <AiSpark />
-            <span className="ask-ai-label">Ask AI</span>
-          </button>
-        ) : (
-          <>
-            <AiSpark />
-            {busy ? (
-              <span className="ask-ai-status" role="status" title={prompt}>
-                {scope === 'selection' ? 'Working on it…' : 'Reworking the slide… (anything interactive takes a minute)'}
-              </span>
-            ) : (
-              <input
-                ref={input}
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setOpen(false);
-                  }
-                }}
-                placeholder={placeholder}
-                aria-label={`Ask AI to change ${scopes.find((o) => o.id === scope)?.label.toLowerCase() ?? 'this slide'}`}
-              />
-            )}
-            {busy ? (
-              <span className="ask-ai-go">
-                <Loader2 size={15} className="spin" />
-              </span>
-            ) : (
-              <>
-                <button type="button" className="ask-ai-x" onClick={() => setOpen(false)} aria-label="Close">
-                  <X size={14} />
-                </button>
-                <button type="submit" className="ask-ai-go" disabled={!prompt.trim() || deckBusy} aria-label="Ask">
-                  <ArrowUp size={15} />
-                </button>
-              </>
-            )}
-          </>
         )}
-      </form>
+        {!busy && !prompt && !deckBusy && (
+          <div className="ask-ai-ideas">
+            {(el && el.kind !== 'text' && scope === 'selection' ? [] : IDEAS[scope].slice(0, scope === 'selection' || !scopesOn ? 3 : 2)).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => {
+                  setPrompt(t);
+                  input.current?.focus();
+                }}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="ask-ai-field">
+        {/* The glow: the ring's shades, blurred, while it is in use or at work. */}
+        <span className={cls('ask-ai-glow', busy && 'is-busy')} aria-hidden />
+        <form className={cls('ask-ai is-open', busy && 'is-busy')} onSubmit={submit} aria-busy={busy}>
+          <AiSpark />
+          {busy ? (
+            <span className="ask-ai-status" role="status" title={prompt}>
+              {scope === 'selection' ? 'Working on it…' : 'Reworking the slide… (anything interactive takes a minute)'}
+            </span>
+          ) : (
+            <input
+              ref={input}
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.currentTarget.blur();
+                  setOn(false);
+                }
+              }}
+              placeholder={placeholder}
+              aria-label={`Ask AI to change ${scopes.find((o) => o.id === scope)?.label.toLowerCase() ?? 'this slide'}`}
+            />
+          )}
+          {busy ? (
+            <span className="ask-ai-go">
+              <Loader2 size={15} className="spin" />
+            </span>
+          ) : (
+            <button type="submit" className="ask-ai-go" disabled={!prompt.trim() || deckBusy} aria-label="Ask">
+              <ArrowUp size={15} />
+            </button>
+          )}
+        </form>
+      </div>
     </div>,
     host,
   );

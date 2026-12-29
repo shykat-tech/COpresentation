@@ -5,10 +5,10 @@
    ========================================================================== */
 
 /* ---------- messages over the canvas: the "other slides too?" card, Ask AI's progress on the deck, "Changed … · Undo".
-   Bottom center, between the zoom buttons and Ask AI; above the Ask AI field while it is open (--ask-top). ---------- */
+   Bottom center, in the canvas. ---------- */
 .similar-bar {
   position: absolute;
-  inset: auto 0 calc(var(--ask-top, 0px) + 12px);
+  inset: auto 0 12px;
   z-index: 26;
   display: flex;
   align-items: center;
@@ -268,7 +268,6 @@
   list-style: none;
   border: 1px solid var(--ui-line);
   border-radius: 12px;
-  background: var(--app-glass);
 }
 .tlib-removed li {
   display: flex;
@@ -486,7 +485,7 @@
   padding: 3px 9px 3px 7px;
   border-radius: 99px;
   background: var(--ui-primary);
-  color: #fff;
+  color: var(--ui-primary-ink);
   font-size: 11.5px;
   font-weight: 600;
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);

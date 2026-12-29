@@ -1,0 +1,477 @@
+/* =========================================================================
+   EDITOR · STUDIO (the editor's layout; the last word on where things are)
+   A bar across the window · slides down the left · the canvas, with Ask AI under it · one panel at the right:
+   "This slide" (the few settings used most, the rest under "More settings") | "Whole deck". Flat paper surfaces;
+   only the canvas shows the slide's own light behind it (StageAmbient). Tokens only.
+   ========================================================================= */
+.editor {
+  --side: 312px;
+  --strip-w: 184px;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas: 'note' 'top' 'main';
+}
+
+/* ---- the bar ---- */
+.editor .topbar {
+  grid-area: top;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  height: 56px;
+  margin: 0;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--ui-line);
+  border-radius: 0;
+  background: var(--ui-bg);
+}
+.editor .topbar .icon-btn,
+.editor .topbar .bar-btn,
+.editor .topbar .present-btn {
+  height: 36px;
+  border-radius: 10px;
+}
+.editor .topbar .icon-btn {
+  width: 36px;
+}
+.editor .topbar .bar-btn {
+  padding: 0 12px;
+  font-size: 13.5px;
+  color: var(--ui-fg);
+  text-decoration: none;
+}
+.editor .topbar .present-btn {
+  padding: 0 16px;
+  font-size: 13.5px;
+}
+.editor .topbar-title strong {
+  font-size: 14.5px;
+}
+.editor .editbar-top .tool-btn,
+.editor .editbar-top .tog,
+.editor .editbar.editbar-top .box-pop > summary.tool-btn {
+  height: 36px;
+  border-radius: 10px;
+  font-size: 13.5px;
+}
+
+/* ---- columns: slides · canvas · settings ---- */
+.editor .workspace,
+.editor.has-right .workspace {
+  grid-template-columns: var(--strip-w) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+}
+@media (min-width: 1300px) {
+  .editor.has-right .workspace {
+    grid-template-columns: var(--strip-w) minmax(0, 1fr) var(--side);
+  }
+}
+.editor .stage-col {
+  grid-column: 2;
+  grid-row: 1;
+  gap: 0;
+}
+.editor .stage-frame,
+[data-theme='light'] .editor .stage-frame {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.editor .stage-frame .slide,
+[data-theme='light'] .editor .stage-frame .slide {
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 1px rgb(var(--tint) / 0.14),
+    0 30px 70px -34px rgb(0 0 0 / calc(0.7 * var(--shade)));
+}
+.editor .notes-bar,
+.editor .notes-bar.is-open {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--ui-line);
+  border-radius: 0;
+  background: var(--ui-bg);
+  box-shadow: none;
+}
+.editor .notes-toggle {
+  height: 36px;
+  padding: 0 16px;
+}
+
+
+/* ---- slides, down the left ---- */
+.editor .strip {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+  border: 0;
+  border-right: 1px solid var(--ui-line);
+  border-radius: 0;
+  background: var(--ui-bg);
+  box-shadow: none;
+}
+.editor .strip-list {
+  flex: 1;
+  min-height: 0;
+  padding: 16px 0 16px 16px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.editor .strip:not(.is-grid) .strip-list {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.editor .strip-thumb,
+.editor .strip-thumb:hover {
+  border-radius: 6px;
+  transform: none;
+}
+.editor .strip-item.on .strip-thumb {
+  transform: none;
+  box-shadow: 0 0 0 2px var(--ui-bg), 0 0 0 4px var(--ui-primary);
+}
+.editor .strip-num {
+  font-family: inherit;
+  font-size: 12px;
+}
+.editor .strip-meta {
+  margin-top: 4px;
+}
+/* the kind of slide: only where it is not the usual one */
+.strip:not(.is-grid) .strip-type.is-body {
+  display: none;
+}
+/* the tools take room only when they show, so names read in full */
+.strip-item:not(:hover, :focus-within, .on) :is(.strip-eye:not(.is-off), .strip-more) {
+  display: none;
+}
+/* where a dragged slide lands, and the + between two slides: across the column */
+.strip:not(.is-grid) .strip-item.drop-before::before,
+.strip:not(.is-grid) .strip-item.drop-after::after {
+  inset: -7px 0 auto;
+  width: auto;
+  height: 3px;
+  background: var(--ui-primary);
+}
+.strip:not(.is-grid) .strip-item.drop-after::after {
+  inset: auto 0 -7px;
+}
+.strip:not(.is-grid) .strip-insert {
+  inset: -12px 0 auto;
+  width: auto;
+  height: 14px;
+}
+.strip:not(.is-grid) .strip-insert::before {
+  inset: 50% 6px auto;
+  width: auto;
+  height: 2px;
+  margin: -1px 0 0;
+}
+.strip-insert svg {
+  background: var(--ui-primary);
+  color: var(--ui-primary-ink);
+}
+.editor .strip:not(.is-grid) .strip-section {
+  align-self: auto;
+  width: 148px;
+  margin: 6px 0 0;
+  padding: 0;
+  writing-mode: horizontal-tb;
+  rotate: none;
+  background: none;
+  color: var(--ui-fg);
+  font-size: 12.5px;
+}
+.editor .strip:not(.is-grid) .strip-section svg {
+  flex: none;
+  rotate: none;
+}
+.editor .strip:not(.is-grid) .strip-section-name {
+  min-width: 0;
+  max-height: none;
+}
+.editor .strip:not(.is-grid) .strip-section input {
+  width: 100%;
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  writing-mode: horizontal-tb;
+}
+.editor .strip:not(.is-grid) .strip-section-x {
+  flex: none;
+  margin-left: auto;
+}
+.editor .strip-add {
+  border: 0;
+  border-radius: 6px;
+  background: var(--ui-well);
+  color: var(--ui-soft);
+}
+.editor .strip-add:hover {
+  background: var(--ui-hover);
+}
+.editor .strip-grid-btn {
+  flex-direction: row;
+  gap: 8px;
+  width: auto;
+  height: 36px;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--ui-line);
+  border-radius: 0;
+  background: none;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+/* all slides at once: over the slide list and the canvas */
+.editor .strip.is-grid {
+  position: relative;
+  inset: auto;
+  grid-column: 1 / 3;
+  flex-direction: column-reverse;
+  z-index: 40;
+  background: var(--ui-bg);
+}
+.editor .strip.is-grid .strip-list {
+  padding: 20px 24px 28px;
+}
+.editor .strip.is-grid .strip-grid-btn {
+  margin: 12px 24px 0 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ui-well);
+}
+.strip-menu {
+  transform: none;
+}
+.bulk-bar {
+  margin: 12px 16px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--ui-raise);
+}
+.workspace:has(> .strip.is-grid) .bulk-bar {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  margin: 0;
+  box-shadow: 0 18px 44px -12px rgb(0 0 0 / calc(0.7 * var(--shade)));
+}
+.workspace:has(.bulk-bar) > .strip.is-grid .strip-list {
+  padding-bottom: 96px;
+}
+
+/* ---- the panel ---- */
+.editor .panel.panel-right {
+  border: 0;
+  border-left: 1px solid var(--ui-line);
+  border-radius: 0;
+  background: var(--ui-bg);
+  box-shadow: none;
+}
+@media (min-width: 1300px) {
+  .editor .panel-right {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+@media (max-width: 1299px) and (min-width: 761px) {
+  .editor .panel.panel-right {
+    position: absolute;
+    z-index: 30;
+    inset: 0 0 0 auto;
+    width: var(--side);
+    box-shadow: -24px 0 60px -20px rgb(0 0 0 / calc(0.6 * var(--shade)));
+  }
+}
+.side-switch {
+  position: sticky;
+  top: 0;
+  z-index: 7;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 60px;
+  padding: 0 12px 0 16px;
+  background: var(--ui-bg);
+}
+.side-tabs {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--ui-well);
+}
+.side-tabs button {
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ui-soft);
+  font-size: 13px;
+  font-weight: 500;
+}
+.side-tabs button:hover {
+  color: var(--ui-fg);
+}
+.side-tabs button.on {
+  background: rgb(var(--tint) / 0.13);
+  color: var(--ui-fg);
+}
+.side-switch .panel-hide {
+  color: var(--ui-soft);
+}
+.side-tabs button:focus-visible,
+.page-color:focus-visible,
+.page-color:focus-within {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 2px;
+}
+.editor .inspector .slide-head > .psec-head {
+  position: static;
+  padding: 2px 12px 4px 16px;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.editor .inspector .insp-title {
+  position: static;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.editor .inspector :is(.psec, [data-setting]),
+.deck-drawer [data-setting] {
+  scroll-margin-top: 68px;
+}
+.editor .panel-blocks :is(.insp-title, .pgroup-title, .psec > summary .psec-title b) {
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ui-fg);
+}
+
+.editor .panel-right .panel-head {
+  border-radius: 0;
+  background: var(--ui-bg);
+}
+.editor .panel-right .panel-kicker {
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ui-muted);
+}
+
+/* a setting: its name over it */
+.main-set > label,
+.main-set-label,
+.editor .main-set .prow-label,
+.editor .panel-blocks .main-set .ui-slider-head label {
+  display: block;
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ui-fg);
+}
+.editor .panel-blocks .main-set .ui-slider-head label {
+  margin: 0;
+}
+.editor .panel-blocks .main-set textarea.field {
+  width: 100%;
+  min-height: 60px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ui-well);
+  font-size: 14px;
+  line-height: 1.45;
+  resize: vertical;
+  field-sizing: content;
+}
+.page-colors {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+.page-color {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px rgb(var(--tint) / 0.16);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.page-color.on {
+  box-shadow: 0 0 0 2px var(--ui-bg), 0 0 0 4px var(--ui-primary), inset 0 0 0 1px rgb(var(--tint) / 0.16);
+}
+.page-color.is-own {
+  color: var(--ui-soft);
+  background: var(--ui-well);
+}
+.page-color input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.editor .main-set .scene-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 8px;
+  margin: 0;
+}
+.editor .main-set .scene-tile {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.editor .main-set .scene-tile-art {
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgb(var(--tint) / 0.14);
+}
+.editor .main-set .scene-tile.on .scene-tile-art {
+  box-shadow: 0 0 0 2px var(--ui-bg), 0 0 0 4px var(--ui-primary);
+}
+.editor .main-set .scene-tile-label {
+  padding: 6px 0 0;
+}
+
+/* the deck's settings */
+.deck-drawer {
+  width: auto;
+  animation: none;
+}
+
+/* ---- narrower windows: the slides get a slimmer column, the canvas keeps the room ---- */
+@media (max-width: 1099px) and (min-width: 761px) {
+  .editor {
+    --strip-w: 132px;
+  }
+  .editor .strip:not(.is-grid) .strip-list {
+    padding-left: 12px;
+    zoom: 0.7;
+  }
+  .editor .strip:not(.is-grid) .strip-meta {
+    font-size: 16px;
+  }
+}
+/* below this the 720px slide is wider than the canvas: it scrolls sideways */
+@media (min-width: 761px) and (max-width: 960px) {
+  .editor .stage-frame:not(.is-zoomed) .stage-scroll {
+    overflow-x: auto;
+  }
+}

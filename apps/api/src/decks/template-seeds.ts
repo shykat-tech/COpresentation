@@ -49,7 +49,7 @@ const pageSlide =
   };
 
 export function houseTemplate(): Deck {
-  return base(HOUSE_TEMPLATE_ID, 'COdesign', 'Our house style: dark pages, Poppins headings, live scenes.');
+  return base(HOUSE_TEMPLATE_ID, 'COdesign', 'Our house style: black and white pages, large thin headings, live scenes in the client’s color.');
 }
 
 /**
@@ -94,9 +94,10 @@ export function lineTemplate(): Deck {
 /**
  * `version`: raise it when a starter's seed changes, so stored copies (Supabase, the file store) are written again
  * (the stored one is kept as a version first). 3–4 = Graphite and Line are the proposals themselves, page for page.
+ * COdesign 4 = the `studio` skin.
  */
 export const SEED_TEMPLATES: Array<{ id: string; version: number; build: () => Deck }> = [
-  { id: HOUSE_TEMPLATE_ID, version: 3, build: houseTemplate },
+  { id: HOUSE_TEMPLATE_ID, version: 4, build: houseTemplate },
   { id: GRAPHITE_TEMPLATE_ID, version: 4, build: graphiteTemplate },
   { id: LINE_TEMPLATE_ID, version: 4, build: lineTemplate },
 ];

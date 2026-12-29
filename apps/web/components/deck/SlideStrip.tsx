@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from 'react';
 import {
-  ArrowLeft,
-  ArrowRight,
+  ArrowDown,
+  ArrowUp,
   Check,
   ClipboardCopy,
   ClipboardPaste,
@@ -19,8 +19,6 @@ import {
   Bookmark,
   Paintbrush,
   X,
-  ChevronLeft,
-  ChevronRight,
 } from 'lucide-react';
 import { settingHiding, similarName, similarSlides, slideType, slideTypeLabel, type Deck, type Slide } from '@pm-deck/shared';
 import { cls } from './elements';
@@ -66,7 +64,13 @@ export interface SlideStripProps {
   onApplySimilar?: (id: string) => void;
 }
 
-/** Filmstrip of real slide thumbnails: click to open, drag to reorder, ⋯ or right-click for actions. */
+/** Where a menu opens: down from the point, or up when it is low in the window. */
+const menuAt = ({ x, y }: { x: number; y: number }) => ({
+  left: Math.min(x, window.innerWidth - 280),
+  ...(y < window.innerHeight * 0.55 ? { top: y } : { bottom: window.innerHeight - y }),
+});
+
+/** Filmstrip down the left of the canvas, real slide thumbnails: click to open, drag to reorder, ⋯ or right-click for actions. */
 export function SlideStrip({
   deck,
   visible,
@@ -117,32 +121,13 @@ export function SlideStrip({
   const [drag, setDrag] = useState<number | null>(null);
   const [drop, setDrop] = useState<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  /** Which way the filmstrip can still scroll, and which edge the pointer is near (its arrow shows). */
-  const [room, setRoom] = useState({ left: false, right: false });
-  const [edge, setEdge] = useState<'left' | 'right' | null>(null);
-  const measure = () => {
+  /** Dragging a slide near the top or bottom edge scrolls the list. */
+  const dragScroll = (e: DragEvent) => {
     const el = listRef.current;
-    if (!el) return;
-    const left = el.scrollLeft > 4;
-    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
-    setRoom((r) => (r.left === left && r.right === right ? r : { left, right }));
-  };
-  useEffect(() => {
-    measure();
-    const el = listRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [deck.slides.length, grid]);
-  const scrollStrip = (dir: -1 | 1, by?: number) =>
-    listRef.current?.scrollBy({ left: dir * (by ?? listRef.current.clientWidth * 0.8), behavior: by ? 'auto' : 'smooth' });
-  /** The pointer near an edge (outer 160px, a quarter at most) shows that side's arrow. */
-  const onEdgeMove = (e: MouseEvent) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    const zone = Math.min(160, r.width / 4);
-    const side = e.clientX < r.left + zone ? 'left' : e.clientX > r.right - zone ? 'right' : null;
-    if (side !== edge) setEdge(side);
+    if (!el || drag === null) return;
+    const r = el.getBoundingClientRect();
+    if (e.clientY < r.top + 56) el.scrollBy(0, -12);
+    else if (e.clientY > r.bottom - 56) el.scrollBy(0, 12);
   };
 
   // Keep the open slide in view.
@@ -173,13 +158,14 @@ export function SlideStrip({
     e.preventDefault();
     e.stopPropagation();
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    setMenu({ id, x: e.type === 'contextmenu' ? e.clientX : r.left, y: e.type === 'contextmenu' ? e.clientY : r.top });
+    setMenu({ id, x: e.type === 'contextmenu' ? e.clientX : r.left, y: e.type === 'contextmenu' ? e.clientY : r.bottom + 4 });
   };
 
   /** Insertion index (0…n) from the pointer's side of the hovered thumbnail. */
   const dropIndex = (e: DragEvent, i: number) => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    return e.clientX < r.left + r.width / 2 ? i : i + 1;
+    // Down the filmstrip; along the row in the grid.
+    return (grid ? e.clientX < r.left + r.width / 2 : e.clientY < r.top + r.height / 2) ? i : i + 1;
   };
 
   const n = deck.slides.length;
@@ -201,28 +187,7 @@ export function SlideStrip({
 
   return (
     <nav className={cls('strip', grid && 'is-grid')} aria-label="Slides">
-      <div className="strip-viewport" onMouseMove={grid ? undefined : onEdgeMove} onMouseLeave={() => setEdge(null)}>
-      {!grid &&
-        (['left', 'right'] as const).map((side) =>
-          room[side] ? (
-            <button
-              key={side}
-              type="button"
-              className={cls('strip-arrow', `is-${side}`, edge === side && 'is-shown')}
-              onClick={() => scrollStrip(side === 'left' ? -1 : 1)}
-              // Dragging a slide to reorder it: holding it over an arrow scrolls the strip.
-              onDragOver={(e) => {
-                e.preventDefault();
-                scrollStrip(side === 'left' ? -1 : 1, 14);
-              }}
-              aria-label={side === 'left' ? 'Scroll to earlier slides' : 'Scroll to later slides'}
-              title={side === 'left' ? 'Earlier slides' : 'Later slides'}
-            >
-              {side === 'left' ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}
-            </button>
-          ) : null,
-        )}
-      <div className="strip-list" ref={listRef} onScroll={measure}>
+      <div className="strip-list" ref={listRef} onDragOver={dragScroll}>
         {grid && !deck.slides[0]?.section && <div className="strip-section is-auto">Slides</div>}
         {deck.slides.map((s, i) => {
           const shownAt = visible.indexOf(s);
@@ -233,6 +198,7 @@ export function SlideStrip({
                 {naming === s.id && !readOnly ? (
                   <input
                     autoFocus
+                    onFocus={(e) => e.target.select()}
                     defaultValue={s.section}
                     onBlur={(e) => {
                       onSection?.(s.id, e.target.value.trim() || 'Section');
@@ -324,7 +290,7 @@ export function SlideStrip({
                     e.stopPropagation();
                     const r = e.currentTarget.getBoundingClientRect();
                     setMenu(null);
-                    setGap({ at: i, x: r.left + r.width / 2, y: r.top });
+                    setGap({ at: i, x: grid ? r.right : r.left + r.width / 2 + 16, y: r.top + r.height / 2 });
                   }}
                   aria-label={
                     i === 0
@@ -420,7 +386,6 @@ export function SlideStrip({
           </button>
         )}
       </div>
-      </div>
       {onToggleGrid && (
         <button
           type="button"
@@ -436,9 +401,9 @@ export function SlideStrip({
 
       {gap && onInsert && (
         <div
-          className="menu strip-gap-menu"
+          className="menu strip-menu"
           role="menu"
-          style={{ left: gap.x, top: gap.y }}
+          style={menuAt(gap)}
           onPointerDown={(e) => e.stopPropagation()}
         >
           <button type="button" role="menuitem" onClick={() => (onInsert(gap.at, 'blank'), setGap(null))}>
@@ -452,9 +417,9 @@ export function SlideStrip({
 
       {menu && menuSlide && (
         <div
-          className="menu"
+          className="menu strip-menu"
           role="menu"
-          style={{ left: menu.x, top: menu.y }}
+          style={menuAt(menu)}
           onPointerDown={(e) => e.stopPropagation()}
         >
           <button type="button" role="menuitem" onClick={() => (onDuplicate(menu.id), setMenu(null))}>
@@ -524,7 +489,7 @@ export function SlideStrip({
             disabled={menuIndex <= 0}
             onClick={() => (onMove(menuIndex, menuIndex - 1), setMenu(null))}
           >
-            <ArrowLeft size={14} /> Move earlier
+            <ArrowUp size={14} /> Move earlier
           </button>
           <button
             type="button"
@@ -532,7 +497,7 @@ export function SlideStrip({
             disabled={menuIndex >= n - 1}
             onClick={() => (onMove(menuIndex, menuIndex + 1), setMenu(null))}
           >
-            <ArrowRight size={14} /> Move later
+            <ArrowDown size={14} /> Move later
           </button>
           <hr />
           <button

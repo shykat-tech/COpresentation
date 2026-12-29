@@ -161,7 +161,7 @@
 }
 .editor .switch.on i,
 .editor .switch-row.on .switch i {
-  background: #fff;
+  background: var(--ui-primary-ink);
 }
 .editor .scene-tile,
 .editor .ccard {
@@ -173,30 +173,26 @@
   box-shadow: 0 0 0 1px var(--ui-fg);
 }
 
-/* ---- primary actions: the only blue buttons ---- */
+/* ---- main actions: the only red buttons ---- */
 .primary-btn,
 .editor .present-btn,
-.editor .present-btn:hover,
-.editbar .insert-pop > summary.tool-btn,
-.editbar .insert-pop > summary.tool-btn:hover,
-.editbar .insert-pop[open] > summary.tool-btn {
-  background: var(--ui-primary);
-  color: var(--ui-primary-ink);
+.editor .present-btn:hover {
+  background: var(--ui-go);
+  color: var(--ui-go-ink);
   border-color: transparent;
 }
 .editor .present-btn {
   height: 32px;
   padding: 0 14px;
-  border-radius: 8px;
+  border-radius: 10px;
   font-size: 13px;
   font-weight: 600;
 }
 .primary-btn:hover:not(:disabled),
 .editor .present-btn:hover,
-.editbar .insert-pop > summary.tool-btn:hover,
-.editbar .insert-pop[open] > summary.tool-btn,
 [data-theme='light'] .editor .present-btn:hover {
-  filter: brightness(1.1);
+  filter: none;
+  background: var(--ui-go-hover);
 }
 
 /* ---- top bar: flat, compact ---- */

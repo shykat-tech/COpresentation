@@ -23,6 +23,11 @@ export class DecksController {
     return this.decks.save(id, deck, actor, user.role === 'admin');
   }
 
+  @Put(':id/stage')
+  setStage(@Param('id') id: string, @Body() body: { stage?: unknown }) {
+    return this.decks.setStage(id, body?.stage);
+  }
+
   @Post(':id/duplicate')
   duplicate(@Param('id') id: string, @Actor() actor: ActorRef) {
     return this.decks.duplicate(id, actor);

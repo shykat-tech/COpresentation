@@ -1,6 +1,6 @@
 /* =========================================================================
    DECK ON A PHONE (PhoneDeck.tsx, below 760px): the slides as previews, tap one to present from it.
-   Same backdrop and glass as the app pages.
+   The editor's glass over the first slide's light (StageAmbient).
    ========================================================================= */
 .phone-deck {
   position: relative;
@@ -10,18 +10,6 @@
   font-family: var(--font-app);
   color: var(--ui-fg);
 }
-[data-theme='light'] .phone-deck {
-  background: #eeeef0;
-}
-.phone-deck::before {
-  content: '';
-  position: fixed;
-  inset: -8%;
-  z-index: -1;
-  background: var(--app-ambient);
-  filter: blur(40px) saturate(1.2);
-  pointer-events: none;
-}
 .phone-bar {
   position: sticky;
   top: 0;
@@ -30,8 +18,8 @@
   align-items: center;
   gap: 6px;
   padding: 10px 12px;
-  border-bottom: 1px solid var(--app-glass-line);
-  background: color-mix(in srgb, var(--ui-panel) 82%, transparent);
+  border-bottom: 1px solid var(--ui-line);
+  background: color-mix(in srgb, var(--ui-panel) 84%, transparent);
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
   backdrop-filter: blur(18px) saturate(1.4);
 }
@@ -69,9 +57,9 @@
   gap: 10px;
   margin: 14px 14px 4px;
   padding: 10px 12px;
-  border: 1px solid var(--app-glass-line);
+  border: 1px solid var(--glass-line);
   border-radius: 12px;
-  background: var(--glass-sheen), var(--app-glass);
+  background: var(--glass-sheen), var(--glass);
   color: var(--ui-soft);
   font-size: 13px;
   line-height: 1.45;
@@ -106,7 +94,7 @@
   overflow: hidden;
   border-radius: 10px;
   background: rgb(var(--tint) / 0.05);
-  box-shadow: 0 0 0 1px var(--app-glass-line), 0 10px 24px -14px rgb(0 0 0 / calc(0.6 * var(--shade)));
+  box-shadow: 0 0 0 1px rgb(var(--tint) / 0.09);
 }
 .phone-slide:has(.phone-slide-hit:active) .phone-thumb {
   transform: scale(0.985);

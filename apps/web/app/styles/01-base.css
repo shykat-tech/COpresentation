@@ -6,78 +6,89 @@
 
 :root {
   /*
-   * Theme: dark is the default; <html data-theme="light"> switches (lib/theme.ts, the top bar's sun / moon).
-   * Neutral greys, one accent: off-white on dark, charcoal on light. No glows.
-   * Chrome colors go through these tokens; slides keep their own colors.
+   * Theme: dark is the default; <html data-theme="light"> switches (lib/theme.ts).
+   * Neutral black and white, no color of the app's own: slides bring the color. White (--ui-go) is the main action and
+   * nothing else; what is picked has a soft fill (--sel-fill). Chrome colors go through these tokens; slides keep their own colors.
    */
   color-scheme: dark;
   /* surfaces */
-  --ui-bg: #0f0f11;
-  --ui-canvas: #0a0a0b;
-  --ui-panel: #1a1a1d;
-  --ui-raise: #232326;
-  --ui-hover: #2b2b2f;
-  --ui-field: #121214;
-  --ui-well: #121214;
-  --ui-track: #3a3a40;
+  --ui-bg: #0a0a0a;
+  --ui-side: #0f0f0f;
+  --ui-canvas: #0a0a0a;
+  --ui-panel: #161616;
+  --ui-raise: #1f1f1f;
+  --ui-hover: #2a2a2a;
+  --ui-field: #1a1a1a;
+  --ui-well: #1a1a1a;
+  --ui-track: #3a3a3a;
   /* lines */
-  --ui-line: rgba(255, 255, 255, 0.08);
-  --ui-line-strong: rgba(255, 255, 255, 0.16);
+  --ui-line: #262626;
+  --ui-line-strong: #363636;
   /* text */
-  --ui-fg: #ececee;
-  --ui-soft: #c4c4ca;
-  --ui-muted: #8f8f97;
-  /* the accent: selected / filled controls, focus rings */
-  --ui-focus: #ececea;
-  --ui-focus-ink: #161618;
-  --ui-accent: #ececea;
-  --ui-accent-ink: #161618;
-  /* the one colored thing in the chrome: primary actions, the selection frame, switches */
-  --ui-primary: #3b7bf6;
-  --ui-primary-ink: #ffffff;
+  --ui-fg: #fafafa;
+  --ui-soft: #cfcfcf;
+  --ui-muted: #a1a1a1;
+  /* switches, what is picked, keyboard focus: ink on paper */
+  --ui-focus: #fafafa;
+  --ui-focus-ink: #0a0a0a;
+  --ui-accent: #fafafa;
+  --ui-accent-ink: #0a0a0a;
+  --ui-primary: #fafafa;
+  --ui-primary-ink: #0a0a0a;
+  /* main actions only: Present, Make a first draft, Save… */
+  --ui-go: #ffffff;
+  --ui-go-hover: #dededc;
+  --ui-go-ink: #0a0a0a;
+  --ui-go-text: #ffffff;
+  /* the one blue thing: the selection frame on a slide (it must show on any slide) */
   --ui-select: #4c8dff;
-  /* overlays: rgb(var(--tint) / a) lightens on dark, darkens on light; --hl is the accent as rgb */
+  /* overlays: rgb(var(--tint) / a) lightens on dark, darkens on light; --hl is the ink as rgb */
   --tint: 255 255 255;
-  --hl: 236 236 234;
+  --hl: 250 250 250;
   /* shadow strength (light surfaces need far softer ones) */
   --shade: 1;
-  --ui-ok: #5fbf8c;
+  --ui-ok: #6fcf9f;
   --ui-warn: #e0b25a;
   --ui-danger: #ff8a7a;
   --font-display: 'Poppins', system-ui, sans-serif;
   --font-ui: 'Inter Tight Variable', 'Inter Tight', system-ui, sans-serif;
   /* the app's own interface (panels, bars, dialogs); slides keep the deck's fonts (--font-ui / --font-display) */
-  --font-app: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-app: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 [data-theme='light'] {
   color-scheme: light;
-  --ui-bg: #e8e7e3;
-  --ui-canvas: #dddcd7;
-  --ui-panel: #fafaf9;
-  --ui-raise: #ffffff;
-  --ui-hover: #f1f1ef;
-  --ui-field: #ffffff;
-  --ui-well: #f3f3f1;
-  --ui-track: rgba(0, 0, 0, 0.14);
-  --ui-line: rgba(0, 0, 0, 0.08);
-  --ui-line-strong: rgba(0, 0, 0, 0.15);
-  --ui-fg: #1c1c1e;
-  --ui-soft: #48484d;
-  --ui-muted: #74747a;
-  --ui-focus: #2a2b2f;
+  --ui-bg: #ffffff;
+  --ui-side: #fafafa;
+  --ui-canvas: #ffffff;
+  --ui-panel: #ffffff;
+  --ui-raise: #f2f2f2;
+  --ui-hover: #e8e8e8;
+  --ui-field: #f2f2f2;
+  --ui-well: #f2f2f2;
+  --ui-track: #c8c8c8;
+  --ui-line: #e4e4e4;
+  --ui-line-strong: #d0d0d0;
+  --ui-fg: #111111;
+  --ui-soft: #3d3d3d;
+  --ui-muted: #636363;
+  --ui-focus: #111111;
   --ui-focus-ink: #ffffff;
-  --ui-accent: #2a2b2f;
+  --ui-accent: #111111;
   --ui-accent-ink: #ffffff;
-  --ui-primary: #2563eb;
+  --ui-primary: #111111;
   --ui-primary-ink: #ffffff;
+  --ui-go: #111111;
+  --ui-go-hover: #333333;
+  --ui-go-ink: #ffffff;
+  --ui-go-text: #111111;
   --ui-select: #2f6fed;
-  --tint: 0 0 0;
-  --hl: 42 43 47;
+  --tint: 17 17 17;
+  --hl: 17 17 17;
   --shade: 0.32;
-  --ui-ok: #2f8a5b;
-  --ui-warn: #a66a12;
-  --ui-danger: #c8412f;
+  --ui-ok: #1d6b4a;
+  --ui-warn: #8a5510;
+  --ui-danger: #b3301f;
 }
 
 * {
@@ -139,20 +150,17 @@ code {
   gap: 7px;
   height: 34px;
   padding: 0 16px;
-  border-radius: 8px;
+  border-radius: 10px;
   border: 0;
-  background: var(--ui-accent);
-  color: var(--ui-accent-ink);
+  background: var(--ui-go);
+  color: var(--ui-go-ink);
   font-weight: 600;
   font-size: 13px;
   transition: background 0.15s, filter 0.15s;
 }
 .present-btn:hover,
 .save-btn:hover:not(:disabled) {
-  filter: brightness(1.08);
-}
-[data-theme='light'] :is(.present-btn:hover, .save-btn:hover:not(:disabled)) {
-  filter: brightness(0.85);
+  background: var(--ui-go-hover);
 }
 .present-btn:disabled,
 .save-btn:disabled {
@@ -167,17 +175,17 @@ code {
   gap: 7px;
   height: 34px;
   padding: 0 14px;
-  border-radius: 8px;
+  border-radius: 10px;
   border: 0;
-  background: var(--ui-focus);
-  color: var(--ui-focus-ink);
+  background: var(--ui-go);
+  color: var(--ui-go-ink);
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
   transition: filter 0.15s;
 }
 .primary-btn:hover:not(:disabled) {
-  filter: brightness(1.12);
+  background: var(--ui-go-hover);
 }
 .primary-btn:disabled {
   opacity: 0.4;
@@ -272,6 +280,7 @@ code {
   display: grid;
   place-items: center;
   height: 100dvh;
+  background: var(--ui-panel);
   color: var(--ui-muted);
 }
 

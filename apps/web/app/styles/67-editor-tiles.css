@@ -1,0 +1,267 @@
+/* =========================================================================
+   EDITOR · TILES (the right panel: Tiles.tsx, for the slide, the whole deck and what is selected) and the dock under the
+   canvas. A few tiles; under them only the picked one's settings. The last word on the panel's look.
+   ========================================================================= */
+.editor .panel-right [hidden] {
+  display: none;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px 16px 0;
+}
+.tile {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  height: 68px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 14px;
+  background: rgb(var(--tint) / 0.045);
+  color: var(--ui-soft);
+  font: 400 12.5px var(--font-app);
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s, transform 0.3s var(--spring);
+}
+.tile > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tile > i {
+  width: 34px;
+  height: 20px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgb(var(--tint) / 0.2);
+}
+.tile:hover {
+  background: rgb(var(--tint) / 0.08);
+  color: var(--ui-fg);
+}
+.tile:active {
+  transform: scale(0.96);
+}
+.tile[aria-pressed='true'] {
+  background: rgb(var(--tint) / 0.15);
+  color: var(--ui-fg);
+  font-weight: 500;
+}
+.tile:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 2px;
+}
+/* what is selected has more groups: smaller tiles */
+.tiles.is-small {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.tiles.is-small .tile {
+  gap: 6px;
+  height: 54px;
+  border-radius: 12px;
+  font-size: 12px;
+}
+.editor .sel-pane .psec-body {
+  display: block;
+  padding: 0 0 24px;
+}
+.tile-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  padding: 22px 18px 28px;
+}
+.editor .sel-pane .sel-hint {
+  padding: 0 18px 12px;
+}
+.editor .tile-body .irow + .irow {
+  margin-top: -8px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tile-body {
+    animation: tile-in 0.3s var(--ease) backwards;
+  }
+}
+@keyframes tile-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+.fold-hint {
+  margin: 0 0 12px;
+  color: var(--ui-muted);
+  font-size: 12.5px;
+}
+.fold-more > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  color: var(--ui-soft);
+  font-size: 13px;
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+}
+.fold-more > summary::-webkit-details-marker {
+  display: none;
+}
+.fold-more > summary:hover {
+  color: var(--ui-fg);
+}
+.fold-more[open] > summary svg {
+  rotate: 180deg;
+}
+
+/* ---------- colors: always in sight ---------- */
+.fold-top {
+  padding: 6px 18px 16px;
+}
+.editor .main-set-label {
+  font-weight: 500;
+}
+.dots {
+  display: grid;
+  grid-template-columns: repeat(6, 32px);
+  justify-content: space-between;
+  gap: 12px 6px;
+}
+.dot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(var(--tint) / 0.18);
+  color: var(--ui-soft);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 0.3s var(--spring);
+}
+.dot:is(.is-auto, .is-any) {
+  background: rgb(var(--tint) / 0.08);
+}
+.dot:hover {
+  transform: scale(1.1);
+}
+.dot.on {
+  box-shadow: 0 0 0 2px var(--ui-bg), 0 0 0 4px var(--ui-primary);
+}
+.dot:is(:focus-visible, :focus-within) {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 4px;
+}
+.dot input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* ---------- something on the slide is selected: only its settings ---------- */
+.sel-switch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  margin: 0 12px;
+  padding: 0 10px 0 6px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--ui-soft);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.sel-switch[data-show='selection'] {
+  padding: 0 6px 0 10px;
+}
+.sel-switch:hover {
+  background: rgb(var(--tint) / 0.06);
+  color: var(--ui-fg);
+}
+.editor .panel-blocks .sel-pane {
+  border-top: 0;
+}
+.editor .inspector .sel-pane > .psec-head {
+  padding: 8px 18px 4px;
+}
+.editor .inspector .sel-pane .psec-title b {
+  font-size: 17px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+
+/* ---------- the dock: zoom at the left, Ask AI in the middle ---------- */
+.stage-dock {
+  flex: none;
+  position: relative;
+  z-index: 26;
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  height: 64px;
+  padding: 0 14px;
+  container-type: inline-size;
+}
+.editor .zoom-ctl {
+  position: static;
+  justify-self: start;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.ask-slot {
+  grid-column: 2;
+  display: grid;
+  place-items: center;
+}
+.ask-ai-dock {
+  width: min(680px, 100cqw - 330px);
+}
+.ask-ai-dock.is-shut {
+  width: auto;
+}
+.ask-ai-dock.is-shut .ask-ai {
+  height: 40px;
+  padding: 0 18px 0 14px;
+  font: 500 13.5px var(--font-app);
+  cursor: pointer;
+}
+.ask-ai-dock.is-shut .ask-ai:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 3px;
+}
+/* over the canvas while it is in use, so opening it moves nothing */
+.ask-ai-reach {
+  position: absolute;
+  inset: auto 0 calc(100% + 14px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ask-ai-dock:not(.is-shut) .ask-ai-field {
+    animation: ask-unfold 0.32s var(--ease) backwards;
+  }
+}
+@keyframes ask-unfold {
+  from {
+    opacity: 0;
+    scale: 0.5 0.85;
+  }
+}
+@media (max-width: 760px) {
+  .stage-dock {
+    display: none;
+  }
+}

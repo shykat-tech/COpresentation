@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import type { Deck, Slide } from '@pm-deck/shared';
 import { copyStyles } from '@/lib/popup';
+import { stillsReady } from './sceneStill';
 import { Thumb } from './Thumb';
 
 /**
@@ -39,6 +40,8 @@ export function PrintDeck({
     (async () => {
       await new Promise((r) => setTimeout(r, 300));
       await doc.fonts?.ready;
+      // the pages' background scenes, drawn as pictures
+      await Promise.race([stillsReady(), new Promise((r) => setTimeout(r, 20000))]);
       const imgs = [...doc.images].filter((i) => !i.complete);
       await Promise.race([
         Promise.all(

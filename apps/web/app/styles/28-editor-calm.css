@@ -33,8 +33,7 @@ body {
   font-family: var(--font-ui);
 }
 .editor .psec-title b,
-.editor .topbar-title strong,
-.deck-drawer-head h3 {
+.editor .topbar-title strong {
   font-weight: 600;
 }
 .editor .prow-label,
@@ -123,7 +122,7 @@ body {
 }
 .deck-pane .switch.on i,
 .deck-pane .switch-row.on .switch i {
-  background: #fff;
+  background: var(--ui-primary-ink);
 }
 /* ---- the inspector (right panel): header, compact sections ---- */
 .editor .inspector .psec-head {

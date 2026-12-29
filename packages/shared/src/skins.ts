@@ -21,6 +21,13 @@ export interface SkinDef {
 
 export const SKINS: SkinDef[] = [
   {
+    // The house template: black and white pages, large thin headings, hairlines instead of boxes.
+    id: 'studio',
+    name: 'COdesign',
+    dark: { bg: '#0a0a0b', fg: '#f4f4f3', card: '#161618', accent: '#f4f4f3' },
+    light: { bg: '#f3f3f1', fg: '#0e0e10', card: '#ffffff', accent: '#0e0e10' },
+  },
+  {
     // Doreen Group proposal: graphite pages, thin Poppins, grey type, soft lit backgrounds.
     id: 'graphite',
     name: 'Graphite',

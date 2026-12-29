@@ -85,6 +85,7 @@
   background: var(--ui-primary);
 }
 .ccard.on .ccard-switch i {
+  background: var(--ui-primary-ink);
   transform: translateX(12px);
 }
 

@@ -18,45 +18,42 @@ export default function BrandKitsPage() {
       <main className="page">
         <header className="page-head">
           <div>
-            <h1>Brand kits</h1>
-            <p>Each client’s colors, fonts and logos. Apply one to a deck in a click; its colors show in every color picker.</p>
+            <h1>Client brands</h1>
+            <p>Each client’s colors, fonts and logos. Pick one inside a deck and the whole deck follows.</p>
           </div>
           {canEdit && (
             <button type="button" className="present-btn" onClick={() => setOpen('new')}>
-              <Plus size={15} /> New brand kit
+              <Plus size={17} /> New brand
             </button>
           )}
         </header>
-        <div className="lib-grid kit-grid">
-          {kits === null && [0, 1, 2].map((i) => <div key={i} className="lib-card skeleton" />)}
-          {kits?.length === 0 && <p className="empty">No brand kits yet. Make the first one with “New brand kit”.</p>}
-          {kits?.map((k) => (
-            <button key={k.id} type="button" className="lib-card kit-card" onClick={() => canEdit && setOpen(k)} disabled={!canEdit}>
-              <div className="kit-card-colors">
-                {k.colors.slice(0, 6).map((c, i) => (
-                  <span key={i} style={{ background: c.hex }} title={`${c.name} ${c.hex}`} />
-                ))}
-                {k.logos[0] && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={k.logos[0].src} alt="" />
-                )}
-              </div>
-              <div className="mockup-card-body">
-                <strong>{k.name}</strong>
-                <span>
-                  {[
-                    k.fonts.display && fontById(k.fonts.display)?.label,
-                    k.fonts.body && fontById(k.fonts.body)?.label,
-                    `${k.colors.length} colors`,
-                    k.logos.length && `${k.logos.length} logo${k.logos.length > 1 ? 's' : ''}`,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
-              </div>
-            </button>
-          ))}
-        </div>
+        {kits === null && <div className="activity-skeleton" />}
+        {kits?.length === 0 && <p className="empty">No client brands yet.{canEdit && ' Make the first one with “New brand”.'}</p>}
+        {!!kits?.length && (
+          <ul className="brands">
+            {kits.map((k) => (
+              <li key={k.id}>
+                <button type="button" onClick={() => setOpen(k)} disabled={!canEdit} aria-label={`Edit the brand of ${k.name}`}>
+                  <b>{k.name}</b>
+                  <span className="kit-swatches">
+                    {k.colors.slice(0, 6).map((c, i) => (
+                      <span key={i} style={{ background: c.hex }} title={`${c.name} ${c.hex}`} />
+                    ))}
+                  </span>
+                  <span className="brand-fonts">
+                    {[k.fonts.display && fontById(k.fonts.display)?.label, k.fonts.body && k.fonts.body !== k.fonts.display && fontById(k.fonts.body)?.label].filter(Boolean).join(', ') || 'No fonts yet'}
+                  </span>
+                  <span className="brand-logo">
+                    {k.logos[0] && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={k.logos[0].src} alt={`${k.name} logo`} />
+                    )}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </main>
       {open && (
         <BrandKitEditor

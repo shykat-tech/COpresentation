@@ -1,95 +1,15 @@
 /* =========================================================================
    EDITOR · FRONTLINE (settings one click away)
-   Deck settings: a rail of labelled icons down the left edge, each opening its pane in a drawer beside the
-   canvas. Inspector: one scroll, pinned section titles, one-line sliders. Ctrl+K searches every setting.
-   ========================================================================= */
-
-/* ---- columns: rail (+ drawer) · canvas · inspector ---- */
-.editor.has-rail .workspace {
+   Deck settings: a rail of labelled icons down the left edge,
+   each opening its pane in a drawer beside the
+   canvas. Inspector: one scroll,
+   pinned section titles {
   grid-template-columns: auto minmax(0, 1fr);
-}
-.editor.has-rail.has-right .workspace {
-  grid-template-columns: auto minmax(0, 1fr) var(--side);
-}
-@media (max-width: 1099px) and (min-width: 761px) {
-  .editor.has-rail.has-right .workspace {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-}
-.deck-side {
-  display: flex;
-  gap: var(--isl-gap, 12px);
-  min-height: 0;
-}
-.deck-rail {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 64px;
-  padding: 6px;
-  overflow-y: auto;
-  scrollbar-width: none;
-  border: 1px solid var(--isl-line);
-  border-radius: var(--isl-r);
-  background: var(--ui-panel);
-  box-shadow: var(--isl-shadow);
-}
-.deck-rail button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 9px 0 7px;
-  border: 0;
-  border-radius: 10px;
-  background: none;
-  color: var(--ui-muted);
-  font-size: 10.5px;
-  font-weight: 500;
-  line-height: 1;
-}
-.deck-rail button:hover {
-  background: rgb(var(--tint) / 0.05);
-  color: var(--ui-fg);
-}
-.deck-rail button.on {
-  background: var(--sel-fill, rgb(var(--tint) / 0.08));
-  color: var(--ui-fg);
-}
-.deck-rail button:focus-visible {
-  outline: 2px solid var(--ui-primary);
-  outline-offset: -2px;
 }
 .deck-drawer {
   width: var(--side);
   min-height: 0;
   animation: panel-in-left 0.18s var(--ease) both;
-}
-.deck-drawer-head {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 16px 12px 12px 16px;
-  border-bottom: 1px solid var(--ui-line);
-  background: var(--ui-panel);
-}
-.deck-drawer-head > div {
-  flex: 1;
-  min-width: 0;
-}
-.deck-drawer-head h3 {
-  margin: 0;
-  font-size: 14px;
-  color: var(--ui-fg);
-}
-.deck-drawer-head p {
-  margin: 3px 0 0;
-  font-size: 12px;
-  color: var(--ui-muted);
 }
 .deck-drawer-body {
   padding: 16px;
@@ -99,9 +19,6 @@
 }
 /* The canvas keeps ≥ 720px: below 1440px the drawer floats over it, next to the rail. */
 @media (max-width: 1439px) and (min-width: 761px) {
-  .deck-side {
-    position: relative;
-  }
   .deck-drawer {
     position: absolute;
     z-index: 30;
@@ -112,18 +29,6 @@
   }
 }
 @media (max-width: 760px) {
-  .deck-side {
-    order: 3;
-    flex-direction: column;
-  }
-  .deck-rail {
-    flex-direction: row;
-    width: auto;
-    overflow-x: auto;
-  }
-  .deck-rail button {
-    flex: 1 0 64px;
-  }
   .deck-drawer {
     width: auto;
     overflow: visible;
@@ -184,8 +89,8 @@
 @keyframes setting-found {
   0%,
   35% {
-    box-shadow: 0 0 0 2px var(--ui-primary), 0 0 0 6px rgb(59 123 246 / 0.18);
-    background: rgb(59 123 246 / 0.08);
+    box-shadow: 0 0 0 2px var(--ui-primary), 0 0 0 6px rgb(var(--hl) / 0.16);
+    background: rgb(var(--hl) / 0.08);
   }
   100% {
     box-shadow: 0 0 0 2px transparent, 0 0 0 6px transparent;

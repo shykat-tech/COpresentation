@@ -16,8 +16,15 @@ export type SlideStyle = 'auto' | StyleLayer;
 export type SurfaceMode = 'deck' | 'dark' | 'light' | 'brand' | 'custom';
 /** Accent used for highlights, glows and line art. */
 export type AccentMode = 'neutral' | 'brand';
+/** The built-in background scenes: the one list the picker, the checks and Claude all use. */
+export const SCENE_NAMES = ['aurora', 'silk', 'mesh', 'drift', 'halo', 'horizon', 'reeded', 'threads', 'tide', 'blocks', 'pulse'] as const;
+export type SceneName = (typeof SCENE_NAMES)[number];
+/** The scenes in words, for Claude. */
+export const SCENE_GUIDE = `aurora (soft northern lights), silk (flowing cloth), mesh (gradient mesh), drift (long-exposure hills), halo (glowing
+  ring), horizon (the edge of a planet at sunrise), reeded (colored light behind ribbed glass; modern, premium), threads (fine flowing lines), tide (moonlit open
+  sea), blocks (columns rising and falling like a city from above; architecture, real estate, systems), pulse (a field of points with ripples of light; data, technology)`;
 /** 'custom' = the PM's own HTML scene from `deck.theme.scenes`, picked by `SceneSettings.custom`. */
-export type ScenePreset = 'aurora' | 'silk' | 'mesh' | 'drift' | 'halo' | 'custom';
+export type ScenePreset = SceneName | 'custom';
 
 /**
  * A background scene a PM uploaded as HTML (e.g. their own shader). Stored on the deck, so the
@@ -845,7 +852,23 @@ export interface DeckTheme {
   brandKit?: { id: string; name: string; colors: string[] };
 }
 
+/** Where a pitch stands with the client. */
+export type DeckStage = 'draft' | 'sent' | 'won' | 'lost';
+export const DECK_STAGES: { value: DeckStage; label: string }[] = [
+  { value: 'draft', label: 'Draft' },
+  { value: 'sent', label: 'Sent' },
+  { value: 'won', label: 'Won' },
+  { value: 'lost', label: 'Lost' },
+];
+export const isDeckStage = (v: unknown): v is DeckStage => DECK_STAGES.some((s) => s.value === v);
+export const deckStage = (d: { settings?: Pick<DeckSettings, 'stage'> }): DeckStage => d.settings?.stage ?? 'draft';
+
 export interface DeckSettings {
+  /**
+   * Where the pitch stands (Decks page, Client views). Unset = draft. The API owns it: saving a deck keeps the stored
+   * one, only `PUT /decks/:id/stage` and the first share link change it.
+   */
+  stage?: Exclude<DeckStage, 'draft'>;
   /** Review / approval state (top bar). Unset = draft. */
   review?: import('./collab').DeckReview;
   relationship: Relationship;

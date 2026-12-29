@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { FloatBar } from './FloatBar';
+import { Tile, Tiles } from './Tiles';
 import { PageControls, PageSettings } from './PageControls';
 import { PageDialog } from './PageDialog';
 import { WidgetDialog } from './WidgetDialog';
@@ -67,6 +68,7 @@ import {
   Minus,
   MousePointerClick,
   Move,
+  MoveHorizontal,
   Plus,
   Redo2,
   RemoveFormatting,
@@ -283,16 +285,37 @@ function ScreenPictures({ el, onChange }: { el: Extract<DeckElement, { kind: 'im
  */
 export const PopInline = createContext(false);
 
-/** A tool group shown open in the right panel (PopInline). */
+/** Inside a tile of the panel: what is in it is drawn plainly, not as one more tile. */
+const InGroup = createContext(false);
+/** Names too long for a tile. */
+const SHORT: Record<string, string> = {
+  'Card it sits in': 'Card',
+  'Link, show on, lock': 'More',
+  'When presenting': 'Presenting',
+  'This card’s look': 'Look',
+  "This card's look": 'Look',
+  'Mockup look': 'Look',
+};
+
+/** A tool group in the right panel (PopInline): a tile, its settings under the tiles while it is picked. */
 function InlineGroup({ icon, name, className, children }: { icon: React.ReactNode; name: string; className?: string; children: React.ReactNode }) {
-  return (
-    <div className={cls('sel-group', className)}>
-      <div className="sel-group-title">
-        {icon}
-        <span>{name}</span>
+  if (useContext(InGroup)) {
+    return (
+      <div className={cls('sel-group', className)}>
+        <div className="sel-group-title">
+          {icon}
+          <span>{name}</span>
+        </div>
+        <div className="box-controls pop-panel">{children}</div>
       </div>
-      <div className="box-controls pop-panel">{children}</div>
-    </div>
+    );
+  }
+  return (
+    <Tile name={name} title={SHORT[name] ?? name} icon={icon} className={cls('sel-group', className)}>
+      <InGroup.Provider value>
+        <div className="box-controls pop-panel">{children}</div>
+      </InGroup.Provider>
+    </Tile>
   );
 }
 
@@ -686,7 +709,7 @@ function SpacingControls({ el, onChange }: { el: TextElement; onChange: (el: Dec
   const set = (patch: Partial<TextStyle>) => onChange({ ...el, style: clean({ ...st, ...patch }) });
   const on = st.tracking !== undefined || st.leading !== undefined || st.measure !== undefined;
   return (
-    <Pop icon={<Type size={14} />} label="Spacing" title="Letter spacing, line height, line length" on={on}>
+    <Pop icon={<MoveHorizontal size={14} />} label="Spacing" title="Letter spacing, line height, line length" on={on}>
       <Range
         label="Letters"
         value={st.tracking ?? 0}
@@ -1162,75 +1185,6 @@ function ShapeGrid({ value, onPick }: { value?: ShapeKind; onPick: (k: ShapeKind
           <ShapeGlyph kind={k} />
         </button>
       ))}
-    </div>
-  );
-}
-
-/** The slide's background scene, selected: its size, where it sits (drag on the slide) and its color. */
-function BackgroundControls({ bg, brand }: { bg: BackgroundActions; brand: string }) {
-  const [lo, hi] = [0.3, 3];
-  // Log scale, so 100% sits near the middle of the slider.
-  const f = (Math.log(bg.zoom) - Math.log(lo)) / (Math.log(hi) - Math.log(lo));
-  return (
-    <div className="editbar-controls">
-      <span className="crop-hint">
-        <Move size={13} /> Drag to move · scroll to resize
-      </span>
-      <label className="num-field range" title="Scene size">
-        <span>{Math.round(bg.zoom * 100)}%</span>
-        <input
-          type="range"
-          className="ui-range"
-          min={0}
-          max={1}
-          step={0.005}
-          value={f}
-          style={{ '--f': f } as CSSProperties}
-          onChange={(e) =>
-            bg.setZoom(
-              Math.round(Math.exp(Math.log(lo) + Number(e.target.value) * (Math.log(hi) - Math.log(lo))) * 100) / 100,
-            )
-          }
-          aria-label="Scene size"
-        />
-      </label>
-      {bg.moved && (
-        <button
-          type="button"
-          className="tool-btn"
-          onClick={bg.reset}
-          title="Put the scene back in the middle, at its size"
-        >
-          <RotateCcw size={14} /> Reset
-        </button>
-      )}
-      <span className="seg-mini" role="group" aria-label="Scene color">
-        <button
-          type="button"
-          className={cls(!bg.color && 'on')}
-          onClick={() => bg.setColor(undefined)}
-          title="Colors from the slide's accent"
-        >
-          Auto
-        </button>
-        <button
-          type="button"
-          className={cls(bg.color === brand && 'on')}
-          onClick={() => bg.setColor(brand)}
-          title="Client brand color"
-        >
-          Brand
-        </button>
-      </span>
-      <label className={cls('swatch', bg.color && bg.color !== brand && 'on')} title="Pick the scene color">
-        <input
-          type="color"
-          value={bg.color ?? brand}
-          onChange={(e) => bg.setColor(e.target.value)}
-          aria-label="Scene color"
-        />
-        <span style={{ background: bg.color ?? 'conic-gradient(#f43f5e,#f59e0b,#22c55e,#3b82f6,#a855f7,#f43f5e)' }} />
-      </label>
     </div>
   );
 }
@@ -2965,7 +2919,6 @@ export function EditBar({
 
   // ---------- right panel: everything else for the selection ----------
   const paneTools = (() => {
-    if (!element && background) return <BackgroundControls bg={background} brand={brandColor} />;
     if (!element && item) {
       return (
         <>
@@ -3093,15 +3046,18 @@ export function EditBar({
       {panelSlot &&
         paneTools &&
         createPortal(
-          <section className="psec is-static sel-pane" data-setting="selection" aria-label="Selected">
+          <section key={path ?? actions.items[0]?.path ?? what} className="psec is-static sel-pane" data-setting="selection" aria-label="Selected">
             <header className="psec-head">
               <span className="psec-title">
-                <b>Selected</b>
-                <small>{multi ? `${actions.multi.length + 1} items` : what}</small>
+                <b>{multi ? `${actions.multi.length + 1} selected` : what}</b>
               </span>
             </header>
             <div className="psec-body">
-              <PopInline.Provider value>{paneTools}</PopInline.Provider>
+              <PopInline.Provider value>
+                <Tiles memory="selection" small label="Settings of what is selected">
+                  {paneTools}
+                </Tiles>
+              </PopInline.Provider>
             </div>
           </section>,
           panelSlot,

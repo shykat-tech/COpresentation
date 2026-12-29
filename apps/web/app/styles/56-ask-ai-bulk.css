@@ -6,29 +6,25 @@
 
 /* ---------- Ask AI: reach + ideas, over the field ---------- */
 .ask-ai-reach {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 10px);
-  display: grid;
-  justify-items: end;
+  display: flex;
+  justify-content: safe center;
+  align-items: center;
   gap: 8px;
-  width: max-content;
-  max-width: calc(100cqw - 40px);
-  pointer-events: none;
-  animation: similar-in 0.2s ease both;
+  min-height: 34px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .ask-ai-scopes,
 .ask-ai-ideas button {
-  pointer-events: auto;
+  flex: none;
   border: 1px solid var(--ask-line);
   background: var(--ask-bg);
   color: var(--ask-soft);
-  box-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.5);
 }
 .ask-ai-scopes {
   display: flex;
   gap: 2px;
-  padding: 3px;
+  padding: 2px;
   border-radius: 999px;
 }
 .ask-ai-scope {
@@ -55,15 +51,13 @@
   outline-offset: 1px;
 }
 .ask-ai-ideas {
-  order: -1;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  flex: none;
   gap: 6px;
 }
 .ask-ai-ideas button {
-  height: 26px;
-  padding: 0 11px;
+  height: 32px;
+  padding: 0 13px;
   border-radius: 999px;
   font-size: 12px;
   white-space: nowrap;
@@ -208,19 +202,9 @@
 .bulk-bar .similar-btn {
   margin-left: auto;
 }
-.stage-col:has(> .strip.is-grid) > .bulk-bar {
-  position: absolute;
-  left: calc(var(--isl-gap, 10px) + 14px);
-  right: calc(var(--isl-gap, 10px) + 14px);
-  bottom: calc(var(--isl-gap, 10px) + 14px);
-}
-.stage-col:has(> .bulk-bar) > .strip.is-grid .strip-list {
-  padding-bottom: 96px;
-}
 @media (prefers-reduced-motion: reduce) {
   .strip-item.is-working .strip-thumb::after,
   .deck-bar-fill,
-  .ask-ai-reach,
   .bulk-bar {
     animation: none;
   }

@@ -5,6 +5,7 @@ import { Plus } from 'lucide-react';
 import { DEVICE_SCENES, MOCKUP_DEVICES, type DeviceScene, type MockupDevice, type MockupItem } from '@pm-deck/shared';
 import { api } from '@/lib/api';
 import { useKept } from '@/lib/deleteLater';
+import { LibraryHead } from '@/components/app/LibraryHead';
 import { SideNav } from '@/components/app/SideNav';
 import { useAuth } from '@/lib/auth';
 import { sampleScreen, setMockupLibrary } from '@/lib/mockups';
@@ -63,17 +64,17 @@ export default function MockupsPage() {
     <div className="app">
       <SideNav />
       <main className="page">
-        <header className="page-head">
-          <div>
-            <h1>Mockups</h1>
-            <p>Device photos that pictures on slides sit in. Add your own: a PNG with the screen erased, and the screen is found for you.</p>
-          </div>
-          {canEdit && (
-            <button type="button" className="present-btn" onClick={() => setOpen('new')}>
-              <Plus size={15} /> New mockup
-            </button>
-          )}
-        </header>
+        <LibraryHead
+          title="Mockups"
+          about="Device photos that hold your screens."
+          action={
+            canEdit && (
+              <button type="button" className="present-btn" onClick={() => setOpen('new')}>
+                <Plus size={15} /> New mockup
+              </button>
+            )
+          }
+        />
 
         <div className="mockup-filters" role="group" aria-label="Device">
           {[{ value: 'all' as const, label: 'All' }, ...devices].map((d) => (

@@ -1,6 +1,6 @@
 /* =========================================================================
    CONTROLS · PRO: sliders and dropdowns, plain and neutral (as in Figma / Linear). Last word; tokens only.
-   No gradients, glows or blur; blue only for keyboard focus.
+   No gradients, glows or blur; --ui-primary only for keyboard focus.
    ========================================================================= */
 
 /* ---- sliders: a thin flat track, a solid fill in the text color, a small white handle ---- */

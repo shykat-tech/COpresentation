@@ -27,7 +27,14 @@ export function previewDeck(t: TemplateSummary): Deck | null {
  * A template at a glance: its title slide large, then its section break, body and closing slides small.
  * Renders once near the screen (slides are real SlideViews, as stills).
  */
-export function TemplatePreview({ tpl }: { tpl: TemplateSummary }) {
+export function TemplatePreview({
+  tpl,
+  view = 'stack',
+}: {
+  tpl: TemplateSummary;
+  /** stack: the small slides in a row under the title slide · cover: the title slide alone */
+  view?: 'stack' | 'cover';
+}) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [near, setNear] = useState(false);
@@ -44,9 +51,11 @@ export function TemplatePreview({ tpl }: { tpl: TemplateSummary }) {
     };
   }, []);
   const deck = useMemo(() => previewDeck(tpl), [tpl]);
-  const [main, ...rest] = tpl.previews;
+  const [main, ...others] = tpl.previews;
+  const rest = view === 'cover' ? [] : others;
   const gap = 6;
-  const small = rest.length ? Math.floor((width - gap * (rest.length - 1)) / rest.length) : 0;
+  const n = rest.length;
+  const small = n ? Math.floor((width - gap * (n - 1)) / n) : 0;
   return (
     <div className="tpl-preview" ref={box}>
       {deck && near && width > 0 && main && (
@@ -64,6 +73,26 @@ export function TemplatePreview({ tpl }: { tpl: TemplateSummary }) {
           )}
         </>
       )}
+    </div>
+  );
+}
+
+/** One page of a template, as wide as its box (the gallery on the Templates page). */
+export function TemplateSlide({ tpl, page = 0 }: { tpl: TemplateSummary; page?: number }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const deck = useMemo(() => previewDeck(tpl), [tpl]);
+  const slide = tpl.previews[page] ?? tpl.previews[0];
+  return (
+    <div className="tpl-slide" ref={box}>
+      {deck && slide && width > 0 && <Thumb key={slide.id} deck={deck} slide={slide} visible={deck.slides} number={page + 1} width={width} eager />}
     </div>
   );
 }

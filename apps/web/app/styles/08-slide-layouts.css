@@ -437,12 +437,6 @@
   border-color: #ff9a8b;
 }
 /* ---------- wizard: research step ---------- */
-.wizard {
-  max-width: 1100px;
-}
-.wizard-card {
-  padding: 26px 28px;
-}
 .research-doc {
   display: grid;
   gap: 14px;
@@ -652,14 +646,6 @@
   .rsources {
     grid-template-columns: 1fr;
   }
-}
-.wizard-card .wizard-foot {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  background: var(--ui-panel);
-  padding-bottom: 14px;
-  margin-bottom: -14px;
 }
 
 /* ---------- download for client ---------- */

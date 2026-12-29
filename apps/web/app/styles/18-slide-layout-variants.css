@@ -574,9 +574,6 @@ a.el-link:hover > .t {
 .strip-insert svg {
   position: relative;
 }
-.strip-gap-menu {
-  translate: -50% 0;
-}
 
 /* blank slide: an empty canvas */
 .b-blank {

@@ -1,21 +1,28 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ThemeSwitch } from './ThemeToggle';
-import { BriefcaseBusiness, History, LayoutTemplate, Library, LogOut, MonitorSmartphone, Settings, Sparkles, UserRound, Palette, Shapes } from 'lucide-react';
+import { Blend, BriefcaseBusiness, Compass, History, House, LayoutTemplate, LogOut, MonitorSmartphone, Presentation, Settings, Shapes, UserRound } from 'lucide-react';
 import { ROLES } from '@pm-deck/shared';
 import { useAuth } from '@/lib/auth';
-import { CodesignMark } from './CodesignMark';
+import { ProductMark } from './ProductMark';
+import { ThemeSwitch } from './ThemeToggle';
 
+/** Where people work, then what they build decks from, each by its own name; Activity and Settings sit at the foot. */
 const LINKS = [
-  { href: '/', label: 'Decks', icon: Sparkles },
+  { href: '/', label: 'Home', icon: House },
+  { href: '/decks', label: 'Decks', icon: Presentation },
   { href: '/templates', label: 'Templates', icon: LayoutTemplate },
+];
+const LIBRARY = [
   { href: '/works', label: 'Works', icon: BriefcaseBusiness },
+  { href: '/library', label: 'References', icon: Compass },
   { href: '/logos', label: 'Logos', icon: Shapes },
-  { href: '/library', label: 'Reference library', icon: Library },
   { href: '/mockups', label: 'Mockups', icon: MonitorSmartphone },
-  { href: '/brand-kits', label: 'Brand kits', icon: Palette },
+  { href: '/brand-kits', label: 'Client brands', icon: Blend },
+];
+const FOOT = [
   { href: '/activity', label: 'Activity', icon: History },
   { href: '/settings', label: 'Settings', icon: Settings },
 ];
@@ -39,7 +46,7 @@ function WhoAmI() {
         <small>{role?.label ?? me.role}</small>
       </span>
       <button type="button" className="icon-btn" onClick={signOut} aria-label="Sign out" title="Sign out">
-        <LogOut size={15} />
+        <LogOut size={16} />
       </button>
     </div>
   );
@@ -47,34 +54,42 @@ function WhoAmI() {
 
 export function SideNav() {
   const pathname = usePathname();
+  const nav = useRef<HTMLElement>(null);
+  // on phones the links are one row that scrolls: bring the open page's link into it
+  useEffect(() => {
+    const show = () => {
+      const row = nav.current;
+      const on = row?.querySelector<HTMLElement>('a.on');
+      if (row && on && row.scrollWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+    };
+    show();
+    // the interface font makes the links wider once it has loaded
+    void document.fonts.ready.then(show);
+  }, [pathname]);
+  const link = ({ href, label, icon: Icon }: (typeof LINKS)[number]) => {
+    const on = href === '/' ? pathname === '/' : pathname.startsWith(href);
+    return (
+      <Link key={href} href={href} className={on ? 'on' : undefined} aria-current={on ? 'page' : undefined} aria-label={label} title={label}>
+        <Icon size={17} strokeWidth={1.6} /> <span className="nav-label">{label}</span>
+      </Link>
+    );
+  };
   return (
     <aside className="sidenav">
-      <div className="brand">
-        <CodesignMark size={22} className="brand-mark" />
-        <span className="wordmark">
-          <b>CO</b>presentation
-        </span>
-        <small>by COdesign</small>
+      <div className="sidenav-top">
+        <Link href="/" className="brand-link" aria-label="COpresentation, home">
+          <ProductMark />
+        </Link>
+        <nav ref={nav} aria-label="Main menu">
+          {LINKS.map(link)}
+          <span className="nav-head">Library</span>
+          {LIBRARY.map(link)}
+          <span className="nav-gap" />
+          {FOOT.map(link)}
+        </nav>
       </div>
-      <nav>
-        {LINKS.map(({ href, label, icon: Icon }) => {
-          const on = href === '/' ? pathname === '/' || pathname.startsWith('/decks') : pathname.startsWith(href);
-          return (
-            <Link
-              key={href}
-              href={href}
-              className={on ? 'on' : undefined}
-              aria-current={on ? 'page' : undefined}
-              aria-label={label}
-              title={label}
-            >
-              <Icon size={16} /> <span className="nav-label">{label}</span>
-            </Link>
-          );
-        })}
-      </nav>
       <div className="sidenav-foot">
-        <ThemeSwitch />
+        <ThemeSwitch compact />
         <WhoAmI />
       </div>
     </aside>

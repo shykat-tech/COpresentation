@@ -1,0 +1,457 @@
+/* =========================================================================
+   NEW DECK (components/builder/Wizard.tsx): one question per screen. The first is a sentence with gaps to fill in, beside the
+   client's own cover, which changes while it is typed. Every step ends in the same floating bar (.nd-dock).
+   ========================================================================= */
+.nd {
+  --say: clamp(24px, 2.15vw, 38px);
+}
+.nd-step {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 64px);
+}
+.nd-head {
+  margin-bottom: 40px;
+}
+.app .page .nd-head h1 {
+  max-width: 22ch;
+  margin: 0;
+  font-size: clamp(32px, 3.3vw, 56px);
+  font-weight: 300;
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+  outline: 0;
+  overflow-wrap: anywhere;
+}
+.nd-head p {
+  max-width: 60ch;
+  margin: 12px 0 0;
+  color: var(--ui-soft);
+  font-size: 16px;
+}
+.nd-note {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--ui-soft);
+  font-size: 14px;
+}
+
+/* ---------- 1: the sentence and the cover ---------- */
+.nd-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 48px clamp(40px, 5vw, 96px);
+  margin-block: auto;
+  padding-block: 24px 56px;
+}
+.nd-say {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 32px;
+}
+.nd-say p {
+  margin: 0;
+  color: var(--ui-soft);
+  font-size: var(--say);
+  font-weight: 300;
+  line-height: 1.5;
+  letter-spacing: -0.025em;
+}
+.app .page .nd-say .nd-in {
+  width: 9em;
+  min-width: 2em;
+  max-width: 100%;
+  height: auto;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 1px solid rgb(var(--tint) / 0.35);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ui-fg);
+  font: inherit;
+  font-weight: 400;
+  letter-spacing: inherit;
+  transition: border-color 0.2s;
+}
+@supports (field-sizing: content) {
+  .app .page .nd-say .nd-in {
+    width: auto;
+    field-sizing: content;
+  }
+}
+.app .page .nd-say .nd-in::placeholder {
+  color: rgb(var(--tint) / 0.42);
+}
+.app .page .nd-say .nd-in:hover {
+  border-color: rgb(var(--tint) / 0.6);
+}
+.app .page .nd-say .nd-in:focus {
+  outline: 0;
+  border-color: var(--ui-fg);
+  box-shadow: 0 1px 0 var(--ui-fg);
+}
+.nd-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  vertical-align: middle;
+}
+.nd-pills button {
+  padding: 0.28em 0.75em;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(var(--tint) / 0.06);
+  color: var(--ui-soft);
+  font: inherit;
+  font-size: 0.62em;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.nd-pills button:hover {
+  background: rgb(var(--tint) / 0.12);
+  color: var(--ui-fg);
+}
+.nd-pills button:is([aria-pressed='true'], [aria-checked='true']) {
+  background: rgb(var(--tint) / 0.2);
+  color: var(--ui-fg);
+}
+.nd-cover {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.nd-cover-pic {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--fill);
+  box-shadow: 0 0 0 1px rgb(var(--tint) / 0.14), 0 50px 110px -40px rgb(0 0 0 / calc(1.2 * var(--shade)));
+}
+.nd-brand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.nd-color {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 12px 0 8px;
+  border-radius: 10px;
+  background: var(--fill);
+}
+.nd-color:focus-within {
+  box-shadow: 0 0 0 2px var(--ui-primary);
+}
+.nd-color input {
+  width: 92px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ui-fg);
+  font: inherit;
+  font-size: 14px;
+}
+.nd-color input::placeholder {
+  color: var(--ui-muted);
+}
+.nd-color input[type='color'] {
+  width: 22px;
+  height: 22px;
+  overflow: hidden;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(var(--tint) / 0.3);
+  cursor: pointer;
+}
+.nd-color input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.nd-color input[type='color']::-webkit-color-swatch {
+  border: 0;
+}
+
+/* ---------- 2: the research ---------- */
+.app .page .nd-ask {
+  display: block;
+  width: min(1080px, 100%);
+  margin-bottom: 40px;
+  padding: 0 0 14px;
+  border: 0;
+  border-bottom: 1px solid rgb(var(--tint) / 0.3);
+  outline: 0;
+  background: none;
+  color: var(--ui-fg);
+  font: inherit;
+  font-size: clamp(19px, 1.6vw, 26px);
+  font-weight: 300;
+  line-height: 1.45;
+  letter-spacing: -0.015em;
+  resize: none;
+  field-sizing: content;
+}
+.app .page .nd-ask::placeholder {
+  color: rgb(var(--tint) / 0.42);
+}
+.app .page .nd-ask:focus {
+  border-color: var(--ui-fg);
+}
+.nd-depths {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 1080px;
+  margin-bottom: 24px;
+}
+.nd-depths button {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 22px;
+  border: 1px solid var(--hair);
+  border-radius: 18px;
+  background: rgb(var(--tint) / 0.03);
+  color: var(--ui-soft);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+.nd-depths b {
+  margin-bottom: 28px;
+  font-size: clamp(24px, 2.1vw, 34px);
+  font-weight: 300;
+  letter-spacing: -0.035em;
+}
+.nd-depths strong {
+  color: var(--ui-fg);
+  font-size: 15px;
+  font-weight: 500;
+}
+.nd-depths button:hover:not(:disabled) {
+  background: rgb(var(--tint) / 0.07);
+}
+.nd-depths button[aria-checked='true'] {
+  border-color: rgb(var(--tint) / 0.45);
+  background: rgb(var(--tint) / 0.1);
+}
+.nd-depths button[aria-checked='true'] b {
+  color: var(--ui-fg);
+}
+.nd-depths button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.nd-job {
+  width: min(720px, 100%);
+  margin-bottom: 32px;
+}
+
+/* ---------- 3: the brief ---------- */
+.nd-brief {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  gap: 32px clamp(32px, 4vw, 72px);
+  margin-bottom: 48px;
+}
+.nd-paper .rich-text.field {
+  min-height: 52vh;
+}
+.nd-brief .rich-text.field {
+  width: 100%;
+  border-radius: 18px;
+}
+.nd-brief-side {
+  display: grid;
+  align-content: start;
+  gap: 32px;
+  min-width: 0;
+}
+.nd-brief-side .brief-drop {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding: 22px;
+  border-radius: 18px;
+}
+.nd-brief-side .brief-drop .tool-btn {
+  margin: 0;
+}
+.nd-brief-side .brief-file-row {
+  flex-wrap: wrap;
+}
+
+/* ---------- 4: the look ---------- */
+.nd-last {
+  display: grid;
+  grid-template-columns: minmax(0, 2.4fr) minmax(260px, 1fr);
+  gap: 40px clamp(32px, 4vw, 72px);
+  margin-bottom: 48px;
+}
+.nd-last .tabs {
+  margin-bottom: 28px;
+}
+.nd-wish .design-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+.nd-last .tpl-pick {
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 20px;
+}
+.nd-recap dl {
+  margin: 0 0 20px;
+}
+.nd-recap dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--hair);
+}
+.nd-recap dl > div:last-child {
+  border-bottom: 1px solid var(--hair);
+}
+.nd-recap dt {
+  color: var(--ui-muted);
+  font-size: 13px;
+}
+.nd-recap dd {
+  grid-row: 2;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.nd-recap dl .link-btn {
+  grid-area: 1 / 2 / 3;
+  align-self: center;
+}
+.nd-recap > .link-btn {
+  margin-top: 16px;
+}
+
+/* ---------- the bar every step ends in ---------- */
+.nd-dock {
+  position: sticky;
+  bottom: 20px;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  width: min(860px, 100%);
+  margin: auto auto 0;
+  padding: 9px;
+  border: 1px solid var(--glass-line);
+  border-radius: 20px;
+  background: var(--glass-sheen), var(--glass-strong);
+  box-shadow: var(--glass-hi), 0 24px 60px -24px rgb(0 0 0 / calc(0.9 * var(--shade)));
+}
+.nd-dock > div {
+  display: flex;
+  gap: 8px;
+}
+.nd-dock > div:last-child {
+  justify-content: flex-end;
+}
+.nd-dock ol {
+  display: flex;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nd-dock ol button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--ui-muted);
+  font: inherit;
+  font-size: 13px;
+}
+.nd-dock ol button:enabled {
+  color: var(--ui-soft);
+  cursor: pointer;
+}
+.nd-dock ol button:enabled:hover {
+  background: rgb(var(--tint) / 0.07);
+  color: var(--ui-fg);
+}
+.nd-dock [aria-current] button {
+  background: var(--sel-fill);
+  color: var(--ui-fg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nd-step > :not(.nd-dock) {
+    animation: rise 0.6s var(--ease) backwards;
+  }
+}
+@media (max-width: 1100px) {
+  .nd-cols,
+  .nd-brief,
+  .nd-last {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nd-cols {
+    margin-block: 0 auto;
+  }
+  .nd-paper .rich-text.field {
+    min-height: 34vh;
+  }
+}
+@media (max-width: 760px) {
+  .nd-head {
+    margin-bottom: 28px;
+  }
+  .nd-step {
+    min-height: calc(100vh - 160px);
+  }
+  .nd-depths {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nd-depths b {
+    margin-bottom: 6px;
+  }
+  .nd-dock {
+    bottom: 10px;
+    grid-template-columns: auto 1fr;
+  }
+  /* the words are too wide here: a line for each step */
+  .nd-dock ol {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    gap: 4px;
+    padding: 2px 4px 0;
+  }
+  .nd-dock li {
+    flex: 1;
+  }
+  .nd-dock ol button {
+    width: 100%;
+    height: 4px;
+    padding: 0;
+    overflow: hidden;
+    background: rgb(var(--tint) / 0.14);
+    font-size: 0;
+  }
+  .nd-dock ol button svg {
+    display: none;
+  }
+  .nd-dock ol button:enabled,
+  .nd-dock [aria-current] button {
+    background: rgb(var(--tint) / 0.75);
+  }
+}

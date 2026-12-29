@@ -13,6 +13,17 @@ e-commerce), with **design services** as optional add-ons.
     workflow, techStack, budget, terms, contact). Registry in `blocks/index.ts`.
   - `components/deck/elements.tsx` — editable leaves: `T` (text), `Img`, `OptImg`, `Btn`, `Ico`, `Art`.
   - `components/deck/SlideView.tsx` — one slide: theme, working copy + autosave, edit bar, undo/redo, Ask AI.
+  - **Editor layout** (CSS `63-editor-studio.css`, the last word on where things are; where older notes below differ, this wins):
+    a bar across the window (`TopBar`, with Views → `/decks/:id/views`) · slides down the left (`SlideStrip`, vertical; its Grid covers list and
+    canvas) · the canvas; under it the dock (`.stage-dock`): zoom at the left, "Ask AI" in the middle (`.ask-slot`, a portal from `AskAI`; a
+    button until it is pressed), then notes and the bulk bar · one right panel (`SideSwitch`): "This slide" | "Whole deck". Both, and what is
+    selected on the slide, are a few **tiles** with only the picked one's settings under them (`Tiles.tsx`: `Tiles` + `Tile`; a tile draws its own
+    button up into the row; the last picked is remembered; CSS `67-editor-tiles.css`). This slide = colors always in sight (`MainSettings.tsx`
+    `SceneColors` / `PageColors`), tiles Background, Headline, Layout, Cards, Style, Motion; while something is selected only its settings show
+    (`SelectionSwitch`, a button goes back to the slide's). Whole deck = the `DECK_TABS` (`DeckSettings.tsx`; still `.deck-drawer`). A new group of
+    settings = a `Tile`, never a list of closed lines. There is no rail or left drawer any more. `reveal()` picks the side and
+    `flashSetting` presses the tile that holds a setting. Picking a background makes the slide Immersive; "Plain" takes that back. Below 1300px the panel floats
+    and starts closed, and the slide list is slimmer.
   - `components/deck/DeckEditor.tsx` — the editor, wiring its parts in `components/deck/editor/`: `useDeckStore` (load,
     autosave, merge, restore), `useSlideOps` (slide changes), `useCanvasZoom`, `usePresentMode`, `useDeckExport` (HTML /
     PDF), `TopBar` (+ `DeckTitle`, `SaveState`), `PresentScreen`, `SpeakerNotes`, `CanvasControls`, `searchItems`
@@ -21,9 +32,8 @@ e-commerce), with **design services** as optional add-ons.
     slide over one to scroll) and the
     right inspector (`SlidePanel` in `ControlPanel.tsx`: one scroll, no tabs: slide header, Appearance (label-left
     `InlineRow`s with dropdowns), Layout + Cards, Background (scene tiles, color, every slider); section titles stay
-    pinned, sliders are one line in side panels). Deck-wide settings = `DeckRail.tsx`: a rail of labelled icons on the
-    left (Brand · Look · Fonts · Motion · Audience · Work = `DECK_TABS`), each opening its `DeckPanel` pane in a drawer
-    beside the canvas (open tab remembered in localStorage `co-deck-tab`). **Settings search**: Ctrl/Cmd+K or the top
+    pinned, sliders are one line in side panels). Deck-wide settings = `DeckSettings.tsx` (Brand · Look · Fonts · Motion · Audience · Work =
+    `DECK_TABS`; the open group is remembered in localStorage `co-deck-tab`). **Settings search**: Ctrl/Cmd+K or the top
     bar's search button = `SettingsSearch.tsx` (`SETTINGS` lists every setting with its place + `data-setting` id,
     from `settingId(label)` in controls.tsx; plus editor actions). `reveal(place)` in DeckEditor opens the drawer tab or
     the inspector, scrolls the `[data-setting]` into view and flashes it (`.is-found`); clicking the slide background
@@ -40,13 +50,13 @@ e-commerce), with **design services** as optional add-ons.
     and "FLOATING ISLANDS" sections above it): each side panel is one flat surface (class `panel-blocks`) whose sections
     (`Section` in ControlPanel = a `.psec`, collapsible) sit under small uppercase labels, split by hairlines; `Group` = a
     titled group inside one; a `Row` hint is a tooltip on its label (title), not a line of text. Selected = a quiet gray
-    fill (`--sel-fill`), edit-bar tools are ghost buttons; blue (`--ui-primary`) only for primary actions (Present, Insert,
+    fill (`--sel-fill`), edit-bar tools are ghost buttons; `--ui-primary` (white / charcoal) only for primary actions (Present,
     `.primary-btn`), switches and focus; the canvas selection frame is `--ui-select`. Rail, drawer, search and sliders
     are styled in "EDITOR · FRONTLINE"; every dropdown (`select.field`) and slider (`.ui-range`) in
     "CONTROLS · PRO" at the very end (the deck drawer's panes are restyled in "DECK PANE · CLEAN": translucent wells, ghost buttons, grouped
     lists split by hairlines, transition tiles = slide A → B) (over the older "SELECTS"): plain and neutral, no gradients / glow / blur: flat
     bordered field + one chevron, a solid list with a plain check (`appearance: base-select` browsers); thin track,
-    fill in the text color, small white handle; blue only for keyboard focus. The top bar sits over the canvas column only (inside `.stage-col`; labels drop by
+    fill in the text color, small white handle; `--ui-primary` only for keyboard focus. The top bar sits over the canvas column only (inside `.stage-col`; labels drop by
     container query). The edit bar (`EditBar.tsx`) draws in three places, one React tree (shared state, handlers):
     the **middle of the top bar** (`.editbar-top`: Insert, Layers, rulers, undo / redo); the **floating bar** on the selection (`FloatBar.tsx`, `floatTools`: a portal
     into `.stage-frame`, placed every frame above the `.xf-box`, below it when there's no room, clamped to the canvas,
@@ -67,12 +77,12 @@ e-commerce), with **design services** as optional add-ons.
     (stronger when the slide's tone is the opposite of the editor's: `data-tone`). The canvas is a soft outline and the slide an artboard (hairline + 6px halo ring + shadow, readable on any slide color); rail, top bar, panels, filmstrip, edit bar are glass (`--glass` + `--glass-sheen`, `--glass-line`;
     CSS "AMBIENT + GLASS"): translucent only, since the backdrop is already blurred. Panels floating over the slide
     (narrow windows) go solid (`--glass-strong`). Sticky headings may use backdrop-filter (they hold no pop-ups). No backdrop-filter on islands (it would trap the dialogs opened inside them). Below 1440px the deck drawer floats over
-    the canvas, below 1100px the right one too and starts closed; 761–960px the rail is icons only ("EDITOR ·
+    the canvas, below 1300px the right one too and starts closed; 761–960px the rail is icons only ("EDITOR ·
     TABLETS"); the slide on the canvas is never narrower than 720px (761–800px the canvas scrolls sideways).
     Slide type shows as a tag on each filmstrip thumbnail (`.strip-type`) and in the slide panel (Type).
   Below 760px the editor is `PhoneDeck.tsx`: the slides as 16:9 previews, tap = present from there, Share.
     Panels are 352px (320px below 1700px).
-  - **Interface font**: Inter (`--font-app`, @fontsource-variable/inter; 400 text, 500 labels, 600 titles). The chrome
+  - **Interface font**: Poppins, COdesign's own typeface (`--font-app`; 300 Home's headline, 400 text and page titles, 500 labels). The chrome
     sets `--font-ui` to it; `.slide` puts the slides' default text font back (Inter Tight), and `fontVars` overrides
     both per deck, so slides never change with the chrome's font.
   - **Light / dark** (`lib/theme.ts`; `ThemeSwitch` in `components/app/ThemeToggle.tsx` = System · Light · Dark, in the side
@@ -80,29 +90,44 @@ e-commerce), with **design services** as optional add-ons.
     `app/layout.tsx`, which also follows OS changes live while on System. The choice is kept in localStorage (`co-theme`
     = light | dark; no key = System, the default); `useTheme()` = [theme shown, set choice, choice]. Chrome colors come only from the `:root` tokens (`--ui-*`; dark default,
     `[data-theme='light']` overrides): overlays `rgb(var(--tint) / a)`, the accent `--ui-accent` / `rgb(var(--hl) / a)`
-    (off-white on dark, charcoal on light), `--ui-primary` (blue) for primary actions, shadows `calc(a * var(--shade))`. No glows. Slides, presenting, the
+    (white on dark, near-black on light), `--ui-primary` (the same) for switches and focus; blue is only the selection frame on a slide (`--ui-select`), shadows `calc(a * var(--shade))`. No glows. Slides, presenting, the
     presenter view and overlays on pictures keep fixed colors. New chrome CSS: use the tokens, never raw colors.
   - `components/deck/theme.ts` — per-slide colors (surface → bg/fg/card/accent, scene colors).
   - `components/deck/ImmersiveBackdrop.tsx` — live scenes: full-screen shaders: aurora, silk, mesh, drift (long-exposure
-    hills in the wind), halo (glowing ring, distortable). Each shader
-    preset compiles only its own code; pixel ratio drops automatically on slow frames. `scenes.ts` = picker list + CSS
-    stills (thumbnails, picker tiles, no-WebGL fallback).
+    hills in the wind), halo (glowing ring, distortable); in `sceneShaders.ts`: horizon (planet edge at sunrise), reeded (light behind ribbed glass),
+    threads (fine flowing lines), tide (moonlit sea), blocks (a field of columns rising and falling), pulse (dot field with ripples). Each shader
+    preset compiles only its own code; pixel ratio drops automatically on slow frames. The program around them = `sceneProgram.ts`. **Thumbnails, covers and the PDF** show one real frame of the scene (`sceneStill.ts`: one hidden WebGL canvas draws them in turn, pictures kept by look), so they match the slide. `scenes.ts` = picker list + CSS
+    stills (thumbnails, picker tiles, no-WebGL fallback). A new scene: its name in `SCENE_NAMES` and words in `SCENE_GUIDE` (shared `deck.ts`;
+    checks and Claude read these), the GLSL, a dark and a light still, `NOISE_LABEL` in ControlPanel. Never reuse a retired name (`OLD_SCENES`).
   - `components/deck/PresentStage.tsx` + `transitions.ts` — presenting (present mode, transition preview, client player):
     slide transitions (cut/fade/push/zoom; the retired dissolve/liquid/pixels/sort load as fade) and the continuous
     background (scenes drawn behind the slides; the same scene keeps running and blends its colors).
+  - **Sign-in screen** (`components/app/SignInScreen.tsx`, used by `AuthGate` in `lib/auth.tsx` for signed out and "Reconnecting…"; CSS
+    `61-sign-in.css`): the app's living light over the whole screen, a very large "Sign in" with the Google button, and `PointsCanvas.tsx` (points
+    form the CO mark, a slide, a chart, an app; the pointer pushes them, a click = next shape; shapes = layers in a 160 × 100 box in `SHAPES`).
   - `components/controls.tsx` — Switch, CheckCard, Slider (shared UI controls).
-  - `app/page.tsx` — Decks dashboard: cards show each deck's real cover slide (`DeckCard` → `Thumb`, rendered when
-    near the screen; cover edge to edge on a glass card, client logo + name · industry, the project = the title after
-    "Client · " in two lines, footer who · when + Claude tag: `46-deck-cards.css`; `GET /decks` returns `DeckSummary` with theme, settings and the first visible slide), Import, All / Mine
-    (by `createdById`), search, sort (remembered in the browser). App pages (side nav + `.page`) are styled in globals.css "APP PAGES · CLEAN" (layout: sticky one-screen
-    side nav, content centred ≤ 1440px) and "APP PAGES · GLASS" (the look: `.app::before` / `.login::before` = a
-    fixed blurred color field `--app-ambient`; side nav, cards, panels = glass `--app-glass` + `--glass-sheen`,
-    fields / search / segments = wells `--app-well`; no backdrop-filter). A new app-page surface: add it to the
-    glass list there. Widths ("APP PAGES · RESPONSIVE"): ≥ 1024px full side nav · 761–1023px icon rail (68px,
-    labels as `title` tooltips) · ≤ 760px the nav is a top bar (links scroll in one row). Grids use
-    `minmax(0, 1fr)` so content never pushes a page sideways.
+  - **App pages** (`SideNav` + `.page` inside `.app`), all styled in `62-app-pages.css`: `app/page.tsx` = Home (paste the client's website → first
+    draft; pick up where you left off; "Clients are reading" = `GET /client-reads`; recent decks) · `app/decks/page.tsx` = the list (tabs by stage,
+    search, whose, sort, Import) · `app/decks/[id]/views` = Client views (`DeckViewsPage`: time per slide, readers, where it stands, next step from
+    `lib/nextStep.ts`; `GET /decks/:id/views`) · Templates · Library (`LibraryHead`: Works, References, Logos, Mockups, each its own nav entry) · Brand (`/brand-kits`) ·
+    Activity, Settings. `DeckCard` shows the real cover slide.
+    **One design = black, white and light** (`64-light-depth.css`, the last word on the look of pages, editor and sign-in): the app has no
+    color of its own, slides and clients bring it. White (black in light mode; `--ui-go`) = the one main action of a screen; what is picked = a
+    soft fill (`--sel-fill`); no red, no blue. Pages stand straight on a living light, without boxes around cards; hairline lists; glass only
+    on what floats (Home's field, the editor's islands, pop-ups). `AppLight.tsx` = one WebGL scene behind every page and the sign-in screen
+    (`drift`, wind over hills: dark silk in dark mode, silver on white in light; bright on Home, low elsewhere); pointing at a deck lights it in that client's color (`setLight()` in
+    `lib/appLight.ts`) and the cover leans to the pointer. In the editor the light is the slide's own (`StageAmbient`). Calm type: 14px text,
+    weight 500 at most, 34px page titles, 38px controls. Radii 10 buttons and fields / 14 covers / 18 panels / 16 pop-ups.
+    The sign is COdesign's own CO logo + the name (`ProductMark`): never a mark of the app's own. The nav is two tinted panels
+    (`--nav-tint`): the pages above, theme and account below. On Home they have no fill: only the light. It lists every library page by name (Works, References, Logos, Mockups, Client brands): never hide one behind another page. Never raw colors. Widths: ≥ 1024px full nav · 761–1023px icon rail ·
+    ≤ 760px a top bar. Grids use `minmax(0, 1fr)`.
+  - **Quick draft** (`components/builder/QuickDraft.tsx`, `/decks/new?site=…`): reads the site, takes the brand color, researches, then writes the
+    slides in the picked look; `?brief` and `?template=` open the step-by-step wizard
+    (`Wizard.tsx`, CSS `65-new-deck.css`: step 1 = sentences to fill in beside the real cover, `ClientCover.tsx`; a floating bar with the steps).
+  - **Stage** (`settings.stage` sent | won | lost, unset = draft; shared `deckStage()`): owned by the API. Saves and restores keep the stored one; only
+    `PUT /decks/:id/stage` or the first share link (draft → sent) change it; copies, templates and client files don't carry it.
   - Styling: `app/globals.css` is only an index of `@import`s; the rules live in `app/styles/NN-name.css`, one file per
-    section (60 files, e.g. `27-editor-clean-pro.css`, `43-slides-phones.css`), imported in order. "globals.css
+    section (one per section, e.g. `27-editor-clean-pro.css`, `43-slides-phones.css`), imported in order. "globals.css
     'SECTION'" below = the file of that section. Order matters: later files override earlier ones (the editor-look files
     oldest → newest), so restyle in the newest file that styles a thing. A new section = a new numbered file, added to
     the index in its place; never put rules back in globals.css. Slide sizes use container units (cqw/cqh).
@@ -158,7 +183,7 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Logs: `ssh codeck@… 'cd /www/COdeck && docker compose logs'`.
 - **Version**: the root `package.json` `"version"` (bump it for a release) + the build (`APP_BUILD` = the commit,
   passed by CI; "dev" locally) → `NEXT_PUBLIC_APP_VERSION` / `NEXT_PUBLIC_APP_BUILD` (next.config.mjs), shown
-  bottom right on the decks page (`AppVersion` in app/page.tsx).
+  bottom right on Home and Decks, after the last deck (`components/app/AppVersion.tsx`).
 
 ## Core concepts (keep these intact)
 
@@ -201,7 +226,8 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   brand lock, enforced on save/restore by `enforceAdminLocks`), image `fx`, text `tracking`/`leading`/`measure`.
   Cards: `slide.cards` (`CardStyle`, Cards panel) + per item `_card` (`CARD_KEY`), drawn by `cards.ts` (`data-cs` tokens:
   only what is set overrides the template). AI edits go through `keepMeta` (box, anim, link, lock… stay).
-  Ask AI = `AskAI.tsx`, a solid pill in the canvas's bottom right corner (only the sparkle when the slide's footer is under it: `data-compact`; the zoom buttons, bottom left, shrink to "Fit" the same way: `data-tight`) that follows the slide's tone (`--ask-*`: light on a light page, dark on a dark one).
+  Ask AI = `AskAI.tsx`, a field always under the canvas (portal into `.ask-slot`), in the app's light / dark (`--ask-*`): ideas and the reach
+  chips over it while it is in use. Shut (a button) until pressed or called from the toolbar; it shuts again when left empty, on Esc and when done.
   The AI has four shades, `--ai-1…4` (blue, violet, pink, amber; deeper on light), used for everything it does: the pill's turning
   ring, its glow (`.ask-ai-glow`) and sparkle, the element being rewritten (`.is-ai-working`), the slide's edge
   (`.ai-slide-working`), working thumbnails and the deck progress (`--ai-flow`, `--ai-band`). All of it is in CSS "ASK AI" (`33-ask-ai.css`; gradients with
@@ -302,7 +328,7 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   plain text everyone else reads/writes; `richFor()` ignores `rich` once its text no longer equals `value`.
 - **Look**: layers Regular / Premium / Immersive (combinable); slide `style` auto|layer.
   Per slide: `surface` deck|dark|light|brand|custom(+surfaceColor) — text contrast is automatic;
-  `accent` neutral|brand; `scene` {preset aurora|silk|mesh|drift|halo, grain, noise, speed, intensity, mouse,
+  `accent` neutral|brand; `scene` {preset (`SCENE_NAMES`), grain, noise, speed, intensity, mouse,
   x/y/zoom (placement: click an empty spot of the slide to select the background, drag / wheel; applied in the shader
   as `uOffset`/`uZoom`, CSS transform for stills), color (own scene color; unset = from the accent)}.
   Light pages have their own look: `lightScene()` / `PEARL` in theme.ts (a luminous tint + a deep, saturated tone, not
@@ -344,7 +370,8 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   `blocks/references.tsx`: layouts grid / showcase (labelled Spotlight) / list / focus (One at a time) / mood
   (Moodboard); `slide.layout.refs` (`RefDisplay`: frame, columns, site, why, viewer, live). "See it on the page" =
   `RefViewer` inside the slide (full page, section highlighted; Esc closes only the viewer). Old slide refs get
-  why/shot/box fetched once when opened in the editor. Library: a PM can upload their own picture
+  why/shot/box fetched once when opened in the editor. Library page: search, one Filter button (`RefFilters`: every filter in a
+  pop-up, a chip per active one), "New reference" = `NewReferenceDialog`; cards show name, stars, one line. Library: a PM can upload their own picture
   (`PUT /references/:id/image`, `custom_image`, migration 0008; recapture keeps it) or go back to the automatic one
   (`DELETE`).
 - **Sign-in & roles**: the web app signs in with Google through Supabase Auth (`lib/session.ts` = browser client,
@@ -452,7 +479,9 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   same type; other body slides get the most common body look); the deck keeps client, brand colors, words, pictures.
   Used by the builder (`BuilderInput.templateId`, wizard step 4 picker; always sent, default the house template) and
   Look tab → Template (`TemplateRow.tsx`: Switch template… saves "Before switching to …" first; Save as template).
-  Page `/templates` (side nav), components in `components/templates/`, CSS "TEMPLATES" (`50-templates.css`).
+  Page `/templates` (side nav), components in `components/templates/`, CSS "TEMPLATES" (`50-templates.css`)
+  and `66-template-gallery.css`: one template large, its neighbors turned beside it; a row under it (its pages, edit / duplicate / remove icons); only
+  "Start a deck" under the name.
   **AI-built templates** (shared `templateDesign.ts`): Claude answers a description with a `TemplateDesign` (fonts from
   the library, dark / light page colors, base, headings weight + capitals, cards, line weight, transition, a look per
   type with a 1–4 look rhythm for body slides; structured output `TEMPLATE_DESIGN_SCHEMA`, rules
@@ -477,10 +506,13 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   lines from real letter widths (`font-widths.ts`; no browser on the server) and widens or shrinks texts that would run
   into what is below; call it after any change of words on a fixed page.
   Add slide offers all their pages ("This deck's template · …" first), client renamed, prices blanked.
+  **House template** = `sample.ts` in the skin `studio` (`68-skin-studio.css`): black and white pages in turn, large thin Poppins headings at the top,
+  content on the bottom edge, hairlines instead of boxes; title, section and closing pages = a scene in the client's color coming out of black
+  (the skin's `.glow`). Changed? Raise its version in `SEED_TEMPLATES`. Decks made before keep their look (no skin on them).
   **Skins**: `deck.theme.skin` (`SKINS` in `skins.ts`) adds `skin-<id>` to slides that aren't fixed (`51-skin-graphite.css`,
   `52-skin-line.css`), so house slides added to such a deck match. Two classes at most: a PM's style wins.
   Thumbnails (`Thumb.tsx`) are drawn when near the screen; pass `eager` where all must be there (print, presenter view).
-- **Import a deck** (Decks page → Import: `components/app/ImportDeck.tsx` keeps the job, `ImportDialog.tsx`, CSS `60-import.css`; `POST /api/imports`,
+- **Import a deck** (Decks page → Import: `components/app/ImportDeck.tsx` keeps the job, `ImportDialog.tsx`, CSS `60-import.css`, drawn on `<body>`; `POST /api/imports`,
   raw bytes + `X-File-Name`, ≤ 28 MB; `apps/api/src/import`): .html, .pdf, or a .zip of HTML pages | PDFs | pictures becomes a deck of **fixed
   pages** (`Slide.fixed`, free elements). Every file is untrusted: it is opened only in Chromium through `ScreenshotService.workshop()`
   (its own made-up origin `OWN`, public hosts only, no WebSockets). `import.service.ts` = what is in the file, steps, notes for the PM; `raw.ts` = the shape both

@@ -17,12 +17,15 @@ import { randomBytes } from 'node:crypto';
 import {
   FONTS,
   clientDeck,
+  deckStage,
   normalizeDeck,
   type BrandKit,
   type BrandKitInput,
+  type ClientRead,
   type CommentInput,
   type Deck,
   type DeckComment,
+  type DeckViews,
   type LinkStats,
   type ShareLink,
   type ViewEvent,
@@ -288,6 +291,22 @@ const toLink = (r: LinkRow, views?: ViewRow[]): ShareLink => {
   };
 };
 
+/** Time per slide of some views, longest first. */
+function timePerSlide(views: ViewRow[]) {
+  const by = new Map<string, { ms: number; sessions: Set<string> }>();
+  for (const v of views) {
+    const s = by.get(v.slide_id) ?? { ms: 0, sessions: new Set<string>() };
+    s.ms += Number(v.ms);
+    // Two links are two readers, even if their visit ids were ever the same.
+    s.sessions.add(`${v.link_id} ${v.session}`);
+    by.set(v.slide_id, s);
+  }
+  return [...by.entries()].map(([slideId, s]) => ({ slideId, ms: s.ms, visits: s.sessions.size })).sort((a, b) => b.ms - a.ms);
+}
+const sumMs = (views: ViewRow[]) => views.reduce((a, v) => a + Number(v.ms), 0);
+const visitsOf = (views: ViewRow[]) => new Set(views.map((v) => `${v.link_id} ${v.session}`)).size;
+const lastOf = (views: ViewRow[]) => views.reduce<string | undefined>((a, v) => (!a || v.last_at > a ? v.last_at : a), undefined);
+
 @Controller()
 export class ShareController {
   constructor(
@@ -315,7 +334,7 @@ export class ShareController {
 
   @Post('decks/:deckId/links')
   async create(@Param('deckId') deckId: string, @Body() body: { label?: string }, @Actor() actor: ActorRef): Promise<ShareLink> {
-    await this.decks.get(deckId); // 404 for an unknown deck
+    const deck = await this.decks.get(deckId); // 404 for an unknown deck
     const token = randomBytes(12).toString('base64url');
     const { data, error } = await this.c.db
       .from('share_links')
@@ -329,7 +348,92 @@ export class ShareController {
       .select('*')
       .single();
     if (error) this.c.fail('create the link', error.message);
+    // The first link to a client is the moment a draft is sent.
+    if (!deck.template && deckStage(deck) === 'draft') await this.decks.setStage(deckId, 'sent');
     return toLink(data as LinkRow, []);
+  }
+
+  /** Decks clients have a link to, the last read first ("Clients are reading" on Home). */
+  @Get('client-reads')
+  async reads(): Promise<ClientRead[]> {
+    if (!this.c.on) return [];
+    const { data, error } = await this.c.db.from('share_links').select('*').eq('active', true).order('created_at', { ascending: false }).limit(100);
+    if (error) this.c.fail('load what clients read', error.message);
+    const links = data as LinkRow[];
+    if (!links.length) return [];
+    const { data: rows, error: e2 } = await this.c.db
+      .from('share_views')
+      .select('*')
+      .in('link_id', links.map((l) => l.id))
+      .order('last_at', { ascending: false })
+      .limit(5000);
+    if (e2) this.c.fail('load what clients read', e2.message);
+    const views = (rows ?? []) as ViewRow[];
+    const decks = new Map((await this.decks.list()).map((d) => [d.id, d]));
+    const found = [...new Set(links.map((l) => l.deck_id))]
+      .flatMap((id) => {
+        const deck = decks.get(id);
+        if (!deck) return [];
+        const own = links.filter((l) => l.deck_id === id);
+        const seen = views.filter((v) => own.some((l) => l.id === v.link_id));
+        const lastAt = lastOf(seen);
+        const sentAt = own[own.length - 1].created_at;
+        return [{ deck, seen, lastAt, sentAt, at: lastAt ?? sentAt }];
+      })
+      .sort((a, b) => b.at.localeCompare(a.at))
+      .slice(0, 4);
+    return Promise.all(
+      found.map(async ({ deck, seen, lastAt, sentAt }) => {
+        const top = timePerSlide(seen)[0];
+        const longest = top && (await this.decks.get(deck.id).catch(() => null))?.slides.find((s) => s.id === top.slideId)?.label;
+        return {
+          deckId: deck.id,
+          title: deck.title,
+          client: deck.client.name,
+          stage: deckStage(deck),
+          sentAt,
+          ...(lastAt ? { lastAt } : {}),
+          visits: visitsOf(seen),
+          ms: sumMs(seen),
+          ...(longest ? { longest } : {}),
+        };
+      }),
+    );
+  }
+
+  /** Everyone who read the deck, all its links together. */
+  @Get('decks/:deckId/views')
+  async deckViews(@Param('deckId') deckId: string): Promise<DeckViews> {
+    const deck = await this.decks.get(deckId);
+    if (!this.c.on) return { links: 0, visits: 0, totalMs: 0, slides: [], readers: [] };
+    const { data, error } = await this.c.db.from('share_links').select('*').eq('deck_id', deckId).order('created_at', { ascending: true });
+    if (error) this.c.fail('load the views', error.message);
+    const links = data as LinkRow[];
+    if (!links.length) return { links: 0, visits: 0, totalMs: 0, slides: [], readers: [] };
+    const { data: rows, error: e2 } = await this.c.db.from('share_views').select('*').in('link_id', links.map((l) => l.id)).limit(20000);
+    if (e2) this.c.fail('load the views', e2.message);
+    const views = (rows ?? []) as ViewRow[];
+    const slideOf = new Map(deck.slides.map((s, i) => [s.id, { label: s.label, block: s.block as string, i }]));
+    const lastAt = lastOf(views);
+    return {
+      links: links.length,
+      visits: visitsOf(views),
+      totalMs: sumMs(views),
+      sentAt: links[0].created_at,
+      ...(lastAt ? { lastAt } : {}),
+      slides: timePerSlide(views)
+        .map((s) => ({ ...s, label: slideOf.get(s.slideId)?.label ?? 'Removed slide', block: slideOf.get(s.slideId)?.block }))
+        .sort((a, b) => (slideOf.get(a.slideId)?.i ?? 999) - (slideOf.get(b.slideId)?.i ?? 999)),
+      readers: links
+        .map((l) => {
+          const mine = views.filter((v) => v.link_id === l.id);
+          const last = lastOf(mine);
+          const top = timePerSlide(mine)[0];
+          const longest = top && slideOf.get(top.slideId)?.label;
+          return { linkId: l.id, label: l.label, visits: visitsOf(mine), ms: sumMs(mine), ...(last ? { lastAt: last } : {}), ...(longest ? { longest } : {}) };
+        })
+        .sort((a, b) => (b.lastAt ?? '').localeCompare(a.lastAt ?? '')),
+    };
   }
 
   @Patch('decks/:deckId/links/:id')

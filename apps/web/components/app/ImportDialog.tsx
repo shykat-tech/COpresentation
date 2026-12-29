@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowRight, FileUp, Info, Loader2, X } from 'lucide-react';
 import type { BuildJob } from '@pm-deck/shared';
 import { JobSteps } from '@/components/builder/parts';
@@ -81,7 +82,8 @@ export function ImportDialog({
     if (picking) take(e.dataTransfer.files);
   };
 
-  return (
+  // On the page itself: a panel it is opened from (blurred or moving in) would hold it inside.
+  return createPortal(
     <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()} onDragOver={(e) => (e.preventDefault(), picking && setOver(true))} onDragLeave={() => setOver(false)} onDrop={drop}>
       <div className="modal import-deck" role="dialog" aria-modal="true" aria-labelledby="import-title">
         <header className="modal-head">
@@ -96,7 +98,7 @@ export function ImportDialog({
         <div className="modal-body">
           {picking && (
             <button type="button" className={over ? 'import-drop is-over' : 'import-drop'} onClick={() => input.current?.click()} autoFocus>
-              <FileUp size={22} strokeWidth={1.6} />
+              <FileUp size={34} strokeWidth={1.2} />
               <b>Drop a file here, or choose one</b>
               <span>HTML, PDF or ZIP, up to 28 MB</span>
             </button>
@@ -157,6 +159,7 @@ export function ImportDialog({
           </footer>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

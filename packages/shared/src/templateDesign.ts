@@ -5,12 +5,12 @@
  * checked and clamped, so a design can't break a deck.
  */
 import type { CardStyle, ContentNode, Deck, ScenePreset, Slide, SlideType, StyleLayer, TextElement, TransitionKind } from './deck';
-import { DEFAULT_SCENE } from './deck';
+import { DEFAULT_SCENE, SCENE_GUIDE, SCENE_NAMES } from './deck';
 import { FONTS } from './fonts';
 import { slideType } from './templates';
 import { walkElements } from './edit';
 
-const PRESETS = ['aurora', 'silk', 'mesh', 'drift', 'halo'] as const;
+const PRESETS = SCENE_NAMES;
 const PAGES = ['dark', 'light', 'brand'] as const;
 const LAYERS = ['regular', 'premium', 'immersive'] as const;
 const TRANSITIONS = ['cut', 'fade', 'push', 'zoom'] as const;
@@ -134,8 +134,7 @@ export const TEMPLATE_DESIGN_RULES = `You design the look of pitch-deck template
   Every slide is dark, light or the client's brand color; text color follows automatically. "base" = the page of
   ordinary slides that follow the deck.
 - style per slide: regular (flat page), premium (soft light and texture), immersive (a live animated background scene).
-  Scenes: aurora (soft northern lights), silk (flowing cloth), mesh (gradient mesh), drift (long-exposure hills), halo
-  (glowing ring). intensity 0–1 (how strongly the scene shows), grain 0–1 (film grain), speed 0–2. A scene color
+  Scenes: ${SCENE_GUIDE}. intensity 0–1 (how strongly the scene shows), grain 0–1 (film grain), speed 0–2. A scene color
   (#rrggbb) or null to use the accent. Scenes only show on premium / immersive slides.
 - accent: neutral (white / charcoal highlights) or brand (the client's color: decks keep each client's own brand).
 - headings: weight 200–800, upper = capital letters.

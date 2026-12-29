@@ -12,7 +12,7 @@ export function RequireRole({ min, children }: { min: Role; children: ReactNode 
   const label = ROLES.find((r) => r.value === min)?.label ?? min;
   return (
     <p className="notice">
-      This needs the {label} role. Ask an Admin to change your role, or go back to <Link href="/">the decks</Link>.
+      This needs the {label} role. Ask an Admin to change your role, or go back to <Link href="/decks">the decks</Link>.
     </p>
   );
 }

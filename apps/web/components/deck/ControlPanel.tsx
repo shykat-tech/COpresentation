@@ -4,7 +4,26 @@ import { applyKit, useBrandKits } from '@/lib/brandKits';
 import { LineArtPanel, type ArtSelection } from './LineArtPanel';
 import { LINEART_LABELS } from './LineArt';
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Check, ChevronDown, Code2, Copy, Eye, EyeOff, ImageUp, Loader2, Pencil, Play, Plus, Trash2, PanelRight } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  Code2,
+  Copy,
+  Eye,
+  EyeOff,
+  Film,
+  GalleryHorizontal,
+  ImageUp,
+  LayoutGrid,
+  Loader2,
+  PanelRight,
+  Pencil,
+  Play,
+  Plus,
+  Sparkles,
+  Trash2,
+  Type,
+} from 'lucide-react';
 import { CheckCard, FontSelect, Slider, Switch, settingId } from '@/components/controls';
 import { api } from '@/lib/api';
 import {
@@ -50,6 +69,9 @@ import {
   type SlideFill,
 } from '@pm-deck/shared';
 import { cls } from './elements';
+import { SelectionSwitch, Tile, Tiles } from './Tiles';
+import { HeadlineField, headlinePath, HeadlineSize, headlineText, PageColors, SceneColors } from './MainSettings';
+import { SideSwitch, type PanelSide } from './SideSwitch';
 import { LAYOUTS, layoutOf } from './layouts';
 import { WorksPicker } from './WorksPicker';
 import { TemplateRow } from '@/components/templates/TemplateRow';
@@ -428,7 +450,13 @@ export function SlidePanel({
   onClose,
   art,
   selSlot,
+  onSide,
+  onContent,
 }: {
+  /** To the deck's settings (the switch at the top). */
+  onSide: (side: PanelSide) => void;
+  /** Change the slide's content from its latest state. */
+  onContent: (change: (content: Content) => Content) => void;
   /** Where the canvas's selection puts its settings ("Selected", drawn by EditBar through a portal). */
   selSlot?: (el: HTMLElement | null) => void;
   /** Hide the panel (its own toggle, in the header; the tab on the canvas's right edge brings it back). */
@@ -497,17 +525,25 @@ export function SlidePanel({
     );
   };
   const immersive = resolveLayer(deck, s) === 'immersive';
-  const sceneColor = !s.scene.color ? 'auto' : s.scene.color === deck.theme.brand.primary ? 'brand' : 'custom';
   const deckTransition = TRANSITIONS.find((t) => t.value === (deck.theme.transition ?? DEFAULT_TRANSITION).kind)?.label;
   return (
     <aside className="panel panel-right panel-blocks inspector" aria-label="Slide settings">
+      <SideSwitch side="slide" onSide={onSide} onClose={onClose} />
+      <SelectionSwitch slot={selSlot} art={
+        art && (
+        <Section key="line-art" title="Line art" sub={art.el.art ? art.el.art.name : LINEART_LABELS[art.el.name]}>
+          <ArtColors deck={deck} slide={slide} sel={art} />
+          <LineArtPanel
+            sel={art}
+            arts={deck.theme.arts}
+            accent={deck.theme.brand.primary}
+            onArts={(arts) => onDeck?.((d) => ({ ...d, theme: { ...d.theme, arts } }))}
+          />
+        </Section>
+      )
+      }>
       <section className="psec is-static slide-head" aria-label="This slide">
         <header className="psec-head">
-          {onClose && (
-            <button type="button" className="icon-btn panel-hide" onClick={onClose} title="Hide slide settings" aria-label="Hide slide settings">
-              <PanelRight size={16} />
-            </button>
-          )}
           <span className="psec-title">
             <b>
               Slide {!shown && <em className="tag-hidden">Hidden</em>}
@@ -535,199 +571,42 @@ export function SlidePanel({
             </button>
           </span>
         </header>
-        <div className="psec-body">
-        <input
-          className="panel-title-input"
-          key={slide.id}
-          defaultValue={slide.label}
-          aria-label="Slide name"
-          data-setting="slide-name"
-          title="Slide name (shown in the slide list)"
-          onBlur={(e) => {
-            const label = e.target.value.trim();
-            if (label && label !== slide.label) onSlide({ label });
-            else e.target.value = slide.label;
-          }}
-          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-        />
-        <InlineRow label="Type" hint="Title, section break, body or closing. Templates style each type; design changes can go to every slide of a type.">
-          <select
-            className="field select"
-            value={slideType(slide)}
-            onChange={(e) => {
-              const type = e.target.value as SlideType;
-              onSlide({ type: type === blockSlideType(slide.block) ? undefined : type });
-            }}
-          >
-            {SLIDE_TYPES.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
-              </option>
-            ))}
-          </select>
-        </InlineRow>
-        {!shown && (
-          <p className="panel-hidden-note">
+        {!shown && <div className="psec-body">
+                  <p className="panel-hidden-note">
             {gate && !slide.hidden
               ? `${gate.reason}, so this slide is left out. Show turns it back on.`
               : 'Left out when presenting and in the client download.'}
           </p>
-        )}
-
-        </div>
+        </div>}
       </section>
 
-      <div className="sel-slot" ref={selSlot} />
 
-      {art && (
-        <Section key="line-art" title="Line art" sub={art.el.art ? art.el.art.name : LINEART_LABELS[art.el.name]}>
-          <ArtColors deck={deck} slide={slide} sel={art} />
-          <LineArtPanel
-            sel={art}
-            arts={deck.theme.arts}
-            accent={deck.theme.brand.primary}
-            onArts={(arts) => onDeck?.((d) => ({ ...d, theme: { ...d.theme, arts } }))}
-          />
-        </Section>
-      )}
-
-      <>
-          {deck.template && <NewDeckRole slide={s} onSlide={onSlide} />}
-          <section className="psec is-static insp-sec" data-section="appearance">
-            <h4 className="insp-title">Appearance</h4>
-            <InlineRow label="Theme" hint="Text and cards switch color to keep contrast.">
-              <select
-                className="field select"
-                value={s.surface}
-                onChange={(e) => {
-                  const surface = e.target.value as SurfaceMode;
-                  onSlide({ surface, surfaceColor: surface === 'custom' ? (s.surfaceColor ?? '#be1e2d') : s.surfaceColor });
-                }}
-              >
-                <option value="deck">Deck ({deck.theme.base === 'dark' ? 'Dark' : 'Light'})</option>
-                <option value="dark">Dark</option>
-                <option value="light">Light</option>
-                <option value="brand">Brand color</option>
-                <option value="custom">Custom color</option>
-              </select>
-            </InlineRow>
-            {s.surface === 'custom' && (
-              <InlineRow label="">
-                <ColorField
-                  value={s.surfaceColor ?? '#be1e2d'}
-                  label="Page color"
-                  onChange={(surfaceColor) => onSlide({ surfaceColor })}
-                />
-              </InlineRow>
-            )}
-            <InlineRow label="Accent" hint="Highlights, glows and line art.">
-              <Seg<AccentMode>
-                value={s.accent}
-                options={[
-                  { value: 'neutral', label: 'Neutral' },
-                  { value: 'brand', label: 'Brand' },
-                ]}
-                onChange={(accent) => onSlide({ accent })}
-              />
-            </InlineRow>
-            <InlineRow label="Style" hint={`Now showing: ${LAYER_LABEL[resolveLayer(deck, s)]}`}>
-              <select className="field select" value={s.style} onChange={(e) => onSlide({ style: e.target.value as SlideStyle })}>
-                <option value="auto">Auto ({LAYER_LABEL[resolveLayer(deck, { ...s, style: 'auto' })]})</option>
-                <option value="regular">Regular</option>
-                <option value="premium">Premium</option>
-                <option value="immersive">Immersive</option>
-              </select>
-            </InlineRow>
-            <InlineRow label="Transition" hint="How this slide comes in when presenting.">
-              <div className="inline-pair">
-                <select
-                  className="field select"
-                  value={slide.transition ?? 'deck'}
-                  onChange={(e) => {
-                    const v = e.target.value as TransitionKind | 'deck';
-                    onSlide({ transition: v === 'deck' ? undefined : v });
-                  }}
-                >
-                  <option value="deck">Deck ({deckTransition})</option>
-                  {TRANSITIONS.map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.label}
-                    </option>
-                  ))}
-                </select>
-                {onPreview && (
-                  <button type="button" className="icon-btn" onClick={onPreview} title="Preview the transition" aria-label="Preview the transition">
-                    <Play size={14} />
-                  </button>
-                )}
-              </div>
-            </InlineRow>
-          </section>
-          {(LAYOUTS[slide.block] || moved(slide.content) || CARD_BLOCKS.has(s.block)) && (
-            <section className="psec is-static insp-sec" data-section="layout">
-      {(LAYOUTS[slide.block] || moved(slide.content)) && (
-        <Group title="Layout">
-          {slide.block === 'awards' && deck.settings.awards === 'minimal' && (
-            <div className="panel-note">
-              <p>
-                Awards are set to <strong>Minimal</strong> (one line each) for this deck, so these layouts don’t apply.
-              </p>
-              {onSettings && (
-                <button type="button" className="tool-btn wide" onClick={() => onSettings({ awards: 'full' })}>
-                  Show full awards
-                </button>
-              )}
-            </div>
-          )}
-          {LAYOUTS[slide.block] && <LayoutRows slide={s} onSlide={onSlide} />}
-          {moved(slide.content) && (
-            <button
-              type="button"
-              className="tool-btn wide"
-              onClick={() => onSlide({ content: unmove(slide.content) })}
-              title="Put every element that was dragged, resized or rotated back where the layout places it"
-            >
-              Reset positions
-            </button>
-          )}
-        </Group>
-              )}
-
-              {CARD_BLOCKS.has(s.block) && (
-        <Group title="Cards">
-          <CardRows slide={s} onSlide={onSlide} />
-        </Group>
-              )}
-            </section>
-          )}
-      </>
-
-        <section className="psec is-static insp-sec" data-section="background">
-          <h4 className="insp-title">Background</h4>
-          <PagePicture slide={s} onSlide={onSlide} />
-          {!immersive && (
-            <div className="insp-note">
-              <span>Scenes show on Immersive slides. This one is {LAYER_LABEL[resolveLayer(deck, s)]}.</span>
-              <button type="button" className="tool-btn" onClick={() => onSlide({ style: 'immersive' })}>
-                Make it Immersive
-              </button>
-            </div>
-          )}
-          <div data-setting="scene">
+        {deck.template && <NewDeckRole slide={s} onSlide={onSlide} />}
+        {/* Colors are changed most: always in sight. */}
+        <div className="fold-top">{immersive ? <SceneColors deck={deck} slide={s} onSlide={onSlide} /> : <PageColors deck={deck} slide={s} onSlide={onSlide} />}</div>
+        <Tiles key={slide.block} memory="slide" label="Slide settings">
+          <Tile
+            name="background"
+            section="background"
+            title="Background"
+            now={immersive ? (s.scene.preset === 'custom' ? (own?.name ?? 'Your own') : SCENES.find((x) => x.value === s.scene.preset)?.label) : 'Plain'}
+            icon={<i style={{ background: immersive ? stillBackground(s.scene.preset, slideTheme(deck, slide).scene) : (slideTheme(deck, slide).vars as Record<string, string>)['--bg'] }} />}
+          >
+            <div className="main-set" data-setting="scene">
           <ScenePicker
             deck={deck}
             slide={slide}
-            value={s.scene.preset}
-            custom={own?.id}
+            value={immersive ? s.scene.preset : null}
+            custom={immersive ? own?.id : undefined}
+            onPlain={() => onSlide({ style: resolveLayer(deck, { ...s, style: 'auto' }) === 'immersive' ? 'premium' : 'auto' })}
             onChange={(preset) => {
               const { custom: _custom, ...rest } = s.scene;
-              onSlide({ scene: { ...rest, preset } });
+              onSlide({ scene: { ...rest, preset }, ...(immersive ? {} : { style: 'immersive' }) });
             }}
-            onCustom={(custom) => onSlide({ scene: { ...s.scene, preset: 'custom', custom } })}
+            onCustom={(custom) => onSlide({ scene: { ...s.scene, preset: 'custom', custom }, ...(immersive ? {} : { style: 'immersive' }) })}
             onAdd={onDeck ? () => setSceneDialog('new') : undefined}
           />
-          </div>
-          {own && onDeck && (
+          {immersive && own && onDeck && (
             <div className="scene-own-actions">
               <button type="button" className="tool-btn" onClick={() => setSceneDialog(own.id)}>
                 <Pencil size={13} /> Edit code
@@ -749,32 +628,15 @@ export function SlidePanel({
               }}
             />
           )}
-          <InlineRow label="Color" hint="Auto follows the slide's accent (Neutral or Brand).">
-            <select
-              className="field select"
-              value={sceneColor}
-              onChange={(e) => {
-                const v = e.target.value;
-                const scene = { ...s.scene };
-                if (v === 'auto') delete scene.color;
-                else scene.color = v === 'brand' ? deck.theme.brand.primary : (s.scene.color ?? '#f5c66b');
-                onSlide({ scene });
-              }}
-            >
-              <option value="auto">Auto</option>
-              <option value="brand">Brand color</option>
-              <option value="custom">Custom</option>
-            </select>
-          </InlineRow>
-          {sceneColor === 'custom' && s.scene.color && (
-            <InlineRow label="">
-              <ColorField
-                value={s.scene.color}
-                label="Scene color"
-                onChange={(color) => onSlide({ scene: { ...s.scene, color } })}
-              />
-            </InlineRow>
-          )}
+            </div>
+            {immersive && <PageColors deck={deck} slide={s} onSlide={onSlide} />}
+            <PagePicture slide={s} onSlide={onSlide} />
+            {immersive && (
+              <details className="fold-more">
+                <summary>
+                  Fine-tune <ChevronDown size={14} aria-hidden />
+                </summary>
+                <p className="fold-hint">Drag the background on the slide to move it, scroll to resize it.</p>
           <div className="ui-sliders">
             {(
               [
@@ -822,10 +684,132 @@ export function SlidePanel({
               Center the scene
             </button>
           )}
+              </details>
+            )}
           <button type="button" className="tool-btn wide quiet" onClick={onBackgroundOnAll} title="Every slide of the deck, whatever its type: scene, page color and page picture. Texts stay.">
             Use this background on all slides
           </button>
-        </section>
+          </Tile>
+          {headlinePath(slide.content) && (
+            <Tile name="headline" section="headline" icon={<Type size={18} strokeWidth={1.6} />} title="Headline" now={headlineText(slide.content)}>
+              <HeadlineField slide={slide} onContent={onContent} />
+              <HeadlineSize slide={slide} onContent={onContent} />
+            </Tile>
+          )}
+          {(LAYOUTS[slide.block] || moved(slide.content)) && (
+            <Tile name="layout" section="layout" icon={<LayoutGrid size={18} strokeWidth={1.6} />} title="Layout" now={LAYOUTS[slide.block]?.variants.find((v) => v.value === layoutOf(slide).variant)?.label ?? 'Moved by hand'}>
+              <div className="main-set">
+          {slide.block === 'awards' && deck.settings.awards === 'minimal' && (
+            <div className="panel-note">
+              <p>
+                Awards are set to <strong>Minimal</strong> (one line each) for this deck, so these layouts don’t apply.
+              </p>
+              {onSettings && (
+                <button type="button" className="tool-btn wide" onClick={() => onSettings({ awards: 'full' })}>
+                  Show full awards
+                </button>
+              )}
+            </div>
+          )}
+                <LayoutRows slide={s} onSlide={onSlide} />
+              </div>
+          {moved(slide.content) && (
+            <button
+              type="button"
+              className="tool-btn wide"
+              onClick={() => onSlide({ content: unmove(slide.content) })}
+              title="Put every element that was dragged, resized or rotated back where the layout places it"
+            >
+              Reset positions
+            </button>
+          )}
+            </Tile>
+          )}
+          {CARD_BLOCKS.has(s.block) && (
+            <Tile name="cards" section="cards" icon={<GalleryHorizontal size={18} strokeWidth={1.6} />} title="Cards" now={s.cards && Object.keys(s.cards).length ? 'Own look' : 'Template'}>
+              <CardRows slide={s} onSlide={onSlide} />
+            </Tile>
+          )}
+          <Tile name="appearance" section="appearance" icon={<Sparkles size={18} strokeWidth={1.6} />} title="Style" now={`${LAYER_LABEL[resolveLayer(deck, s)]}, ${s.accent === 'brand' ? 'brand accent' : 'neutral'}`}>
+            <InlineRow label="Accent" hint="Highlights, glows and line art.">
+              <Seg<AccentMode>
+                value={s.accent}
+                options={[
+                  { value: 'neutral', label: 'Neutral' },
+                  { value: 'brand', label: 'Brand' },
+                ]}
+                onChange={(accent) => onSlide({ accent })}
+              />
+            </InlineRow>
+            <InlineRow label="Style" hint={`Now showing: ${LAYER_LABEL[resolveLayer(deck, s)]}`}>
+              <select className="field select" value={s.style} onChange={(e) => onSlide({ style: e.target.value as SlideStyle })}>
+                <option value="auto">Auto ({LAYER_LABEL[resolveLayer(deck, { ...s, style: 'auto' })]})</option>
+                <option value="regular">Regular</option>
+                <option value="premium">Premium</option>
+                <option value="immersive">Immersive</option>
+              </select>
+            </InlineRow>
+          </Tile>
+          <Tile name="slide" section="slide" icon={<Film size={18} strokeWidth={1.6} />} title="Motion" now={slide.label}>
+          <InlineRow label="Name" hint="Shown in the slide list.">
+        <input
+          className="panel-title-input"
+          key={slide.id}
+          defaultValue={slide.label}
+          aria-label="Slide name"
+          data-setting="slide-name"
+          title="Slide name (shown in the slide list)"
+          onBlur={(e) => {
+            const label = e.target.value.trim();
+            if (label && label !== slide.label) onSlide({ label });
+            else e.target.value = slide.label;
+          }}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        />
+          </InlineRow>
+        <InlineRow label="Type" hint="Title, section break, body or closing. Templates style each type; design changes can go to every slide of a type.">
+          <select
+            className="field select"
+            value={slideType(slide)}
+            onChange={(e) => {
+              const type = e.target.value as SlideType;
+              onSlide({ type: type === blockSlideType(slide.block) ? undefined : type });
+            }}
+          >
+            {SLIDE_TYPES.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        </InlineRow>
+            <InlineRow label="Transition" hint="How this slide comes in when presenting.">
+              <div className="inline-pair">
+                <select
+                  className="field select"
+                  value={slide.transition ?? 'deck'}
+                  onChange={(e) => {
+                    const v = e.target.value as TransitionKind | 'deck';
+                    onSlide({ transition: v === 'deck' ? undefined : v });
+                  }}
+                >
+                  <option value="deck">Deck ({deckTransition})</option>
+                  {TRANSITIONS.map((t) => (
+                    <option key={t.value} value={t.value}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+                {onPreview && (
+                  <button type="button" className="icon-btn" onClick={onPreview} title="Preview the transition" aria-label="Preview the transition">
+                    <Play size={14} />
+                  </button>
+                )}
+              </div>
+            </InlineRow>
+          </Tile>
+        </Tiles>
+      </SelectionSwitch>
     </aside>
   );
 }
@@ -1140,7 +1124,16 @@ function ColorField({ value, label, onChange }: { value: string; label: string; 
 
 type SliderKey = 'grain' | 'noise' | 'speed' | 'intensity' | 'mouse';
 /** What the noise slider does in each scene. */
-const NOISE_LABEL: Partial<Record<ScenePreset, string>> = { drift: 'Wind', halo: 'Ring distortion' };
+const NOISE_LABEL: Partial<Record<ScenePreset, string>> = {
+  drift: 'Wind',
+  halo: 'Ring distortion',
+  horizon: 'Atmosphere',
+  reeded: 'Bend',
+  threads: 'Waviness',
+  tide: 'Swell',
+  blocks: 'Height',
+  pulse: 'Ripples',
+};
 
 /** Transition tiles, each with a small looping demo of the effect. */
 function TransitionPicker({ value, onChange }: { value: TransitionKind; onChange: (kind: TransitionKind) => void }) {
@@ -1180,10 +1173,14 @@ function ScenePicker({
   onChange,
   onCustom,
   onAdd,
+  onPlain,
 }: {
+  /** No live scene: just the page color. */
+  onPlain: () => void;
   deck: Deck;
   slide: Slide;
-  value: ScenePreset;
+  /** null = no live scene on this slide. */
+  value: ScenePreset | null;
   /** The deck custom scene this slide shows (when value is 'custom' and it still exists). */
   custom?: string;
   onChange: (preset: Exclude<ScenePreset, 'custom'>) => void;
@@ -1196,7 +1193,11 @@ function ScenePicker({
   // A custom scene that was removed shows as the default one.
   const on = value === 'custom' && !custom ? DEFAULT_SCENE.preset : value;
   return (
-    <div className="scene-grid" role="radiogroup" aria-label="Scene">
+    <div className="scene-grid" role="radiogroup" aria-label="Background">
+      <button type="button" role="radio" aria-checked={on === null} className={cls('scene-tile', on === null && 'on')} onClick={onPlain} title="Just the page color">
+        <span className="scene-tile-art" style={{ background: (slideTheme(deck, slide).vars as Record<string, string>)['--bg'] }} />
+        <span className="scene-tile-label">Plain</span>
+      </button>
       {SCENES.map((sc) => (
         <button
           key={sc.value}

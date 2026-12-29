@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { usePathname } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import { roleAtLeast, type Role, type UserProfile } from '@pm-deck/shared';
-import { CodesignMark } from '@/components/app/CodesignMark';
+import { SignInScreen } from '@/components/app/SignInScreen';
 import { api } from './api';
 import { getSupabase, SESSION_ENDED } from './session';
 
@@ -113,24 +113,20 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (status.kind === 'signed-out') return <SignIn message={status.message} />;
   if (status.kind === 'offline')
     return (
-      <div className="login">
-        <div className="login-card">
-          <CodesignMark size={28} className="brand-mark" />
-          <h1>Reconnecting…</h1>
-          <p>
-            COpresentation can’t be reached right now. It may be updating, or your connection dropped. This page
-            opens by itself as soon as it’s back.
+      <SignInScreen title="Reconnecting…">
+        <p>
+          COpresentation can’t be reached right now. It may be updating, or your connection dropped. This page opens by
+          itself as soon as it’s back.
+        </p>
+        {process.env.NODE_ENV === 'development' && (
+          <p className="fine">
+            Working locally? Start the API with <code>npm run dev:api</code>.
           </p>
-          {process.env.NODE_ENV === 'development' && (
-            <p className="fine">
-              Working locally? Start the API with <code>npm run dev:api</code>.
-            </p>
-          )}
-          <button type="button" className="login-btn" onClick={load}>
-            Try again
-          </button>
-        </div>
-      </div>
+        )}
+        <button type="button" className="signin-btn" onClick={load}>
+          Try again
+        </button>
+      </SignInScreen>
     );
 
   const me = status.me;
@@ -167,35 +163,29 @@ function SignIn({ message }: { message?: string }) {
   };
 
   return (
-    <div className="login">
-      <div className="login-card">
-        <CodesignMark size={28} className="brand-mark" />
-        <h1>
-          <b>CO</b>presentation
-        </h1>
-        <p>Sign in with your @{DOMAIN} Google account.</p>
-        {(message || error) && (
-          <p className="login-error" role="alert">
-            {message ?? error}
-          </p>
-        )}
-        <button type="button" className="login-btn" onClick={google} disabled={busy || !sb}>
-          {busy ? <Loader2 size={16} className="spin" /> : <GoogleMark />}
-          Continue with Google
-        </button>
-        {!sb && (
-          <p className="fine">
-            Sign-in isn’t set up: add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to apps/web/.env.local.
-          </p>
-        )}
-      </div>
-    </div>
+    <SignInScreen title="Sign in">
+      <p>Use your @{DOMAIN} Google account.</p>
+      {(message || error) && (
+        <p className="signin-error" role="alert">
+          {message ?? error}
+        </p>
+      )}
+      <button type="button" className="signin-btn" onClick={google} disabled={busy || !sb}>
+        {busy ? <Loader2 size={18} className="spin" /> : <GoogleMark />}
+        Continue with Google
+      </button>
+      {!sb && (
+        <p className="fine">
+          Sign-in isn’t set up: add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to apps/web/.env.local.
+        </p>
+      )}
+    </SignInScreen>
   );
 }
 
 function GoogleMark() {
   return (
-    <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden>
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
       <path
         fill="#FFC107"
         d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z"

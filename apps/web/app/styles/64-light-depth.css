@@ -1,0 +1,568 @@
+/* =========================================================================
+   LIGHT + DEPTH (the look of the whole app: the last word on surfaces, buttons and motion)
+   A living white light behind the pages (AppLight.tsx), the slide's own light behind the editor (StageAmbient). Pages stand
+   straight on it, without boxes; glass only on what floats: Home's field, the editor's islands, pop-ups. Black and white is the
+   app, color is the client's: pointing at a deck lights the room in its color (--glow). Motion is short, and off for
+   people who ask for less.
+   ========================================================================= */
+:root {
+  --spring: cubic-bezier(0.2, 1.25, 0.35, 1);
+  --go-edge: inset 0 -1px 0 rgb(0 0 0 / 0.12), 0 1px 2px rgb(0 0 0 / 0.3);
+  --hair: rgb(var(--tint) / 0.09);
+  --nav-tint: rgb(9 9 10 / 0.62);
+}
+
+/* ---------- the light ---------- */
+.app-light {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--ui-bg);
+}
+.app-light > * {
+  position: absolute;
+  inset: 0;
+}
+.app-light-scene {
+  transition: opacity 0.9s var(--ease), transform 1.4s var(--ease), filter 0.9s var(--ease);
+}
+.app-light[data-place='page'] .app-light-scene {
+  opacity: 0.55;
+  transform: translateY(-16%) scale(1.25);
+}
+.app-light-tint {
+  mix-blend-mode: color;
+  transition: opacity 0.7s var(--ease), background-color 0.5s;
+}
+.app-light-veil {
+  background: linear-gradient(180deg, transparent 30%, color-mix(in srgb, var(--ui-bg) 70%, transparent) 75%, var(--ui-bg));
+}
+.app-light[data-place='page'] .app-light-veil {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ui-bg) 35%, transparent), color-mix(in srgb, var(--ui-bg) 88%, transparent) 60%);
+}
+.app {
+  --page-x: clamp(20px, 3vw, 48px);
+  --pic-r: 12px;
+  --fill: rgb(var(--tint) / 0.07);
+  --fill-hover: rgb(var(--tint) / 0.12);
+  --sel-fill: rgb(var(--tint) / 0.1);
+  position: relative;
+  z-index: 1;
+  background: none;
+}
+
+/* ---------- the nav: two dark tinted panels, the pages above, theme and account below ---------- */
+[data-theme='light'] {
+  --nav-tint: rgb(255 255 255 / 0.66);
+}
+.app .sidenav {
+  gap: 8px;
+  padding: 10px 0 10px 10px;
+  overflow: visible;
+  background: none;
+}
+.sidenav-top,
+.app .sidenav-foot {
+  border-radius: 16px;
+  background: var(--nav-tint);
+  -webkit-backdrop-filter: blur(30px);
+  backdrop-filter: blur(30px);
+}
+.sidenav-top {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 16px 8px 8px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.app .sidenav-foot {
+  flex: none;
+  padding: 12px 8px;
+}
+.app .sidenav-foot .theme-switch {
+  margin-left: 2px;
+}
+.app .sidenav .whoami {
+  padding-left: 2px;
+}
+.app .sidenav .brand-link {
+  padding: 4px 10px 26px;
+}
+.app .sidenav nav {
+  gap: 1px;
+}
+.app .sidenav nav a {
+  gap: 11px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 400;
+}
+.app .sidenav nav a:hover {
+  background: rgb(var(--tint) / 0.05);
+}
+.app .sidenav nav a.on {
+  background: rgb(var(--tint) / 0.09);
+  font-weight: 500;
+}
+.nav-head {
+  padding: 22px 10px 7px;
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.app .sidenav .whoami-text b {
+  font-size: 13px;
+  font-weight: 500;
+}
+.app .sidenav .whoami-text small {
+  font-size: 12px;
+}
+
+/* ---------- pages ---------- */
+.app .page {
+  max-width: 1760px;
+  margin-inline: auto;
+  padding-top: 40px;
+}
+.app .page-head p {
+  margin-top: 8px;
+  font-size: 15px;
+}
+
+/* ---------- buttons, tabs, fields ---------- */
+.primary-btn,
+.editor .present-btn,
+.signin-btn,
+.app .page :is(.present-btn, .page-cta, .save-btn):not(.is-quiet, .tool-btn) {
+  box-shadow: var(--go-edge);
+  transition: transform 0.2s var(--ease), background 0.15s;
+}
+.app .page :is(.present-btn, .page-cta, .save-btn, .tool-btn, .tab):active:not(:disabled),
+.editor .present-btn:active,
+.signin-btn:active {
+  transform: scale(0.97);
+}
+.app .page :is(.setting-card, .views-next) {
+  border: 1px solid var(--hair);
+  border-radius: 18px;
+  background: rgb(var(--tint) / 0.025);
+}
+.app .page .setting-card {
+  margin-bottom: 12px;
+  padding: 24px;
+}
+
+/* ---------- decks: the cover is the card; it leans toward the pointer and glows in the client's color ---------- */
+.app .deck-grid {
+  gap: 40px 24px;
+}
+.app .page .deck-card-wrap {
+  --glow: #fff;
+  position: relative;
+}
+.app .page .deck-card-wrap .deck-thumb {
+  border-radius: 14px;
+  transform: perspective(1100px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--up, 0));
+  transition: transform 0.45s var(--ease), box-shadow 0.35s;
+}
+.app .page .deck-card-wrap .deck-thumb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: radial-gradient(420px circle at var(--gx, 50%) var(--gy, 0%), rgb(255 255 255 / 0.16), transparent 60%);
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .app .page .deck-card-wrap:hover .deck-thumb {
+    --up: -4px;
+    transition-duration: 0.14s, 0.35s;
+    box-shadow: 0 0 0 1px rgb(var(--tint) / 0.2), 0 34px 80px -24px color-mix(in srgb, var(--glow) 70%, transparent);
+  }
+  .app .page .deck-card-wrap:hover .deck-thumb::after {
+    opacity: 1;
+  }
+}
+.app .page .deck-info {
+  padding: 14px 2px 0;
+  gap: 1px;
+}
+.app .deck-actions {
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+}
+
+/* ---------- Home ---------- */
+.app .page.home {
+  gap: 64px;
+}
+.home-start {
+  max-width: none;
+  justify-items: center;
+  align-content: center;
+  gap: 18px;
+  min-height: min(68vh, 680px);
+  text-align: center;
+}
+.app .page .home-start h1 {
+  font-size: clamp(44px, 6.2vw, 88px);
+  line-height: 1;
+  letter-spacing: -0.055em;
+}
+.home-lead {
+  margin: 0 0 14px;
+  color: var(--ui-soft);
+  font-size: 18px;
+}
+.home-ask {
+  width: min(720px, 100%);
+  padding: 9px;
+  border: 1px solid var(--glass-line);
+  border-radius: 24px;
+  background: var(--glass-sheen), var(--glass);
+  box-shadow: var(--glass-hi), 0 30px 80px -30px rgb(0 0 0 / calc(0.9 * var(--shade)));
+  transition: box-shadow 0.3s, border-color 0.3s;
+}
+.home-ask:focus-within {
+  outline: 0;
+  border-color: rgb(var(--tint) / 0.4);
+  box-shadow: var(--glass-hi), 0 0 0 5px rgb(var(--tint) / 0.08), 0 30px 90px -30px rgb(255 255 255 / 0.35);
+}
+.home-ask input {
+  padding: 0 18px;
+  font-size: 18px;
+}
+.app .page .home-ask .save-btn {
+  border-radius: 16px;
+}
+.home-other {
+  justify-content: center;
+  margin: 0;
+}
+.app .page .home-start h1 {
+  font-weight: 300;
+}
+@media (min-width: 1024px) {
+  .app .home .deck-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+/* who read what: one line each */
+.home-reads {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-reads li {
+  border-top: 1px solid var(--hair);
+}
+.home-reads li:last-child {
+  border-bottom: 1px solid var(--hair);
+}
+.home-reads a {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.4fr) 110px 16px;
+  align-items: center;
+  gap: 20px;
+  min-height: 56px;
+  color: var(--ui-muted);
+  text-decoration: none;
+  transition: padding 0.3s var(--ease), background 0.2s;
+}
+.home-reads b {
+  color: var(--ui-fg);
+  font-weight: 500;
+}
+.home-reads time {
+  text-align: right;
+}
+.home-reads svg {
+  opacity: 0;
+  translate: -6px 0;
+  transition: opacity 0.2s, translate 0.3s var(--ease);
+}
+.home-reads a:is(:hover, :focus-visible) {
+  padding-inline: 12px;
+  border-radius: 10px;
+  background: rgb(var(--tint) / 0.05);
+}
+.home-reads a:is(:hover, :focus-visible) svg {
+  opacity: 1;
+  translate: 0;
+}
+
+/* ---------- arriving: things rise into place, one after the other ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .app .page > *,
+  .home-start > *,
+  .deck-grid > *,
+  .lib-grid > * {
+    /* backwards only: held at its end, it would trap the dialogs opened inside */
+    animation: rise 0.7s var(--ease) backwards;
+    animation-delay: calc(min(var(--n, 0), 8) * 55ms);
+  }
+  :is(.page, .home-start, .deck-grid, .lib-grid) > :nth-child(2) { --n: 1; }
+  :is(.page, .home-start, .deck-grid, .lib-grid) > :nth-child(3) { --n: 2; }
+  :is(.page, .home-start, .deck-grid, .lib-grid) > :nth-child(4) { --n: 3; }
+  :is(.page, .home-start, .deck-grid, .lib-grid) > :nth-child(5) { --n: 4; }
+  :is(.page, .home-start, .deck-grid, .lib-grid) > :nth-child(6) { --n: 5; }
+  :is(.page, .home-start, .deck-grid, .lib-grid) > :nth-child(n + 7) { --n: 6; }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app .page .deck-card-wrap .deck-thumb {
+    transform: none;
+  }
+}
+
+/* ---------- the editor: glass islands in the slide's own light ---------- */
+.editor {
+  --gap: 10px;
+  --isl-r: 18px;
+}
+.editor .topbar {
+  margin: var(--gap) var(--gap) 0;
+}
+.editor .workspace,
+.editor.has-right .workspace {
+  gap: var(--gap);
+  padding: var(--gap);
+}
+.editor .topbar,
+.editor .strip,
+.editor .panel.panel-right.panel-right {
+  border: 1px solid var(--glass-line);
+  border-radius: var(--isl-r);
+  background: var(--glass-sheen), var(--glass);
+  box-shadow: var(--glass-hi), var(--glass-drop);
+}
+.editor .strip {
+  overflow: hidden;
+}
+.editor .strip.is-grid {
+  background: var(--glass-strong);
+}
+.editor .strip-grid-btn,
+.editor .strip-add {
+  background: rgb(var(--tint) / 0.05);
+}
+.editor .strip-thumb,
+.editor .strip-thumb:hover {
+  border-radius: 9px;
+}
+.editor .strip-thumb {
+  transition: box-shadow 0.18s, transform 0.35s var(--spring);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .editor .strip:not(.is-grid) .strip-item:not(.is-dragging) .strip-thumb:hover {
+    transform: scale(1.03);
+  }
+}
+.editor .stage-frame .slide,
+[data-theme='light'] .editor .stage-frame .slide {
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 1px rgb(var(--tint) / 0.14),
+    0 40px 100px -36px rgb(0 0 0 / calc(1.1 * var(--shade))),
+    0 10px 30px -14px rgb(0 0 0 / calc(0.8 * var(--shade)));
+}
+.editor .notes-bar,
+.editor .notes-bar.is-open {
+  border: 1px solid var(--glass-line);
+  border-radius: 14px;
+  background: var(--glass-sheen), var(--glass);
+}
+/* pinned inside a scrolling glass panel: frosted, so what scrolls under it never shows through */
+.side-switch,
+.editor .panel-right .panel-head {
+  background: transparent;
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+}
+.side-tabs,
+.editor .panel-blocks .main-set textarea.field,
+.page-color.is-own {
+  background: rgb(var(--tint) / 0.07);
+}
+.side-tabs button.on {
+  box-shadow: 0 2px 8px -2px rgb(0 0 0 / calc(0.5 * var(--shade)));
+}
+.editor .main-set .scene-tile-art,
+.page-color {
+  border-radius: 10px;
+}
+.editor .main-set .scene-tile-art,
+.page-color {
+  transition: transform 0.35s var(--spring), box-shadow 0.15s;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .editor .main-set .scene-tile:hover .scene-tile-art,
+  .page-color:hover {
+    transform: scale(1.05);
+  }
+}
+.bulk-bar {
+  margin: var(--gap) 0 0;
+  background: var(--glass-strong);
+}
+@media (max-width: 1299px) and (min-width: 761px) {
+  /* over the slide: more body */
+  .editor .panel.panel-right.panel-right {
+    inset: var(--gap) var(--gap) var(--gap) auto;
+    background: var(--glass-strong);
+  }
+  .editor .panel-tab {
+    right: calc(-1 * var(--gap));
+  }
+}
+
+/* ---------- templates and library: the same cards ---------- */
+.app .page .tpl-pick-card {
+  border-radius: 18px;
+  transition: background 0.2s, transform 0.35s var(--spring), box-shadow 0.2s;
+}
+.app .page .tpl-pick-card:hover {
+  background: rgb(var(--tint) / 0.06);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .app .page .lib-card:not(:disabled, .skeleton):hover :is(.work-thumb, .ref-thumb, .logo-card-pic, .mockup-card-art) {
+    box-shadow: 0 0 0 1px rgb(var(--tint) / 0.2), 0 26px 50px -26px rgb(0 0 0 / calc(1 * var(--shade)));
+  }
+}
+.app .page .lib-card :is(.work-thumb, .ref-thumb, .logo-card-pic, .mockup-card-art) {
+  border-radius: 14px;
+}
+.views-bar i {
+  border-radius: 8px;
+}
+.views-bars .is-top i {
+  box-shadow: 0 0 40px -6px rgb(var(--tint) / 0.45);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .views-bar i {
+    transform-origin: left;
+    animation: grow 0.9s var(--ease) both;
+  }
+}
+@keyframes grow {
+  from {
+    scale: 0 1;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1023px) {
+  .app .sidenav {
+    align-items: stretch;
+  }
+  .sidenav-top {
+    align-items: center;
+  }
+  .app .sidenav-foot .theme-switch {
+    margin: 0;
+    justify-self: center;
+  }
+  .app .sidenav .whoami {
+    padding: 0;
+  }
+  .app .sidenav nav a {
+    padding: 0;
+  }
+  .nav-head {
+    width: 24px;
+    height: 1px;
+    margin: 12px auto;
+    padding: 0;
+    overflow: hidden;
+    background: var(--hair);
+  }
+}
+
+/* ---------- phones ---------- */
+@media (max-width: 760px) {
+  /* one bar again: name, theme and account, then the row of pages */
+  .app .sidenav {
+    padding: 12px 16px 8px;
+    border-bottom: 1px solid var(--hair);
+    background: var(--nav-tint);
+  }
+  .sidenav-top {
+    display: contents;
+  }
+  .app .sidenav-foot {
+    padding: 0;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .app .sidenav-foot .theme-switch {
+    margin: 0;
+  }
+  .app .sidenav .brand-link {
+    padding: 4px 0;
+  }
+  .nav-head {
+    display: none;
+  }
+  .app .sidenav nav a {
+    height: 40px;
+  }
+  .home-reads a {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 16px;
+    padding: 12px 0;
+  }
+  .home-reads a > span:nth-of-type(2),
+  .home-reads svg {
+    display: none;
+  }
+  .home-reads time {
+    grid-area: 1 / 2;
+  }
+  .home-start {
+    min-height: 0;
+    padding: 28px 0 8px;
+  }
+}
+
+@media (max-width: 760px) {
+  /* stacked: the field keeps its height */
+  .home-ask input {
+    flex: none;
+    width: 100%;
+  }
+}
+
+/* ---------- Home: nothing over the light, the menu stands straight on it (its words a step brighter to read well) ---------- */
+.app:has(> .page.home) :is(.sidenav, .sidenav-top, .sidenav-foot) {
+  border-color: transparent;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.app:has(> .page.home) .sidenav :is(nav a:not(.on), .nav-head, small) {
+  color: var(--ui-soft);
+}
+.app:has(> .page.home) .sidenav nav a:hover {
+  color: var(--ui-fg);
+}
+/* the person and the sign-out button belong together */
+@media (min-width: 1024px) {
+  .app:has(> .page.home) .sidenav .whoami {
+    padding: 8px 6px 8px 10px;
+    border-radius: 14px;
+    background: rgb(var(--tint) / 0.07);
+  }
+}

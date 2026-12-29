@@ -205,7 +205,7 @@
   height: 18px;
   border-radius: 50%;
   background: var(--ui-primary);
-  color: #fff;
+  color: var(--ui-primary-ink);
 }
 .lib-logo-tile.is-had:not(.on) .logo-pick-check {
   background: #8a8c90;

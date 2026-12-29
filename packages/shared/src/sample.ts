@@ -49,8 +49,11 @@ const slides: Slide[] = [
     label: 'Cover',
     service: 'core',
     ...base,
+    surface: 'dark',
+    style: 'immersive',
     accent: 'brand',
-    scene: sc('aurora'),
+    scene: sc('drift', { grain: 0.2, intensity: 0.45 }),
+    layout: { variant: 'auto', art: false },
     content: {
       eyebrow: t('eyebrow', 'Doreen Group × COdesign'),
       title: t('title', 'One Door To The Whole Group'),
@@ -64,6 +67,7 @@ const slides: Slide[] = [
     label: 'Contents',
     service: 'core',
     ...base,
+    surface: 'light',
     content: {
       eyebrow: t('eyebrow', 'Contents'),
       title: t('title', 'What’s Inside'),
@@ -76,8 +80,7 @@ const slides: Slide[] = [
     service: 'core',
     ...base,
     style: 'immersive',
-    surface: 'custom',
-    surfaceColor: '#0c0c18',
+    surface: 'dark',
     scene: sc('halo', { grain: 0.25, noise: 0.3 }),
     content: {
       logo: img('COdesign logo', 'none'),
@@ -93,7 +96,7 @@ const slides: Slide[] = [
     label: 'About COdesign',
     service: 'core',
     ...base,
-    scene: sc('drift', { noise: 0.35 }),
+    surface: 'light',
     content: {
       long: {
         title: t('title', 'We Design For Impact'),
@@ -123,6 +126,7 @@ const slides: Slide[] = [
     label: 'Clientele',
     service: 'core',
     ...base,
+    surface: 'light',
     content: {
       title: t('title', 'Trusted By'),
       subtitle: t('subtitle', 'Some of the brands and conglomerates we work with'),
@@ -182,6 +186,7 @@ const slides: Slide[] = [
     label: 'Awards',
     service: 'core',
     ...base,
+    layout: { variant: 'list' },
     content: {
       title: t('title', 'Recognition'),
       items: [
@@ -244,8 +249,9 @@ const slides: Slide[] = [
     label: '01 · Understanding the brief',
     service: 'core',
     ...base,
+    style: 'immersive',
     accent: 'brand',
-    scene: sc('aurora'),
+    scene: sc('reeded', { grain: 0.15 }),
     content: {
       num: t('label', '01'),
       title: t('title', 'Understanding the brief'),
@@ -258,6 +264,7 @@ const slides: Slide[] = [
     label: 'Audiences',
     service: 'core',
     ...base,
+    surface: 'light',
     content: {
       eyebrow: t('eyebrow', 'Understanding the brief'),
       title: t('title', 'One Door To The Whole Group'),
@@ -321,8 +328,9 @@ const slides: Slide[] = [
     label: '02 · Our approach',
     service: 'core',
     ...base,
+    style: 'immersive',
     accent: 'brand',
-    scene: sc('silk'),
+    scene: sc('silk', { grain: 0.2 }),
     content: {
       num: t('label', '02'),
       title: t('title', 'Our approach'),
@@ -335,7 +343,8 @@ const slides: Slide[] = [
     label: 'What we’ll build',
     service: 'tech',
     ...base,
-    scene: sc('silk'),
+    surface: 'light',
+    style: 'premium',
     content: {
       eyebrow: t('eyebrow', 'Our recommendation'),
       title: t('title', 'An immersive corporate website'),
@@ -396,6 +405,7 @@ const slides: Slide[] = [
     label: 'Mobile first',
     service: 'tech',
     ...base,
+    surface: 'light',
     content: {
       eyebrow: t('eyebrow', 'The COfactors'),
       title: t('title', 'Mobile First'),
@@ -413,6 +423,8 @@ const slides: Slide[] = [
     label: 'Customizable',
     service: 'tech',
     ...base,
+    surface: 'light',
+    layout: { variant: 'reverse' },
     content: {
       eyebrow: t('eyebrow', 'The COfactors'),
       title: t('title', 'Customizable'),
@@ -430,8 +442,9 @@ const slides: Slide[] = [
     label: '03 · References',
     service: 'core',
     ...base,
+    style: 'immersive',
     accent: 'brand',
-    scene: sc('mesh'),
+    scene: sc('blocks', { grain: 0.15 }),
     content: {
       num: t('label', '03'),
       title: t('title', 'References'),
@@ -544,8 +557,9 @@ const slides: Slide[] = [
     label: '04 · How we work',
     service: 'core',
     ...base,
+    style: 'immersive',
     accent: 'brand',
-    scene: sc('silk'),
+    scene: sc('threads', { grain: 0.15 }),
     content: {
       num: t('label', '04'),
       title: t('title', 'How we work'),
@@ -558,6 +572,7 @@ const slides: Slide[] = [
     label: 'Sitemap',
     service: 'tech',
     ...base,
+    surface: 'light',
     content: {
       title: t('title', 'Sitemap'),
       columns: [
@@ -581,6 +596,7 @@ const slides: Slide[] = [
     label: 'Workflow',
     service: 'core',
     ...base,
+    layout: { variant: 'timeline' },
     content: {
       title: t('title', 'Workflow'),
       phases: [
@@ -614,6 +630,7 @@ const slides: Slide[] = [
     label: 'Tech specs',
     service: 'tech',
     ...base,
+    surface: 'light',
     content: {
       eyebrow: t('eyebrow', 'Tech specs'),
       title: t('title', 'A Performant Front-End'),
@@ -648,8 +665,9 @@ const slides: Slide[] = [
     label: '05 · Investment & terms',
     service: 'core',
     ...base,
+    style: 'immersive',
     accent: 'brand',
-    scene: sc('aurora'),
+    scene: sc('horizon', { grain: 0.15 }),
     content: {
       num: t('label', '05'),
       title: t('title', 'Investment & terms'),
@@ -662,6 +680,7 @@ const slides: Slide[] = [
     label: 'Timeline & budget',
     service: 'core',
     ...base,
+    surface: 'light',
     content: {
       title: t('title', 'Timeline & Budget'),
       currency: 'BDT',
@@ -687,6 +706,8 @@ const slides: Slide[] = [
     label: 'Terms',
     service: 'core',
     ...base,
+    surface: 'light',
+    layout: { variant: 'numbered' },
     content: {
       title: t('title', 'Terms & Conditions'),
       items: [
@@ -707,8 +728,11 @@ const slides: Slide[] = [
     label: 'Contact',
     service: 'core',
     ...base,
+    surface: 'dark',
+    style: 'immersive',
     accent: 'brand',
-    scene: sc('mesh'),
+    scene: sc('drift', { grain: 0.2, intensity: 0.45 }),
+    layout: { variant: 'split', art: false },
     content: {
       title: t('title', 'Let’s build it together'),
       email: t('body', 'connect@co.design'),
@@ -732,6 +756,7 @@ export const sampleDeck: Deck = {
     layers: ['regular', 'premium', 'immersive'],
     defaultLayer: 'premium',
     brand: { primary: '#2f6bff' },
+    skin: 'studio',
   },
   settings: {
     relationship: 'new',

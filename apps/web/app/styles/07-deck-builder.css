@@ -42,167 +42,28 @@ a.present-btn {
     opacity: 1;
   }
 }
-.wizard-steps {
-  display: flex;
-  align-items: center;
-  gap: 0;
-  margin: 0 0 22px;
-  padding: 0;
-  list-style: none;
-  counter-reset: none;
-}
-.wizard-steps li {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  flex: 1;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ui-muted);
-  white-space: nowrap;
-}
-.wizard-steps li:not(:last-child)::after {
-  content: '';
-  flex: 1;
-  height: 2px;
-  min-width: 16px;
-  margin: 0 12px 0 3px;
-  border-radius: 2px;
-  background: var(--ui-line-strong);
-}
-.wizard-steps li.done:not(:last-child)::after {
-  background: var(--ui-accent);
-}
-.wizard-steps li:last-child {
-  flex: none;
-}
-.wizard-steps li span {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 26px;
-  height: 26px;
-  border-radius: 99px;
-  border: 1.5px solid var(--ui-line-strong);
-  background: var(--ui-panel);
-  font-size: 12px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.wizard-steps li.on {
-  color: var(--ui-fg);
-}
-.wizard-steps li.on span {
-  border-color: var(--ui-accent);
-  background: var(--ui-accent);
-  color: var(--ui-accent-ink);
-  box-shadow: 0 0 0 4px rgb(var(--tint) / 0.1);
-}
-.wizard-steps li.done {
-  color: var(--ui-soft);
-}
-.wizard-steps li.done span {
-  border-color: transparent;
-  background: rgb(var(--tint) / 0.12);
-  color: var(--ui-fg);
-}
-@media (max-width: 640px) {
-  .wizard-steps li:not(.on) {
-    font-size: 0;
-    gap: 0;
-  }
-  .wizard-steps li:not(.on) span {
-    font-size: 12px;
-  }
-}
-.wizard-card {
-  border-radius: 14px;
-  border: 1px solid var(--ui-line);
-  background: var(--ui-panel);
-}
-.wizard-card h2 {
-  margin: 0 0 16px;
-  font-size: 20px;
-  font-weight: 600;
-  outline: none;
-}
-.wizard-sub {
-  margin: 22px 0 10px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ui-muted);
-}
-.wizard-grid,
 .research {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 14px;
 }
-.wizard-grid label,
-.research label,
-.wizard-grid > div {
+.research label {
   display: flex;
   flex-direction: column;
   gap: 6px;
   font-size: 13px;
   color: var(--ui-muted);
 }
-.wizard-grid .wide,
 .research .wide {
   grid-column: 1 / -1;
 }
-.wizard-grid em,
 .research em {
   font-style: normal;
   opacity: 0.7;
 }
-.wizard-grid .field:not(textarea) {
-  height: 38px;
-}
 .field-label {
   font-size: 13px;
   color: var(--ui-muted);
-}
-.choice-row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-.choice {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--ui-line);
-  background: var(--ui-bg);
-  text-align: left;
-  color: var(--ui-muted);
-  font-size: 12.5px;
-}
-.choice strong {
-  color: var(--ui-fg);
-  font-size: 14px;
-  font-weight: 600;
-}
-.choice strong em {
-  margin-left: 4px;
-  font-style: normal;
-  font-weight: 400;
-  font-size: 12px;
-  color: var(--ui-muted);
-}
-.choice.on {
-  border-color: var(--ui-focus);
-  background: rgb(var(--hl) / 0.08);
-}
-.choice:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.choice:focus-visible {
-  outline: 2px solid var(--ui-focus);
-  outline-offset: 1px;
 }
 .color-pick {
   display: flex;
@@ -221,43 +82,9 @@ a.present-btn {
   width: 110px;
   height: 38px;
 }
-.wizard-actions {
-  margin-top: 14px;
-}
-.wizard-foot {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 22px;
-  padding-top: 16px;
-  border-top: 1px solid var(--ui-line);
-}
-.wizard-foot a.tool-btn {
-  text-decoration: none;
-}
 .start-over {
   margin-top: 14px;
   font-size: 13px;
-}
-.wizard-summary {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin: 0 0 14px;
-}
-.wizard-summary div {
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: var(--ui-bg);
-  border: 1px solid var(--ui-line);
-}
-.wizard-summary dt {
-  font-size: 12px;
-  color: var(--ui-muted);
-}
-.wizard-summary dd {
-  margin: 4px 0 0;
-  font-size: 14px;
 }
 .job-steps {
   display: grid;
@@ -319,10 +146,7 @@ a.present-btn {
 }
 
 @media (max-width: 760px) {
-  .wizard-grid,
-  .research,
-  .wizard-summary,
-  .choice-row {
+  .research {
     grid-template-columns: 1fr;
   }
 }
@@ -454,9 +278,6 @@ a.present-btn {
   .sidenav .brand .wordmark {
     font-size: 17px;
   }
-  .sidenav .brand small {
-    display: none;
-  }
   .sidenav .whoami {
     margin: 0 0 0 auto;
     padding: 0;
@@ -546,8 +367,7 @@ a.present-btn {
 
 /* ---------- rich text (Markdown) fields ---------- */
 
-.rich-text.field,
-.wizard-grid .rich-text.field {
+.rich-text.field {
   height: auto;
   padding: 0;
   display: flex;
@@ -637,7 +457,6 @@ a.present-btn {
   opacity: 0.6;
   pointer-events: none;
 }
-.wizard-grid .rich-text-body em,
 .rich-text-body em {
   font-style: italic;
   opacity: 1;
@@ -767,19 +586,6 @@ a.present-btn {
 }
 
 /* ---------- Generate → design: a template or Claude's own ---------- */
-.choice-row.two {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin: 8px 0 12px;
-}
-.design-choice .choice strong {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-.choice-pick {
-  color: var(--ui-fg);
-  font-weight: 500;
-}
 .design-hint {
   display: grid;
   gap: 6px;
@@ -796,9 +602,4 @@ a.present-btn {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-}
-@media (max-width: 640px) {
-  .choice-row.two {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }

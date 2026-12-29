@@ -1,5 +1,5 @@
 import { withClientLogos } from './clientLogos';
-import { DEFAULT_SCENE, DEFAULT_TRANSITION } from './deck';
+import { DEFAULT_SCENE, DEFAULT_TRANSITION, SCENE_NAMES } from './deck';
 import type {
   ContentNode,
   Deck,
@@ -244,10 +244,12 @@ const OLD_SCENES: Record<string, ScenePreset> = {
   glass: 'mesh',
   terrain: 'drift',
   fluid: 'aurora',
+  cosmos: 'horizon',
+  bloom: 'silk',
 };
 /** Current transitions; retired ones (dissolve, liquid, pixels, sort) load as fade. */
 const TRANSITION_KINDS = new Set<string>(['cut', 'fade', 'push', 'zoom']);
-const SCENE_PRESETS = new Set<ScenePreset>(['aurora', 'silk', 'mesh', 'drift', 'halo', 'custom']);
+const SCENE_PRESETS = new Set<ScenePreset>([...SCENE_NAMES, 'custom']);
 
 /**
  * Bring decks saved by older versions up to the current schema, so the API and

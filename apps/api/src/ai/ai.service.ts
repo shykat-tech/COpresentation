@@ -21,6 +21,8 @@ import {
   type MockupDevice,
   type WidgetLook,
   type TemplateDesign,
+  SCENE_GUIDE,
+  SCENE_NAMES,
 } from '@pm-deck/shared';
 import { BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import Anthropic from '@anthropic-ai/sdk';
@@ -151,7 +153,7 @@ export function cleanSlidePatch(raw: unknown): SlidePatch | undefined {
   const accent = pick(r.accent, ['neutral', 'brand'] as const);
   const style = pick(r.style, ['auto', 'regular', 'premium', 'immersive'] as const);
   const transition = pick(r.transition, ['cut', 'fade', 'push', 'zoom'] as const);
-  const scenePreset = pick(r.scene, ['aurora', 'silk', 'mesh', 'drift', 'halo'] as const);
+  const scenePreset = pick(r.scene, SCENE_NAMES);
   if (accent) out.accent = accent;
   if (style) out.style = style;
   if (transition) out.transition = transition;
@@ -160,8 +162,8 @@ export function cleanSlidePatch(raw: unknown): SlidePatch | undefined {
 }
 
 const SLIDE_SETTINGS = `surface ("dark" | "light" | "brand" | "deck" = the deck's page), surfaceColor (a hex page color instead), accent ("neutral" |
-  "brand"), style ("regular" | "premium" = glass and glow | "immersive" = a moving background), scene (the moving background:
-  "aurora" | "silk" | "mesh" | "drift" | "halo"; needs style "immersive"), transition ("cut" | "fade" | "push" | "zoom")`;
+  "brand"), style ("regular" | "premium" = glass and glow | "immersive" = a moving background), scene (the moving background,
+  by name: ${SCENE_GUIDE}; needs style "immersive"), transition ("cut" | "fade" | "push" | "zoom")`;
 
 const SLIDE_SYSTEM = `You edit one slide of a COdesign client pitch deck as a whole.
 COdesign is a Dhaka-based design and technology studio. Decks are calm, confident and easy to read.

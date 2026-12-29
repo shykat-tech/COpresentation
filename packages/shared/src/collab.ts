@@ -111,6 +111,33 @@ export interface LinkStats {
   recent: { session: string; at: string; ms: number; slides: number }[];
 }
 
+/** Everyone who read one deck, all its share links together (Client views page). */
+export interface DeckViews {
+  links: number;
+  visits: number;
+  totalMs: number;
+  /** When the first link was made. */
+  sentAt?: string;
+  lastAt?: string;
+  slides: { slideId: string; label: string; block?: string; ms: number; visits: number }[];
+  /** One per share link, the last to read first. `longest` = the slide it spent most time on. */
+  readers: { linkId: string; label: string; visits: number; ms: number; lastAt?: string; longest?: string }[];
+}
+
+/** A deck a client has a link to: the "Clients are reading" list on Home, newest first. */
+export interface ClientRead {
+  deckId: string;
+  title: string;
+  client: string;
+  stage: import('./deck').DeckStage;
+  sentAt: string;
+  /** Unset = nobody has opened it yet. */
+  lastAt?: string;
+  visits: number;
+  ms: number;
+  longest?: string;
+}
+
 // ---------- Live presence (Supabase Realtime) ----------
 
 export interface PresenceUser {

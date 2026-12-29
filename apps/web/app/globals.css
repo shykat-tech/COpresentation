@@ -53,13 +53,9 @@
 @import './styles/37-line-art.css';
 @import './styles/38-style-layers.css';
 @import './styles/39-deck-pane.css';
-@import './styles/40-app-pages-clean.css';
-@import './styles/41-app-pages-glass.css';
-@import './styles/42-app-pages-responsive.css';
 @import './styles/43-slides-phones.css';
 @import './styles/44-phone-deck.css';
 @import './styles/45-editor-tablets.css';
-@import './styles/46-deck-cards.css';
 @import './styles/47-regenerate.css';
 @import './styles/48-float-bar.css';
 @import './styles/49-page-embed.css';
@@ -74,3 +70,11 @@
 @import './styles/58-undo.css';
 @import './styles/59-options.css';
 @import './styles/60-import.css';
+@import './styles/61-sign-in.css';
+@import './styles/62-app-pages.css';
+@import './styles/63-editor-studio.css';
+@import './styles/64-light-depth.css';
+@import './styles/65-new-deck.css';
+@import './styles/66-template-gallery.css';
+@import './styles/67-editor-tiles.css';
+@import './styles/68-skin-studio.css';

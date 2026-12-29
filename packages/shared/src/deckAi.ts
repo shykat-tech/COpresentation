@@ -5,7 +5,7 @@
  * instruction per slide, which the editor sends slide by slide.
  */
 import type { AccentMode, Deck, ScenePreset, Slide, SlideStyle, SurfaceMode, TextElement, TextStyle, TransitionKind } from './deck';
-import { DEFAULT_TRANSITION } from './deck';
+import { DEFAULT_TRANSITION, SCENE_NAMES } from './deck';
 import { walkElements } from './edit';
 import { replaceInDeck } from './find';
 import { FONTS } from './fonts';
@@ -17,7 +17,6 @@ import { setAt } from './utils';
 const SURFACES = ['deck', 'dark', 'light', 'brand'] as const;
 const STYLES = ['auto', 'regular', 'premium', 'immersive'] as const;
 const ACCENTS = ['neutral', 'brand'] as const;
-const SCENES = ['aurora', 'silk', 'mesh', 'drift', 'halo'] as const;
 const TRANSITIONS = ['cut', 'fade', 'push', 'zoom'] as const;
 const ROLES = ['eyebrow', 'title', 'subtitle', 'body', 'label', 'quote', 'stat'] as const;
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -112,7 +111,7 @@ export const DECK_PLAN_SCHEMA: Record<string, unknown> = obj({
     color: { type: 'string', description: 'Own page color #rrggbb, or ""' },
     style: keep(STYLES),
     accent: keep(ACCENTS),
-    scene: keep(SCENES),
+    scene: keep(SCENE_NAMES),
     transition: keep(TRANSITIONS),
   }),
   texts: list({
@@ -200,7 +199,7 @@ export function cleanDeckPlan(raw: unknown, slideIds: string[], scope?: string[]
         accent: one(l.accent, ACCENTS) as AccentMode | undefined,
         transition: one(l.transition, TRANSITIONS),
       });
-      const scene = one(l.scene, SCENES) as ScenePreset | undefined;
+      const scene = one(l.scene, SCENE_NAMES) as ScenePreset | undefined;
       const to = idList(l.ids);
       return to.length && (Object.keys(patch).length || scene) ? [{ ids: to, patch, ...(scene ? { scene } : {}) }] : [];
     }),

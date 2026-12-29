@@ -7,17 +7,14 @@
    their color and the boxes enter with a transform only.
    ========================================================================= */
 :root {
-  --pop-glass: rgb(30 30 34 / 0.66);
-  --pop-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0) 120px);
-  --pop-line: rgb(255 255 255 / 0.12);
-  --pop-hi: inset 0 1px 0 rgb(255 255 255 / 0.07);
-  --pop-blur: blur(28px) saturate(1.7);
+  --pop-glass: rgb(24 24 26 / 0.86);
+  --pop-sheen: linear-gradient(transparent, transparent);
+  --pop-line: var(--ui-line-strong);
+  --pop-hi: 0 0 0 0 transparent;
+  --pop-blur: blur(28px) saturate(1.4);
 }
 [data-theme='light'] {
-  --pop-glass: rgb(252 252 251 / 0.7);
-  --pop-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.6), rgb(255 255 255 / 0) 120px);
-  --pop-line: rgb(0 0 0 / 0.1);
-  --pop-hi: inset 0 1px 0 rgb(255 255 255 / 0.85);
+  --pop-glass: rgb(255 255 255 / 0.88);
 }
 .modal-backdrop,
 .drawer-backdrop,
@@ -124,10 +121,8 @@
 }
 /* fields inside glass read as inset wells */
 :is(.modal, .drawer, .find-panel, .palette) :is(.field, textarea, input[type='text'], input[type='search'], input:not([type])) {
-  background-color: rgb(var(--tint) / 0.05);
-}
-[data-theme='light'] :is(.modal, .drawer, .find-panel, .palette) :is(.field, textarea, input[type='text'], input[type='search'], input:not([type])) {
-  background-color: rgb(255 255 255 / 0.7);
+  border-color: transparent;
+  background-color: rgb(var(--tint) / 0.07);
 }
 /* dropdown lists: the same glass */
 @supports (appearance: base-select) {

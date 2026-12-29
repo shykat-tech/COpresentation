@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Fragment, useState, type ReactNode } from 'react';
 import {
   ArrowLeft,
+  ChartNoAxesColumn,
   Download,
   FileUp,
   FileText,
@@ -26,10 +27,10 @@ import { PresenceAvatars, ReviewControl } from '../Collab';
 import { DeckTitle } from './DeckTitle';
 
 /**
- * The editor's one bar, flat over the canvas column: back, title (rename in place), save state, review, people here ·
+ * The editor's one bar, across the whole window: back, title (rename in place), save state, review, people here ·
  * the canvas tools in the middle (`toolSlot`: EditBar puts Insert, layers, rulers, undo / redo there) · search,
  * comments, "⋯" (everything used now and then: generate again, replace the deck, history, downloads, presenter view, find, shortcuts,
- * appearance), Share and Present. The slide panel has its own toggle.
+ * appearance), Views (who read it), Share and Present. The right panel has its own toggle.
  */
 export function TopBar({
   deck,
@@ -114,7 +115,7 @@ export function TopBar({
     <header className="topbar">
       <div className="topbar-start">
         <Link
-          href={tpl ? '/templates' : '/'}
+          href={tpl ? '/templates' : '/decks'}
           className="icon-btn"
           aria-label={tpl ? 'All templates' : 'All decks'}
           title={tpl ? 'All templates' : 'All decks'}
@@ -197,6 +198,11 @@ export function TopBar({
             </>
           )}
         </div>
+        {!tpl && (
+          <Link href={`/decks/${encodeURIComponent(deck.id)}/views`} className="bar-btn" title="Who read it, and how long they spent on each slide">
+            <ChartNoAxesColumn size={15} /> <span>Views</span>
+          </Link>
+        )}
         {!tpl && (
           <button type="button" className="bar-btn" onClick={onShare} title="Share a link with the client and see who watched">
             <Share2 size={15} /> <span>Share</span>
