@@ -13,6 +13,9 @@ export function ActivityLine({ a }: { a: ActivityItem }) {
       <strong>{a.meta.client || a.meta.title || a.targetId}</strong>
     </Link>
   );
+  /** "via Claude": a connected agent did it for them (older entries only say that one did). */
+  const agent = a.meta.agent ?? (a.meta.via === 'mcp' && !a.meta.from ? 'Claude' : '');
+  const via = agent && ` via ${agent}`;
   switch (a.verb) {
     case 'deck.deleted':
       return (
@@ -25,6 +28,7 @@ export function ActivityLine({ a }: { a: ActivityItem }) {
         return (
           <>
             <Sparkles size={15} /> <strong>{a.actor}</strong> generated a deck for {deckLink}
+            {via}
           </>
         );
       }
@@ -32,19 +36,22 @@ export function ActivityLine({ a }: { a: ActivityItem }) {
         return (
           <>
             <Copy size={15} /> <strong>{a.actor}</strong> duplicated the deck for {deckLink}
+            {via}
           </>
         );
       }
       if (a.meta.from === 'import') {
         return (
           <>
-            <Import size={15} /> <strong>{a.actor}</strong> imported a deck for {deckLink}
+            {agent ? <Bot size={15} /> : <Import size={15} />} <strong>{a.actor}</strong> {agent ? 'made' : 'imported'} a deck for {deckLink}
+            {via}
           </>
         );
       }
-      return a.meta.via === 'mcp' ? (
+      return agent ? (
         <>
-          <Bot size={15} /> <strong>{a.actor}</strong> generated a deck for {deckLink} via Claude
+          <Bot size={15} /> <strong>{a.actor}</strong> generated a deck for {deckLink}
+          {via}
         </>
       ) : (
         <>
@@ -55,6 +62,7 @@ export function ActivityLine({ a }: { a: ActivityItem }) {
       return (
         <>
           <FilePen size={15} /> <strong>{a.actor}</strong> edited the deck for {deckLink}
+          {via && a.meta.agent ? via : ''}
         </>
       );
     case 'deck.imported':
@@ -70,7 +78,7 @@ export function ActivityLine({ a }: { a: ActivityItem }) {
           <Link href={`/library?ref=${a.targetId}`}>
             <strong>{a.meta.siteName || 'a reference'}</strong>
           </Link>{' '}
-          to the reference library
+          to the reference library{via}
         </>
       );
     default:

@@ -1,4 +1,6 @@
 import type {
+  AgentConnection,
+  AgentRequest,
   MockupDevice,
   BriefFile,
   BudgetSuggestion,
@@ -321,6 +323,15 @@ export const api = {
   deckViews: (deckId: string) => request<DeckViews>(`/decks/${encodeURIComponent(deckId)}/views`),
   clientReads: () => request<ClientRead[]>('/client-reads'),
   openShare: (token: string) => request<{ deck: Deck; linkId: string }>(`/share/${encodeURIComponent(token)}`),
+
+  // Connected agents (MCP)
+  agents: () => request<{ url: string; mine: AgentConnection[] }>('/agents'),
+  otherAgents: () => request<AgentConnection[]>('/agents/others'),
+  /** The key is only in this answer. */
+  createAgentKey: (name: string) => request<{ key: string }>('/agents/keys', { method: 'POST', body: JSON.stringify({ name }) }),
+  agentRequest: (q: Record<string, string>) => request<AgentRequest>(`/oauth/request?${new URLSearchParams(q)}`),
+  answerAgent: (q: Record<string, string>, allow: boolean) =>
+    request<{ redirect: string }>('/oauth/answer', { method: 'POST', body: JSON.stringify({ request: q, allow }) }),
 
   // Stock photos (Unsplash, through the API)
   stockStatus: () => request<{ unsplash: boolean }>('/stock/status'),

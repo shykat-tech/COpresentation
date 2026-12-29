@@ -27,3 +27,4 @@ export * from './page-fit';
 export * from './pages';
 export * from './deckAi';
 export * from './replace';
+export * from './agents';

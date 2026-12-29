@@ -42,6 +42,7 @@ export class ActivityService {
     meta: ActivityItem['meta'] = {},
   ) {
     if (!this.supabase.configured) return;
+    if (actor.agent) meta = { ...meta, agent: actor.agent };
     try {
       const db = this.supabase.db;
       if (verb === 'deck.updated') {

@@ -1,0 +1,251 @@
+/* =========================================================================
+   CONNECT CLAUDE: /agents (the address large, how to connect beside what to ask, what is connected as a plain list) and
+   /connect (an agent asks to come in; the sign-in screen's own layout, 61-sign-in.css).
+   ========================================================================= */
+.app .page.agents h2 {
+  margin: 0 0 14px;
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+.agent-address {
+  margin: 8px 0 clamp(36px, 5vw, 64px);
+}
+.agent-address > span {
+  color: var(--ui-soft);
+  font-size: 14px;
+}
+.agent-address .fine {
+  margin-top: 10px;
+}
+.agent-wait {
+  height: 56px;
+}
+
+/* ---------- something to copy ---------- */
+.agent-copy {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 10px 10px 10px 16px;
+  border-radius: 12px;
+  background: rgb(var(--tint) / 0.06);
+}
+.agent-copy code {
+  flex: 1;
+  min-width: 0;
+  max-height: 260px;
+  padding: 6px 0;
+  overflow: auto;
+  background: none;
+  color: var(--ui-fg);
+  font: 400 13px/1.6 ui-monospace, 'Cascadia Code', Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.agent-copy > button {
+  flex: none;
+}
+.agent-copy.is-big {
+  align-items: center;
+  margin-top: 6px;
+  padding: 0;
+  background: none;
+}
+.agent-copy.is-big code {
+  flex: 0 1 auto;
+  font: 300 clamp(20px, 2.9vw, 46px) / 1.2 var(--font-app);
+  letter-spacing: -0.035em;
+}
+
+/* ---------- how to, and what to ask ---------- */
+.agent-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+  gap: clamp(32px, 5vw, 88px);
+}
+.agent-steps {
+  display: grid;
+  gap: 22px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.agent-steps > li {
+  position: relative;
+  min-width: 0;
+  padding-left: 44px;
+  color: var(--ui-soft);
+  font-size: 14px;
+  line-height: 1.65;
+  counter-increment: step;
+}
+.agent-steps > li::before {
+  content: counter(step);
+  position: absolute;
+  top: -5px;
+  left: 0;
+  color: var(--ui-muted);
+  font-size: 24px;
+  font-weight: 300;
+}
+.agent-steps b {
+  color: var(--ui-fg);
+  font-weight: 500;
+}
+.agent-steps li > code {
+  color: var(--ui-fg);
+}
+.agent-key {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.agent-key .field {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding-inline: 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--well);
+  color: var(--ui-fg);
+  font-size: 14px;
+}
+.agent-key .field:is(:focus, :focus-visible) {
+  outline: 0;
+  background: var(--well-hover);
+  box-shadow: var(--well-ring);
+}
+.agent-key .tool-btn {
+  height: 42px;
+}
+.agent-new p {
+  margin: 14px 0 0;
+  color: var(--ui-fg);
+}
+.agent-asks ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.agent-asks li {
+  padding: 14px 0;
+  border-top: 1px solid var(--ui-line);
+  color: var(--ui-soft);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* ---------- connected ---------- */
+.agent-connected {
+  margin-top: clamp(44px, 6vw, 76px);
+}
+.agent-connected .agent-list + h2 {
+  margin-top: 44px;
+}
+.agent-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.agent-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--ui-line);
+}
+.agent-list span {
+  min-width: 0;
+}
+.agent-list b {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 500;
+}
+.agent-list small {
+  color: var(--ui-soft);
+  font-size: 13px;
+}
+.agent-list .tool-btn {
+  flex: none;
+}
+
+/* ---------- an agent asks to come in ---------- */
+.signin-side :is(ul, li) {
+  pointer-events: auto;
+}
+.connect-who strong {
+  color: var(--ui-fg);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.connect-can {
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ui-soft);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.connect-can li {
+  padding: 9px 0;
+  border-top: 1px solid var(--ui-line);
+}
+.connect-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+:is(.connect-no, .connect-other) {
+  border: 0;
+  background: none;
+  color: var(--ui-soft);
+  font: inherit;
+  cursor: pointer;
+}
+.connect-no {
+  height: 58px;
+  margin-top: 24px;
+  padding: 0 22px;
+  border-radius: 14px;
+  font-size: 16px;
+}
+.connect-no:hover {
+  background: rgb(var(--tint) / 0.08);
+  color: var(--ui-fg);
+}
+.connect-other {
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.signin-body .connect-actions + .fine {
+  margin-top: 20px;
+}
+
+@media (max-width: 1023px) {
+  .agent-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  /* more to read here than on the sign-in screen: no room for the points */
+  .signin:has(.connect-who) .signin-art {
+    display: none;
+  }
+  .agent-copy:not(.is-big),
+  .agent-copy.is-big,
+  .agent-key {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .agent-copy > button {
+    justify-content: center;
+  }
+}

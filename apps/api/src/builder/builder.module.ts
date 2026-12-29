@@ -101,5 +101,6 @@ export class TemplateAiController {
   imports: [AiModule, DecksModule, ReferencesModule, LogosModule, JobsModule],
   controllers: [BuilderController, TemplateAiController],
   providers: [BuilderService],
+  exports: [BuilderService],
 })
 export class BuilderModule {}

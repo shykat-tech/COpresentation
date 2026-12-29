@@ -110,16 +110,28 @@ const toKit = (r: KitRow): BrandKit => ({
   updatedAt: r.updated_at,
 });
 
-@Controller('brand-kits')
-export class BrandKitsController {
+@Injectable()
+export class BrandKitsService {
   constructor(private readonly c: CollabDb) {}
 
-  @Get()
   async list(): Promise<BrandKit[]> {
     if (!this.c.on) return [];
     const { data, error } = await this.c.db.from('brand_kits').select('*').order('updated_at', { ascending: false }).limit(300);
     if (error) this.c.fail('load the brand kits', error.message);
     return (data as KitRow[]).map(toKit);
+  }
+}
+
+@Controller('brand-kits')
+export class BrandKitsController {
+  constructor(
+    private readonly c: CollabDb,
+    private readonly kits: BrandKitsService,
+  ) {}
+
+  @Get()
+  list(): Promise<BrandKit[]> {
+    return this.kits.list();
   }
 
   @Post()
@@ -307,11 +319,75 @@ const sumMs = (views: ViewRow[]) => views.reduce((a, v) => a + Number(v.ms), 0);
 const visitsOf = (views: ViewRow[]) => new Set(views.map((v) => `${v.link_id} ${v.session}`)).size;
 const lastOf = (views: ViewRow[]) => views.reduce<string | undefined>((a, v) => (!a || v.last_at > a ? v.last_at : a), undefined);
 
+/** Making share links and reading their stats, for the routes here and for connected agents. */
+@Injectable()
+export class ShareService {
+  constructor(
+    private readonly c: CollabDb,
+    private readonly decks: DecksService,
+  ) {}
+
+  async create(deckId: string, label: unknown, actor: ActorRef): Promise<ShareLink> {
+    const deck = await this.decks.get(deckId); // 404 for an unknown deck
+    const token = randomBytes(12).toString('base64url');
+    const { data, error } = await this.c.db
+      .from('share_links')
+      .insert({
+        deck_id: deckId,
+        token,
+        label: String(label ?? '').trim().slice(0, 80) || 'Client link',
+        created_by: actor.name,
+        created_by_id: actor.id,
+      })
+      .select('*')
+      .single();
+    if (error) this.c.fail('create the link', error.message);
+    // The first link to a client is the moment a draft is sent.
+    if (!deck.template && deckStage(deck) === 'draft') await this.decks.setStage(deckId, 'sent');
+    return toLink(data as LinkRow, []);
+  }
+
+  /** Everyone who read the deck, all its links together. */
+  async deckViews(deckId: string): Promise<DeckViews> {
+    const deck = await this.decks.get(deckId);
+    if (!this.c.on) return { links: 0, visits: 0, totalMs: 0, slides: [], readers: [] };
+    const { data, error } = await this.c.db.from('share_links').select('*').eq('deck_id', deckId).order('created_at', { ascending: true });
+    if (error) this.c.fail('load the views', error.message);
+    const links = data as LinkRow[];
+    if (!links.length) return { links: 0, visits: 0, totalMs: 0, slides: [], readers: [] };
+    const { data: rows, error: e2 } = await this.c.db.from('share_views').select('*').in('link_id', links.map((l) => l.id)).limit(20000);
+    if (e2) this.c.fail('load the views', e2.message);
+    const views = (rows ?? []) as ViewRow[];
+    const slideOf = new Map(deck.slides.map((s, i) => [s.id, { label: s.label, block: s.block as string, i }]));
+    const lastAt = lastOf(views);
+    return {
+      links: links.length,
+      visits: visitsOf(views),
+      totalMs: sumMs(views),
+      sentAt: links[0].created_at,
+      ...(lastAt ? { lastAt } : {}),
+      slides: timePerSlide(views)
+        .map((s) => ({ ...s, label: slideOf.get(s.slideId)?.label ?? 'Removed slide', block: slideOf.get(s.slideId)?.block }))
+        .sort((a, b) => (slideOf.get(a.slideId)?.i ?? 999) - (slideOf.get(b.slideId)?.i ?? 999)),
+      readers: links
+        .map((l) => {
+          const mine = views.filter((v) => v.link_id === l.id);
+          const last = lastOf(mine);
+          const top = timePerSlide(mine)[0];
+          const longest = top && slideOf.get(top.slideId)?.label;
+          return { linkId: l.id, label: l.label, visits: visitsOf(mine), ms: sumMs(mine), ...(last ? { lastAt: last } : {}), ...(longest ? { longest } : {}) };
+        })
+        .sort((a, b) => (b.lastAt ?? '').localeCompare(a.lastAt ?? '')),
+    };
+  }
+}
+
 @Controller()
 export class ShareController {
   constructor(
     private readonly c: CollabDb,
     private readonly decks: DecksService,
+    private readonly share: ShareService,
   ) {}
 
   @Get('decks/:deckId/links')
@@ -333,24 +409,8 @@ export class ShareController {
   }
 
   @Post('decks/:deckId/links')
-  async create(@Param('deckId') deckId: string, @Body() body: { label?: string }, @Actor() actor: ActorRef): Promise<ShareLink> {
-    const deck = await this.decks.get(deckId); // 404 for an unknown deck
-    const token = randomBytes(12).toString('base64url');
-    const { data, error } = await this.c.db
-      .from('share_links')
-      .insert({
-        deck_id: deckId,
-        token,
-        label: String(body?.label ?? '').trim().slice(0, 80) || 'Client link',
-        created_by: actor.name,
-        created_by_id: actor.id,
-      })
-      .select('*')
-      .single();
-    if (error) this.c.fail('create the link', error.message);
-    // The first link to a client is the moment a draft is sent.
-    if (!deck.template && deckStage(deck) === 'draft') await this.decks.setStage(deckId, 'sent');
-    return toLink(data as LinkRow, []);
+  create(@Param('deckId') deckId: string, @Body() body: { label?: string }, @Actor() actor: ActorRef): Promise<ShareLink> {
+    return this.share.create(deckId, body?.label, actor);
   }
 
   /** Decks clients have a link to, the last read first ("Clients are reading" on Home). */
@@ -403,37 +463,8 @@ export class ShareController {
 
   /** Everyone who read the deck, all its links together. */
   @Get('decks/:deckId/views')
-  async deckViews(@Param('deckId') deckId: string): Promise<DeckViews> {
-    const deck = await this.decks.get(deckId);
-    if (!this.c.on) return { links: 0, visits: 0, totalMs: 0, slides: [], readers: [] };
-    const { data, error } = await this.c.db.from('share_links').select('*').eq('deck_id', deckId).order('created_at', { ascending: true });
-    if (error) this.c.fail('load the views', error.message);
-    const links = data as LinkRow[];
-    if (!links.length) return { links: 0, visits: 0, totalMs: 0, slides: [], readers: [] };
-    const { data: rows, error: e2 } = await this.c.db.from('share_views').select('*').in('link_id', links.map((l) => l.id)).limit(20000);
-    if (e2) this.c.fail('load the views', e2.message);
-    const views = (rows ?? []) as ViewRow[];
-    const slideOf = new Map(deck.slides.map((s, i) => [s.id, { label: s.label, block: s.block as string, i }]));
-    const lastAt = lastOf(views);
-    return {
-      links: links.length,
-      visits: visitsOf(views),
-      totalMs: sumMs(views),
-      sentAt: links[0].created_at,
-      ...(lastAt ? { lastAt } : {}),
-      slides: timePerSlide(views)
-        .map((s) => ({ ...s, label: slideOf.get(s.slideId)?.label ?? 'Removed slide', block: slideOf.get(s.slideId)?.block }))
-        .sort((a, b) => (slideOf.get(a.slideId)?.i ?? 999) - (slideOf.get(b.slideId)?.i ?? 999)),
-      readers: links
-        .map((l) => {
-          const mine = views.filter((v) => v.link_id === l.id);
-          const last = lastOf(mine);
-          const top = timePerSlide(mine)[0];
-          const longest = top && slideOf.get(top.slideId)?.label;
-          return { linkId: l.id, label: l.label, visits: visitsOf(mine), ms: sumMs(mine), ...(last ? { lastAt: last } : {}), ...(longest ? { longest } : {}) };
-        })
-        .sort((a, b) => (b.lastAt ?? '').localeCompare(a.lastAt ?? '')),
-    };
+  deckViews(@Param('deckId') deckId: string): Promise<DeckViews> {
+    return this.share.deckViews(deckId);
   }
 
   @Patch('decks/:deckId/links/:id')
@@ -622,6 +653,7 @@ export class StockController {
 @Module({
   imports: [DecksModule],
   controllers: [BrandKitsController, CommentsController, ShareController, StockController],
-  providers: [CollabDb],
+  providers: [CollabDb, BrandKitsService, ShareService],
+  exports: [BrandKitsService, ShareService],
 })
 export class CollabModule {}

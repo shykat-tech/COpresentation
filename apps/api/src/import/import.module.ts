@@ -35,5 +35,6 @@ export class ImportController {
   imports: [AiModule, AssetsModule, DecksModule, JobsModule, ReferencesModule, SitesModule],
   controllers: [ImportController],
   providers: [ImportService],
+  exports: [ImportService],
 })
 export class ImportModule {}

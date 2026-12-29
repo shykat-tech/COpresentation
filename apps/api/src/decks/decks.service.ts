@@ -153,6 +153,7 @@ export class DecksService {
     const saved = await this.write(
       withStage({
         ...plain,
+        ...(actor.agent ? { createdVia: 'mcp' as const } : {}),
         createdBy: deck.createdBy || actor.name,
         createdById: deck.createdById ?? actor.id ?? undefined,
       }),

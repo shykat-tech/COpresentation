@@ -155,6 +155,19 @@ export class AuthService {
     return toProfile(again.data);
   }
 
+  /** The person a connected agent acts for, as they are now (role, still allowed in); null when they're gone. */
+  async byId(id: string): Promise<UserProfile | null> {
+    if (!this.supabase.configured) return id === LOCAL_USER.id ? LOCAL_USER : null;
+    const { data, error } = await this.supabase.db.from('profiles').select('*').eq('id', id).maybeSingle<ProfileRow>();
+    if (error) {
+      this.log.warn(`profiles: ${error.message}`);
+      throw unavailable();
+    }
+    const domains = this.domains;
+    if (!data || (domains.length && !domains.some((d) => data.email.toLowerCase().endsWith(`@${d}`)))) return null;
+    return toProfile(data);
+  }
+
   async list(): Promise<UserProfile[]> {
     if (!this.supabase.configured) return [LOCAL_USER];
     const { data, error } = await this.supabase.db

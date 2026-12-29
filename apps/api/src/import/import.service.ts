@@ -20,6 +20,8 @@ import { fitPages, toDeck } from './to-deck';
 
 type Source = { kind: 'html'; entry: string; files: Map<string, Uint8Array> } | { kind: 'pdf'; bytes: Buffer } | { kind: 'picture'; bytes: Buffer; name: string };
 
+type Save = boolean | ((deck: Deck) => Promise<string>);
+
 /** More pages of a zipped website than this aren't one presentation any more. */
 const MAX_HTML_FILES = 12;
 
@@ -40,8 +42,11 @@ export class ImportService {
     private readonly sites: SitesService,
   ) {}
 
-  /** `save` off: the deck is only read; it comes back on the job (`job.deck`) for the editor to take. */
-  start(bytes: Buffer, name: string, actor: ActorRef, save = true): BuildJob {
+  /**
+   * `save` off: the deck is only read; it comes back on the job (`job.deck`) for the editor to take. A function puts it
+   * somewhere itself and answers with that deck's id.
+   */
+  start(bytes: Buffer, name: string, actor: ActorRef, save: Save = true): BuildJob {
     const own = ownDeck(bytes);
     if (own) return this.takeBack(own, name, actor, save);
     const sources = this.sourcesOf(bytes, name);
@@ -86,8 +91,9 @@ export class ImportService {
     return { id: (await this.sites.store(files)).id, name };
   }
 
-  private async finish(job: BuildJob, deck: Deck, actor: ActorRef, save: boolean) {
-    if (save) job.deckId = (await this.decks.create(deck, actor, 'import')).id;
+  private async finish(job: BuildJob, deck: Deck, actor: ActorRef, save: Save) {
+    if (typeof save === 'function') job.deckId = await save(normalizeDeck(deck));
+    else if (save) job.deckId = (await this.decks.create(deck, actor, 'import')).id;
     else job.deck = normalizeDeck(deck);
   }
 
@@ -146,7 +152,7 @@ export class ImportService {
   }
 
   /** A deck downloaded from here ("Download for client"): it carries itself, so it comes back whole. */
-  private takeBack(own: Deck, name: string, actor: ActorRef, save: boolean): BuildJob {
+  private takeBack(own: Deck, name: string, actor: ActorRef, save: Save): BuildJob {
     return this.jobs.start('import', [{ key: 'save', label: 'Bring the deck back' }], async (job) => {
       await this.jobs.step(job, 'save', async () => {
         const kept = new Map<string, Promise<string>>();

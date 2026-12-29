@@ -264,3 +264,25 @@ export function pageInk(slide: Pick<Slide, 'content'>): 'dark' | 'light' | null 
   });
   return !light && !dark ? null : light >= dark ? 'dark' : 'light';
 }
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * A slide with a change to its settings. Ordinary slides take their text colors from the page; a fixed page
+ * (`Slide.fixed`) has its own, so a new page color switches off the picture over it and, when the page goes from dark to
+ * light (or back), turns the page's grays with it. Switching the picture on again brings back the tone it had.
+ * `toneOf` = the tone of the page a slide shows.
+ */
+export function patchSlide(slide: Slide, patch: Partial<Slide>, toneOf: (s: Slide) => 'dark' | 'light'): Slide {
+  let next: Slide = { ...slide, ...patch };
+  if (!slide.fixed) return next;
+  const recolored = ('surface' in patch && patch.surface !== slide.surface) || ('surfaceColor' in patch && patch.surfaceColor !== slide.surfaceColor);
+  const picture = 'bg' in patch && !same(patch.bg, slide.bg);
+  if (!recolored && !picture) return next;
+  const ink = pageInk(slide);
+  if (recolored && !('bg' in patch) && slide.bg?.src && !slide.bg.hidden) next = { ...next, bg: { ...slide.bg, hidden: true, tone: ink ?? undefined } };
+  const shown = next.bg?.src && !next.bg.hidden ? next.bg : null;
+  // Under a picture the page color says nothing: a picture switched on again has the tone it left with.
+  const tone = shown ? shown.tone : toneOf(next);
+  return ink && tone && ink !== tone ? flipPage(next) : next;
+}

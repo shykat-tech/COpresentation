@@ -119,7 +119,7 @@ e-commerce), with **design services** as optional add-ons.
     `lib/appLight.ts`) and the cover leans to the pointer. In the editor the light is the slide's own (`StageAmbient`). Calm type: 14px text,
     weight 500 at most, 34px page titles, 38px controls. Radii 10 buttons and fields / 14 covers / 18 panels / 16 pop-ups.
     The sign is COdesign's own CO logo + the name (`ProductMark`): never a mark of the app's own. The nav is two tinted panels
-    (`--nav-tint`): the pages above, theme and account below. On Home they have no fill: only the light. It lists every library page by name (Works, References, Logos, Mockups, Client brands): never hide one behind another page. Never raw colors. Widths: ≥ 1024px full nav · 761–1023px icon rail ·
+    (`--nav-tint`): the pages above, theme and account below. On Home they have no fill: only the light. It lists every library page by name (Works, References, Logos, Mockups, Client brands) and Connect Claude: never hide one behind another page. Never raw colors. Widths: ≥ 1024px full nav · 761–1023px icon rail ·
     ≤ 760px a top bar. Grids use `minmax(0, 1fr)`.
   - **Quick draft** (`components/builder/QuickDraft.tsx`, `/decks/new?site=…`): reads the site, takes the brand color, researches, then writes the
     slides in the picked look; `?brief` and `?template=` open the step-by-step wizard
@@ -141,7 +141,7 @@ e-commerce), with **design services** as optional add-ons.
   Storage bucket `assets`), `references` (library CRUD, Playwright screenshots, section pick + crop with sharp),
   `activity` (dashboard feed), `works` (works library CRUD), `collab` (brand kits, comments, share links + view stats, Unsplash proxy; needs
   Supabase, answers 503 otherwise), `ai` (Claude: edit-element, edit-slide, pickSection, `json()` structured outputs,
-  `research()` with web search), `builder` (deck builder: site inspect, research jobs, generate jobs), `import` (HTML / PDF / zip → a deck), `jobs`
+  `research()` with web search), `mcp` (Claude and other agents), `builder` (deck builder: site inspect, research jobs, generate jobs), `import` (HTML / PDF / zip → a deck), `jobs`
   (`JobsService`: long work in memory, polled at `/builder/jobs/:id`), `settings`.
 - `supabase/migrations` — SQL, applied in order by `npm run db:migrate` (needs `SUPABASE_DB_URL`). Newer Supabase
   projects don't auto-grant table access: every new table needs an explicit `grant ... to service_role`.
@@ -539,6 +539,18 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   purpose: a job that saved the deck itself could be overwritten by the open editor's autosave. The deck keeps id (share links), title,
   client, research, brief; slides, theme are the file's; review goes back to draft. Every import has its own slide ids (`p-<tag>-<n>`), so
   comments, stats and merges never land on another design's slides. `ImportDialog` + `lib/useImport.ts` are shared with the Decks page.
+- **Connected agents (MCP)** (API module `mcp`, shared `agents.ts`, table `agent_connections` = migration 0015; pages `/agents` "Connect Claude" and
+  `/connect`, CSS `73-agents.css`): people connect Claude (claude.ai, desktop, Claude Code) or any MCP agent to `<web>/api/mcp`; it acts as them, with their
+  role read anew on every request (viewers get only the reading tools). `mcp.controller.ts` = Streamable HTTP without sessions: a server per request
+  (`tools.ts` `serverFor`), so a deploy interrupts nobody. A new tool = one `tool(name, read|add|change, …)` there, its work in `agent.service.ts` through the app's
+  own services; there is no delete tool, on purpose. `AgentService.change` = one change at a time per deck, a version "Before <agent>'s changes" first (once in 30
+  min), then `announce` (the `saved` broadcast, so an open editor merges it instead of saving over it): never call `decks.save` from a tool directly. `guide.ts` =
+  what agents are told (instructions, how to design a deck in HTML). Decks made elsewhere come in through `ImportService.start` (HTML in the call, or a one-time
+  upload address), new or in place of a deck (`replaceDeck`).
+  **Sign-in**: OAuth 2.1 + PKCE by hand in `connections.service.ts` (`oauth.controller.ts`): registered clients aren't stored, their id is what they registered, signed
+  with a key from `SUPABASE_SERVICE_ROLE_KEY`; codes live 2 min in memory; tokens (1 h, renewed for 60 days) and personal keys are kept as hashes only. A renewal
+  token used long after it was replaced ends the connection. These tokens open nothing but `/api/mcp` (the app's guard doesn't know them). Discovery documents are at the domain's
+  root, which only Next answers: `app/.well-known/[...path]`. `ActorRef.agent` marks what an agent did ("via Claude" in Activity, `createdVia: 'mcp'` on decks).
 - **Schema changes**: update `packages/shared`, add a migration step in `normalizeDeck`, keep old decks loading.
 - **Forms** (`72-forms.css`, the last word on them): one design for every form. A field = a soft well holding its own label
   (`<label>Name<input className="field"/></label>` in `.lib-fields`, `.new-ref-fields`, `.kit-field`, `.mockup-field`, `label.regen-row`…), what is picked = a
@@ -641,7 +653,6 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   built-in widgets (pricing calculator, stepper, compare toggle, option switcher); AI-made HTML widgets.
 - ✅ Import a deck from HTML, PDF or a zip (Decks page → Import); replace the open deck with a new design (editor "⋯").
 - ⏭ Next: logos beyond pictures (the cover's client lockup from the library), more built-in widgets.
-- Later: MCP server so PMs can
-  generate decks from their own Claude (decks appear on the dashboard as "<PM> generated a deck
-  for <client> via Claude"), case-study library, more line art / scene presets, model switching
+- ✅ MCP server: Claude and other agents connect as a person (`/agents`), make and change decks, use the libraries.
+- Later: case-study library, more line art / scene presets, model switching
   in settings (admin-only, currently locked).

@@ -58,7 +58,7 @@ export function DeckCard({ deck: d, mine }: { deck: DeckSummary; mine: boolean }
         </span>
         <span className="by">
           {mine ? 'You' : d.createdBy}
-          {d.createdVia === 'mcp' && ' with Claude'}, {fmtDate(d.updatedAt)}
+          {d.createdVia === 'mcp' && ' with AI'}, {fmtDate(d.updatedAt)}
         </span>
       </div>
     </div>

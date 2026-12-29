@@ -6,6 +6,8 @@ export interface ActorRef {
   /** profiles.id (= auth.users.id); null in local mode (no Supabase) or for imported entries. */
   id: string | null;
   name: string;
+  /** Set when a connected agent (MCP) acts for them: its name, e.g. "Claude". */
+  agent?: string;
 }
 
 /** An actor known only by name (imports, older entries). */

@@ -3,13 +3,13 @@
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Blend, BriefcaseBusiness, Compass, History, House, LayoutTemplate, LogOut, MonitorSmartphone, Presentation, Settings, Shapes, UserRound } from 'lucide-react';
+import { Blend, Cable, BriefcaseBusiness, Compass, History, House, LayoutTemplate, LogOut, MonitorSmartphone, Presentation, Settings, Shapes, UserRound } from 'lucide-react';
 import { ROLES } from '@pm-deck/shared';
 import { useAuth } from '@/lib/auth';
 import { ProductMark } from './ProductMark';
 import { ThemeSwitch } from './ThemeToggle';
 
-/** Where people work, then what they build decks from, each by its own name; Activity and Settings sit at the foot. */
+/** Where people work, then what they build decks from, each by its own name; connecting Claude, Activity and Settings sit at the foot. */
 const LINKS = [
   { href: '/', label: 'Home', icon: House },
   { href: '/decks', label: 'Decks', icon: Presentation },
@@ -23,6 +23,7 @@ const LIBRARY = [
   { href: '/brand-kits', label: 'Client brands', icon: Blend },
 ];
 const FOOT = [
+  { href: '/agents', label: 'Connect Claude', icon: Cable },
   { href: '/activity', label: 'Activity', icon: History },
   { href: '/settings', label: 'Settings', icon: Settings },
 ];

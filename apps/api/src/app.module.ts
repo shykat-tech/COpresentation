@@ -15,6 +15,7 @@ import { SitesModule } from './sites/sites.module';
 import { LogosModule } from './logos/logos.module';
 import { OptionsModule } from './options/options.module';
 import { ImportModule } from './import/import.module';
+import { McpModule } from './mcp/mcp.module';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { ImportModule } from './import/import.module';
     LogosModule,
     OptionsModule,
     ImportModule,
+    McpModule,
   ],
 })
 export class AppModule {}

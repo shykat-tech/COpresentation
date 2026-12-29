@@ -1,26 +1,8 @@
-import { DEFAULT_SCENE, flipPage, pageInk, resolveLayer, type Deck, type Slide } from '@pm-deck/shared';
+import { DEFAULT_SCENE, pageInk, patchSlide, resolveLayer, type Deck, type Slide } from '@pm-deck/shared';
 import { slideTheme } from '../theme';
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-
-/**
- * A slide with a change to its settings. Ordinary slides take their text colors from the page; a fixed page
- * (`Slide.fixed`) has its own, so a new page color switches off the picture over it and, when the page goes from dark to
- * light (or back), turns the page's grays with it. Switching the picture on again brings back the tone it had.
- */
-export function patched(deck: Deck, slide: Slide, patch: Partial<Slide>): Slide {
-  let next: Slide = { ...slide, ...patch };
-  if (!slide.fixed) return next;
-  const recolored = ('surface' in patch && patch.surface !== slide.surface) || ('surfaceColor' in patch && patch.surfaceColor !== slide.surfaceColor);
-  const picture = 'bg' in patch && !same(patch.bg, slide.bg);
-  if (!recolored && !picture) return next;
-  const ink = pageInk(slide);
-  if (recolored && !('bg' in patch) && slide.bg?.src && !slide.bg.hidden) next = { ...next, bg: { ...slide.bg, hidden: true, tone: ink ?? undefined } };
-  const shown = next.bg?.src && !next.bg.hidden ? next.bg : null;
-  // Under a picture the page color says nothing: a picture switched on again has the tone it left with.
-  const tone = shown ? shown.tone : slideTheme(deck, next).tone;
-  return ink && tone && ink !== tone ? flipPage(next) : next;
-}
+/** A slide with a change to its settings (`patchSlide`), its page's tone read off the deck's theme. */
+export const patched = (deck: Deck, slide: Slide, patch: Partial<Slide>): Slide => patchSlide(slide, patch, (s) => slideTheme(deck, s).tone);
 
 /** A scene color that comes out as the neutral scene (gray on dark pages, pearl on light) on a slide with a brand accent. */
 const NEUTRAL_SCENE = '#434353';

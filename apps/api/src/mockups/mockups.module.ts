@@ -169,5 +169,5 @@ export class MockupsController {
   }
 }
 
-@Module({ controllers: [MockupsController], providers: [MockupsService] })
+@Module({ controllers: [MockupsController], providers: [MockupsService], exports: [MockupsService] })
 export class MockupsModule {}

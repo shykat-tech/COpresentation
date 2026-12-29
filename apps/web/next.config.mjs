@@ -20,6 +20,17 @@ const nextConfig = {
   serverExternalPackages: ['esbuild'],
   // Use the shared package's TypeScript source directly, so the web app never
   // runs against a stale packages/shared/dist build.
+  // Saying yes to an agent must be a person's own click: never inside another site's page.
+  headers: async () => [
+    {
+      source: '/connect',
+      headers: [
+        { key: 'X-Frame-Options', value: 'DENY' },
+        { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+        { key: 'Referrer-Policy', value: 'no-referrer' },
+      ],
+    },
+  ],
   webpack: (config) => {
     config.resolve.alias = { ...config.resolve.alias, '@pm-deck/shared$': sharedSrc };
     return config;

@@ -10,6 +10,8 @@ process.on('unhandledRejection', (err) => console.error('[api] unhandled rejecti
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  // A deck file from a connected agent, whatever type it says it is (McpController.upload).
+  app.use('/api/mcp/upload', raw({ type: () => true, limit: '28mb' }));
   // Image uploads arrive as base64 data URLs (and older decks still embed them).
   app.use(json({ limit: '25mb' }));
   // Uploaded HTML designs (a .zip or one .html) arrive as raw bytes (SitesController.upload).

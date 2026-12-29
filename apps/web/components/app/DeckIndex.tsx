@@ -150,7 +150,7 @@ function Stage({ deck: d, read, mine }: { deck: DeckSummary; read: ClientRead | 
           <dt>Last change</dt>
           <dd>
             {mine ? 'You' : d.createdBy}
-            {d.createdVia === 'mcp' && ' with Claude'}, {fmtDate(d.updatedAt)}
+            {d.createdVia === 'mcp' && ' with AI'}, {fmtDate(d.updatedAt)}
           </dd>
         </div>
         {!!d.slideCount && (
