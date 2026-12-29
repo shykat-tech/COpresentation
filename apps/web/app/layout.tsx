@@ -38,9 +38,10 @@ import './globals.css';
 import { AuthGate } from '@/lib/auth';
 import { DialogHost } from '@/lib/dialog';
 import { UndoHost } from '@/lib/undo';
+import { GlidingHighlight } from '@/components/app/GlidingHighlight';
 import { AppLight } from '@/components/app/AppLight';
 import { AnimatedFavicon } from '@/components/app/AnimatedFavicon';
-import { THEME_BOOT } from '@/lib/theme';
+import { THEME_BOOT, ThemeKeeper } from '@/lib/theme';
 
 export const metadata: Metadata = {
   title: 'COpresentation · COdesign',
@@ -66,6 +67,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
       </head>
       <body suppressHydrationWarning>
+        <ThemeKeeper />
         <AnimatedFavicon />
         <AuthGate>
           <AppLight />
@@ -73,6 +75,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </AuthGate>
         <DialogHost />
         <UndoHost />
+        <GlidingHighlight />
       </body>
     </html>
   );

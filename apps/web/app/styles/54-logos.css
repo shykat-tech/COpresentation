@@ -3,52 +3,7 @@
    Each logo is previewed on the page color it is for: a fixed light or dark
    swatch (it stands for a slide, so not the chrome's tokens).
    ========================================================================== */
-
-.logo-grid {
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-}
-.app .logo-card {
-  display: grid;
-  padding: 0;
-  overflow: hidden;
-  text-align: left;
-}
-.logo-card:disabled {
-  cursor: default;
-}
-.logo-card-pic {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 16 / 9;
-  padding: 18% 16%;
-  background: #f4f3f1;
-}
-.on-dark .logo-card-pic {
-  background: #121316;
-}
 /* No dark version: show what a dark slide does with it (white ink). */
-.on-dark .logo-card-pic.is-tinted img {
-  filter: brightness(0) invert(1);
-  opacity: 0.85;
-}
-.logo-card-pic img {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-}
-.logo-card-body {
-  display: grid;
-  gap: 2px;
-  padding: 10px 12px 12px;
-}
-.logo-card-body strong {
-  font-size: 14px;
-  font-weight: 600;
-}
-.logo-card-body small {
-  color: var(--ui-muted);
-  font-size: 12px;
-}
 
 /* ---------- editor ---------- */
 .logo-editor {
@@ -226,20 +181,6 @@
 }
 
 /* ---------- fixed frames: a picture of any shape fits inside, centered (never stretches its card) ---------- */
-.app .logo-card {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-.logo-card-pic {
-  position: relative;
-  flex: none;
-  display: block;
-  padding: 0;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-}
-.logo-card-pic img,
 .logo-slot-btn img {
   position: absolute;
   inset: 18% 16%;
@@ -248,15 +189,6 @@
   max-width: none;
   max-height: none;
   object-fit: contain;
-}
-.logo-card-body {
-  flex: 1;
-  align-content: start;
-}
-.logo-card-body small {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 .logo-slot {
   overflow: hidden;
@@ -279,12 +211,10 @@
 
 /* Ink that doesn't suit the swatch it is previewed on (white ink on the light swatch…): preview it on the other. */
 .logo-slot.on-light.is-clash,
-.logo-card-pic.ink-light,
 .lib-logo-tile.ink-light {
   background: #121316;
 }
 .logo-slot.on-dark.is-clash,
-.on-dark .logo-card-pic.ink-dark:not(.is-tinted),
 .on-dark .lib-logo-tile.ink-dark:not(.is-tinted) {
   background: #f4f3f1;
 }

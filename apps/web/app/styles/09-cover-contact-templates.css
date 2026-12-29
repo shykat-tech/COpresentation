@@ -414,9 +414,6 @@
 }
 
 /* ---------- works library ---------- */
-.work-grid {
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-}
 .work-thumb {
   display: grid;
   place-items: center;
@@ -432,25 +429,6 @@
   font-family: var(--font-display);
   font-size: 20px;
   filter: invert(1) grayscale(1) contrast(9);
-}
-.work-card-body {
-  display: grid;
-  gap: 3px;
-  padding: 12px 14px 14px;
-}
-.work-card-body strong {
-  font-size: 15px;
-  font-weight: 600;
-}
-.work-card-body span,
-.work-card-body small {
-  color: var(--ui-muted);
-  font-size: 12.5px;
-}
-.work-card-body small {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 .work-editor {
   width: min(720px, 100%);

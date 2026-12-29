@@ -169,6 +169,23 @@ export function slideTheme(deck: Deck, slide: Slide): SlideTheme {
   };
 }
 
+/** The colors the app's own living light takes for one color, fit for the app's light or dark; `tone` = what black, white and gray belong to. */
+export function lightOf(color: string | null | undefined, app: Tone, tone: Tone = 'dark'): { colorA: string; colorB: string; background: string } {
+  const background = app === 'dark' ? '#070708' : '#ffffff';
+  if (hasHue(color)) return app === 'dark' ? { colorA: mix(color, background, 0.15), colorB: shade(color, 0.45), background } : { ...lightScene(color), background };
+  // Black, white and gray: silver, brighter for a light page, deeper for a dark one.
+  if (app === 'dark') return tone === 'light' ? { colorA: '#55565c', colorB: '#d9dae0', background } : { colorA: '#1b1c20', colorB: '#7d7f87', background };
+  return tone === 'light' ? { colorA: '#e4e5e9', colorB: '#c3c5cc', background } : { colorA: '#b4b7c0', colorB: '#5d616d', background };
+}
+const hasHue = (c: string | null | undefined): c is string => !!c && /^#[0-9a-f]{6}$/i.test(c) && toHsl(c)[1] >= 0.2 && luminance(c) > 0.01 && luminance(c) < 0.85;
+
+/** The same for a slide: the color of its page, its scene's own, else the brand where the slide uses it. */
+export function roomColors(deck: Deck, slide: Slide, app: Tone) {
+  const own = slideTheme(deck, slide);
+  const color = [own.scene.background, own.scene.color, own.accentBrand ? deck.theme.brand.primary : null].find(hasHue);
+  return lightOf(color, app, own.tone);
+}
+
 /** Props for the slide's live background, or null when the slide doesn't use the Immersive style. */
 export function backdropProps(deck: Deck, slide: Slide, theme = slideTheme(deck, slide)): BackdropProps | null {
   if (resolveLayer(deck, slide) !== 'immersive') return null;

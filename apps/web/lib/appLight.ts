@@ -22,4 +22,17 @@ const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => void listeners.delete(l);
 };
+/** The colors a page gives the light itself while it is open (Templates: the slide in front), else none. */
+export interface RoomColors {
+  colorA: string;
+  colorB: string;
+  background: string;
+}
+let room: RoomColors | null = null;
+export function setRoom(colors: RoomColors | null) {
+  room = colors;
+  listeners.forEach((l) => l());
+}
+export const useRoom = () => useSyncExternalStore(subscribe, () => room, () => null);
+
 export const useLight = () => useSyncExternalStore(subscribe, () => tint, () => null);

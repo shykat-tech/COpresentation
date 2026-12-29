@@ -61,9 +61,9 @@ export default function LogosPage() {
             <Search size={15} />
             <input type="search" placeholder="Search clients, industries, tags…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search logos" />
           </label>
-          <div className="seg seg-scope" role="radiogroup" aria-label="Group">
+          <div className="tabs" role="radiogroup" aria-label="Group">
             {(['', ...LOGO_SCOPES] as const).map((s) => (
-              <button key={s || 'all'} type="button" role="radio" aria-checked={scope === s} className={cls(scope === s && 'on')} onClick={() => setScope(s)}>
+              <button key={s || 'all'} type="button" role="radio" aria-checked={scope === s} className="tab" onClick={() => setScope(s)}>
                 {s ? SCOPE_LABEL[s] : 'All'}
               </button>
             ))}
@@ -80,14 +80,15 @@ export default function LogosPage() {
 
         {error && <p className="notice">{error}</p>}
 
-        <div className={cls('lib-grid logo-grid', `on-${tone}`)}>
-          {logos === null && !error && [0, 1, 2, 3].map((i) => <div key={i} className="lib-card skeleton" />)}
-          {logos?.length === 0 && <p className="empty">No logos yet. {canEdit ? 'Press “New logo” and upload the first client’s logo.' : 'They show here once a PM adds one.'}</p>}
-          {logos?.length !== 0 && shown.length === 0 && logos && <p className="empty">Nothing matches.</p>}
-          {shown.map((l) => (
-            <LogoCard key={l.id} logo={l} tone={tone} onOpen={canEdit ? () => setOpen(l) : undefined} />
-          ))}
-        </div>
+        {logos?.length === 0 && <p className="empty">No logos yet. {canEdit ? 'Press “New logo” and upload the first client’s logo.' : 'They show here once a PM adds one.'}</p>}
+        {logos && logos.length !== 0 && shown.length === 0 && <p className="empty">Nothing matches.</p>}
+        {(logos === null ? !error : shown.length > 0) && (
+          <ul className={cls('logo-wall', `on-${tone}`, logos === null && 'skeleton')}>
+            {shown.map((l) => (
+              <LogoCell key={l.id} logo={l} tone={tone} onOpen={canEdit ? () => setOpen(l) : undefined} />
+            ))}
+          </ul>
+        )}
       </main>
 
       {open && (
@@ -106,23 +107,25 @@ export default function LogosPage() {
   );
 }
 
-/** One logo, previewed on a light or dark swatch (on the other one when its ink would vanish there). */
-function LogoCard({ logo: l, tone, onOpen }: { logo: LogoItem; tone: 'light' | 'dark'; onOpen?: () => void }) {
+/** One logo on the wall; its name comes up when pointed at. Where its ink would vanish, its place takes the other color. */
+function LogoCell({ logo: l, tone, onOpen }: { logo: LogoItem; tone: 'light' | 'dark'; onOpen?: () => void }) {
   const src = tone === 'dark' ? l.onDark || l.onLight : l.onLight || l.onDark;
   const ink = useInkTone(src);
   // No version for this swatch: the other one, tinted (white on dark), unless its ink already suits it.
   const tinted = tone === 'dark' ? !l.onDark && ink !== 'light' : false;
-  const missing = !l.onDark ? 'no dark version' : !l.onLight ? 'no light version' : null;
+  const missing = !l.onDark ? 'No dark version' : !l.onLight ? 'No light version' : null;
+  const flips = !tinted && ink === tone;
   return (
-    <button type="button" className="lib-card logo-card" onClick={onOpen} disabled={!onOpen}>
-      <span className={cls('logo-card-pic', tinted && 'is-tinted', !tinted && ink && `ink-${ink}`)}>
+    <li className={cls('logo-cell', flips && 'is-flipped')}>
+      <button type="button" onClick={onOpen} disabled={!onOpen} aria-label={l.name}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={src} alt={`${l.name} logo`} loading="lazy" />
-      </span>
-      <span className="logo-card-body">
-        <strong>{l.name}</strong>
-        <small>{[l.industry, SCOPE_LABEL[l.scope], missing].filter(Boolean).join(' · ')}</small>
-      </span>
-    </button>
+        <img src={src} alt="" loading="lazy" className={cls(tinted && 'is-tinted')} />
+        {missing && <em>{missing}</em>}
+        <span>
+          <b>{l.name}</b>
+          <small>{[l.industry, SCOPE_LABEL[l.scope]].filter(Boolean).join(' · ')}</small>
+        </span>
+      </button>
+    </li>
   );
 }

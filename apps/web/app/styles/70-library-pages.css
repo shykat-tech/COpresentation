@@ -1,0 +1,555 @@
+/* =========================================================================
+   LIBRARY PAGES: each with a layout of its own. Works = a portfolio in uneven sizes · References = a wall of sections at
+   their own heights · Logos = one wall, no cards · Mockups = one wall of photos in full rows · Client brands = bands of color.
+   ========================================================================= */
+
+/* ---------- the sliding highlight of a filter row (GlidingHighlight.tsx) ---------- */
+[data-gliding] {
+  isolation: isolate;
+}
+[data-gliding='static'] {
+  position: relative;
+}
+.glide-pill {
+  position: absolute;
+  z-index: -1;
+  margin: 0;
+  padding: 0;
+  pointer-events: none;
+}
+
+.app .page :is(.folio-item, .ref-hung, .logo-cell button, .photo > *) {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 400 14px/1.45 var(--font-app);
+  text-align: left;
+}
+.app .page :is(.folio-item, .ref-hung, .logo-cell button, .photo > button):focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 4px;
+}
+.app .page :is(.folio-item, .ref-hung, .logo-wall, .photo).skeleton {
+  background: linear-gradient(90deg, var(--fill), var(--fill-hover), var(--fill)) 0 0 / 200% 100%;
+  animation: page-shimmer 1.4s ease-in-out infinite;
+}
+
+/* ---------- Works: a portfolio ---------- */
+.folio {
+  --pic-h: clamp(240px, 27vw, 500px);
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 56px 28px;
+}
+.app .page .folio-item {
+  grid-column: span var(--w);
+  align-self: start;
+}
+.app .page .folio-item.is-third {
+  --pic-h: clamp(200px, 19vw, 350px);
+}
+.app .page .folio-item.skeleton {
+  height: var(--pic-h);
+  border-radius: 18px;
+}
+.app .page .folio-item .work-thumb {
+  height: var(--pic-h);
+  aspect-ratio: auto;
+  border-radius: 18px;
+  transform: none;
+}
+.folio-item .work-thumb img {
+  transition: scale 1.1s var(--ease);
+}
+.folio-item:is(:hover, :focus-visible) .work-thumb img {
+  scale: 1.045;
+}
+.folio-words {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 24px;
+  align-items: baseline;
+  padding-top: 18px;
+}
+.folio-words b {
+  font-size: clamp(21px, 1.7vw, 30px);
+  font-weight: 300;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.folio-words > span {
+  color: var(--ui-soft);
+}
+.folio-words small {
+  grid-column: 1 / -1;
+  color: var(--ui-muted);
+  font-size: 14px;
+}
+/* light on the page while one is pointed at: the quiet words a step stronger */
+.app .page:has(.folio, .bands) {
+  --ui-muted: var(--ui-soft);
+}
+body:has(.folio, .bands) .app-light[data-place='room'] .app-light-scene {
+  opacity: 0.6;
+}
+
+/* ---------- References: a wall of sections ---------- */
+.ref-wall {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+}
+.ref-wall-col {
+  display: grid;
+  flex: 1 1 0;
+  gap: 32px;
+  min-width: 0;
+}
+.app .page .ref-hung.skeleton {
+  border-radius: 12px;
+}
+.app .page .ref-hung .ref-thumb {
+  aspect-ratio: auto;
+  max-height: 560px;
+  border-radius: 12px;
+  background: var(--fill);
+}
+.app .page .ref-hung .ref-thumb:is(.is-pending, .is-failed) {
+  aspect-ratio: 16 / 10;
+}
+.app .page .ref-hung .ref-thumb img {
+  height: auto;
+  transition: translate 0.6s var(--ease), scale 0.6s var(--ease);
+}
+/* the others step back while one is looked at */
+@media (hover: hover) {
+  .ref-hung {
+    transition: opacity 0.35s;
+  }
+  .ref-wall:has(.ref-hung:hover) .ref-hung:not(:hover) {
+    opacity: 0.45;
+  }
+}
+.ref-hung-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+}
+.ref-hung-name b {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ref-hung small {
+  color: var(--ui-muted);
+  font-size: 14px;
+}
+
+/* ---------- Logos: one wall ---------- */
+.logo-wall {
+  --wall: #ffffff;
+  --ink: 17 17 19;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(224px, 50%), 1fr));
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  border-radius: 20px;
+  background: var(--wall);
+  color: rgb(var(--ink));
+  list-style: none;
+  transition: background 0.4s, color 0.4s;
+}
+.logo-wall.on-dark {
+  --wall: #0c0c0e;
+  --ink: 244 244 246;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
+}
+.app .page .logo-wall.skeleton {
+  min-height: 420px;
+}
+.logo-cell {
+  position: relative;
+  aspect-ratio: 4 / 3;
+}
+/* one hairline between neighbors, over both */
+.logo-cell::after {
+  content: '';
+  position: absolute;
+  inset: 0 -1px -1px 0;
+  z-index: 1;
+  border: solid rgb(128 128 128 / 0.24);
+  border-width: 0 1px 1px 0;
+  pointer-events: none;
+}
+.logo-wall.on-light .logo-cell.is-flipped {
+  --ink: 244 244 246;
+  background: #0c0c0e;
+  color: #f4f4f6;
+}
+.logo-wall.on-dark .logo-cell.is-flipped {
+  --ink: 17 17 19;
+  background: #ffffff;
+  color: #111113;
+}
+.app .page .logo-cell button {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+.app .page .logo-cell button:focus-visible {
+  outline-offset: -4px;
+}
+.logo-cell img {
+  position: absolute;
+  inset: 26% 20%;
+  width: 60%;
+  height: 48%;
+  object-fit: contain;
+  transition: translate 0.45s var(--ease), scale 0.45s var(--ease);
+}
+.logo-cell img.is-tinted {
+  filter: brightness(0) invert(1);
+  opacity: 0.85;
+}
+.logo-cell span {
+  position: absolute;
+  inset: auto 18px 14px;
+  display: grid;
+  opacity: 0;
+  translate: 0 8px;
+  transition: opacity 0.25s, translate 0.45s var(--ease);
+}
+.logo-cell :is(b, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.logo-cell b {
+  font-weight: 500;
+}
+.logo-cell small,
+.logo-cell em {
+  color: rgb(var(--ink) / 0.66);
+  font-size: 13px;
+  font-style: normal;
+}
+.logo-cell em {
+  position: absolute;
+  top: 14px;
+  left: 18px;
+}
+.logo-cell button:is(:hover, :focus-visible) img {
+  translate: 0 -9%;
+}
+.logo-cell button:is(:hover, :focus-visible) span {
+  opacity: 1;
+  translate: 0;
+}
+
+/* ---------- Mockups: one wall of photos, every row full (rowHeights in app/mockups/page.tsx) ---------- */
+.photo-tools {
+  margin-bottom: 28px;
+}
+.photo-wall {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.photo {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.app .page .photo > * {
+  position: relative;
+  height: 100%;
+}
+.app .page .photo > button:focus-visible {
+  outline-offset: -4px;
+  border-radius: 10px;
+}
+.photo-pic {
+  width: 100%;
+  height: 100%;
+  transition: scale 1s var(--ease);
+}
+/* over the photo, so its own colors in both themes */
+.photo-name {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: 2px;
+  padding: 72px 22px 18px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.72));
+  color: #fff;
+  pointer-events: none;
+}
+.photo-name :is(b, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.photo-name b {
+  font-size: 17px;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+}
+.photo-name small {
+  color: rgb(255 255 255 / 0.78);
+  font-size: 13px;
+}
+@media (hover: hover) {
+  .photo {
+    transition: opacity 0.4s;
+  }
+  .photo-name {
+    opacity: 0;
+    translate: 0 10px;
+    transition: opacity 0.3s, translate 0.5s var(--ease);
+  }
+  .photo:is(:hover, :focus-within) .photo-name {
+    opacity: 1;
+    translate: 0;
+  }
+  .photo:hover .photo-pic {
+    scale: 1.035;
+  }
+  .photo-wall:has(.photo:hover) .photo:not(:hover) {
+    opacity: 0.5;
+  }
+}
+
+/* ---------- Client brands: bands ---------- */
+.bands {
+  display: flex;
+  height: max(440px, calc(100vh - 230px));
+  margin: 0;
+  padding: 0;
+  overflow: auto hidden;
+  border-radius: 22px;
+  list-style: none;
+  scrollbar-width: thin;
+}
+.band {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 124px;
+  overflow: hidden;
+  transition: flex-grow 0.7s var(--ease);
+}
+/* a dark brand on a dark page still has an edge */
+.band + .band {
+  box-shadow: inset 1px 0 0 rgb(128 128 128 / 0.3);
+}
+.band.on {
+  flex-grow: 3.2;
+  min-width: 420px;
+}
+.app .page .band-open {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.app .page .band-open:disabled {
+  cursor: default;
+}
+.app .page .band-open:focus-visible {
+  outline: 3px solid currentcolor;
+  outline-offset: -8px;
+  border-radius: 18px;
+}
+.band-name {
+  position: absolute;
+  bottom: 28px;
+  left: 22px;
+  max-height: calc(100% - 56px);
+  overflow: hidden;
+  font-size: clamp(32px, 3.2vw, 58px);
+  font-weight: 300;
+  line-height: 1.15;
+  letter-spacing: -0.045em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  rotate: 180deg;
+}
+.band-more {
+  position: absolute;
+  top: 28px;
+  right: 28px;
+  bottom: 28px;
+  left: clamp(104px, 8vw, 136px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  width: 190px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.band.on .band-more {
+  opacity: 1;
+  transition: opacity 0.4s 0.3s;
+}
+.band-logo {
+  display: grid;
+  place-items: center;
+  width: 168px;
+  height: 104px;
+  border-radius: 14px;
+}
+.band-logo img {
+  width: 112px;
+  height: 60px;
+  object-fit: contain;
+}
+.band-fonts span {
+  display: block;
+  font-size: clamp(64px, 7vw, 120px);
+  line-height: 1;
+}
+.band-fonts small {
+  display: block;
+  margin-top: 10px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+/* the other colors: a thin edge, wide once the band is open */
+.band-colors {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: 10px;
+  transition: width 0.7s var(--ease);
+}
+.band.on .band-colors {
+  width: 27%;
+}
+.band-colors span {
+  position: relative;
+  flex: 1;
+}
+.band-colors small {
+  position: absolute;
+  bottom: 12px;
+  left: 14px;
+  font-size: 13px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.band.on .band-colors small {
+  opacity: 1;
+  transition: opacity 0.4s 0.35s;
+}
+
+@media (max-width: 1023px) {
+  .folio {
+    gap: 44px 20px;
+  }
+}
+/* no pointing: names are always there */
+@media (hover: none) {
+  .logo-cell img {
+    inset: 18% 20% auto;
+    height: 38%;
+  }
+  .logo-cell button:is(:hover, :focus-visible) img {
+    translate: 0;
+  }
+  .logo-cell span {
+    opacity: 1;
+    translate: 0;
+  }
+}
+@media (max-width: 760px) {
+  .folio {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
+  }
+  .app .page .folio-item {
+    --pic-h: 56vw;
+    grid-column: auto;
+  }
+  .logo-cell {
+    aspect-ratio: 1;
+  }
+  .logo-cell span {
+    inset-inline: 12px;
+  }
+  .logo-cell em {
+    top: 10px;
+    left: 12px;
+  }
+  .photo-tools .tabs {
+    flex-wrap: nowrap;
+    margin-inline: calc(-1 * var(--page-x));
+    padding-inline: var(--page-x);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .app .lib-filters .tabs {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  /* bands lie down: one under the other */
+  .bands {
+    flex-direction: column;
+    height: auto;
+    overflow: hidden;
+  }
+  .band,
+  .band.on {
+    flex: none;
+    min-width: 0;
+    height: 116px;
+  }
+  .band + .band {
+    box-shadow: inset 0 1px 0 rgb(128 128 128 / 0.3);
+  }
+  .band-name {
+    bottom: 18px;
+    left: 18px;
+    max-width: calc(73% - 30px);
+    font-size: 28px;
+    writing-mode: horizontal-tb;
+    rotate: none;
+  }
+  .band-more,
+  .band .band-colors small,
+  .band.on .band-colors small {
+    display: none;
+  }
+  .band .band-colors,
+  .band.on .band-colors {
+    flex-direction: row;
+    width: 27%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .band,
+  .band-colors,
+  .folio-item .work-thumb img,
+  .photo-pic,
+  .photo-name,
+  .logo-cell :is(img, span) {
+    transition: none;
+  }
+}

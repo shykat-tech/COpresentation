@@ -111,11 +111,8 @@
 .modal-body {
   padding: 16px 20px 20px;
 }
-.scene-code-foot,
-.share-acts {
-  gap: 8px;
-}
 .scene-code-foot {
+  gap: 8px;
   padding: 12px 16px 12px 20px;
   border-top: 1px solid var(--ui-line);
 }

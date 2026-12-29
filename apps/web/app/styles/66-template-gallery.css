@@ -8,13 +8,15 @@
   gap: 24px;
 }
 .gal-stage {
-  --w: min(62%, calc((100vh - 400px) * 1.7778));
+  --w: min(62%, calc((100vh - 440px) * 1.7778));
   position: relative;
   display: grid;
   place-items: center;
   width: calc(100% + 2 * var(--page-x));
   margin-inline: calc(-1 * var(--page-x));
-  padding-block: 12px 28px;
+  /* room below for the slides' shadow to fade out; what follows moves back up over it */
+  padding-block: 12px 148px;
+  margin-bottom: -120px;
   overflow: hidden;
   perspective: 1800px;
   touch-action: pan-y;
@@ -62,7 +64,7 @@
 }
 .gal-turn {
   position: absolute;
-  top: calc(50% - 30px);
+  top: calc(50% - 90px);
   left: 14%;
   z-index: 6;
   display: grid;
@@ -83,10 +85,16 @@
 .gal-turn:hover {
   transform: scale(1.08);
 }
+.gal-bar,
+.gal-about {
+  position: relative;
+  z-index: 1;
+}
 .gal-about {
   display: grid;
   justify-items: center;
-  gap: 8px;
+  gap: 14px;
+  margin-top: clamp(12px, calc((100vh - 700px) * 0.25), 64px);
   text-align: center;
 }
 .app .page .gal-about h2 {
@@ -103,7 +111,14 @@
   font-size: 15px;
 }
 .gal-about .save-btn {
-  margin-top: 16px;
+  margin-top: 18px;
+}
+/* the light behind the page takes the colors of the slide in front (AppLight): clearer than on other pages, calm behind the words */
+.app-light[data-place='room'] .app-light-scene {
+  opacity: 0.9;
+}
+.app-light[data-place='room'] .app-light-veil {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ui-bg) 15%, transparent), color-mix(in srgb, var(--ui-bg) 60%, transparent) 75%);
 }
 /* under the picture, as wide as it: when it changed, its pages, what else can be done with it */
 .gal-bar {
@@ -111,7 +126,7 @@
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 12px;
-  width: max(min(62%, calc((100vh - 400px) * 1.7778)), 640px);
+  width: max(min(62%, calc((100vh - 440px) * 1.7778)), 640px);
   max-width: 100%;
   margin-top: -16px;
 }

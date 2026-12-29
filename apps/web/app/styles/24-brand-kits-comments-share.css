@@ -511,73 +511,7 @@
   gap: 6px;
 }
 
-/* ---------- share dialog ---------- */
-.share-dialog {
-  width: min(680px, calc(100vw - 32px));
-}
-.share-body {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.share-new {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
-}
-.share-new label {
-  grid-column: 1 / -1;
-  margin-bottom: -2px;
-  color: var(--ui-soft);
-  font-size: 12px;
-  font-weight: 500;
-}
-.share-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.share-list > li:not(.cmt-empty) {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 1px solid rgb(var(--tint) / 0.1);
-  background: rgb(var(--tint) / 0.025);
-}
-.share-list > li.is-off {
-  opacity: 0.6;
-}
-.share-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.share-main strong {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13.5px;
-}
-.share-main span {
-  font-size: 12px;
-  color: var(--ui-muted);
-}
-.share-acts {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.share-acts .tool-btn {
-  height: 30px;
-  font-size: 12px;
-}
+/* ---------- a share link's numbers (the dialog itself: 71-share.css) ---------- */
 .lstats {
   display: flex;
   flex-direction: column;

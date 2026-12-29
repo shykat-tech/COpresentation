@@ -9,8 +9,8 @@ import { LibraryHead } from '@/components/app/LibraryHead';
 import { SideNav } from '@/components/app/SideNav';
 import { useAuth } from '@/lib/auth';
 import { NewReferenceDialog } from '@/components/library/NewReferenceDialog';
-import { RefCardBody, RefThumb } from '@/components/library/parts';
 import { RefFilters } from '@/components/library/RefFilters';
+import { RefWall } from '@/components/library/RefWall';
 import { ReferenceDetail } from '@/components/library/ReferenceDetail';
 import { useReferences } from '@/components/library/useReferences';
 
@@ -67,20 +67,18 @@ function Library() {
 
         {error && <p className="notice">{error}</p>}
 
-        <div className="lib-grid">
-          {items === null && !error && [0, 1, 2].map((i) => <div key={i} className="lib-card skeleton" />)}
-          {items?.length === 0 && (
-            <p className="empty">
-              {filtered ? 'Nothing matches these filters.' : 'No references yet. Add the first link with “New reference”.'}
-            </p>
-          )}
-          {items?.map((item) => (
-            <button key={item.id} type="button" className="lib-card" onClick={() => open(item.id)}>
-              <RefThumb item={item} />
-              <RefCardBody item={item} />
-            </button>
-          ))}
-        </div>
+        {items?.length === 0 && <p className="empty">{filtered ? 'Nothing matches these filters.' : 'No references yet. Add the first link with “New reference”.'}</p>}
+        {items === null && !error ? (
+          <div className="ref-wall" aria-hidden>
+            {[0.7, 1.1, 0.55, 0.9].map((h, i) => (
+              <div key={i} className="ref-wall-col">
+                <div className="ref-hung skeleton" style={{ aspectRatio: 1 / h }} />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <RefWall items={items ?? []} onOpen={open} />
+        )}
       </main>
 
       {adding && <NewReferenceDialog onAdd={add} onClose={closeNew} />}

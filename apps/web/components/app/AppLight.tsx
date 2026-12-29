@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { ImmersiveBackdrop, type BackdropProps } from '@/components/deck/ImmersiveBackdrop';
-import { setLight, useLight } from '@/lib/appLight';
+import type { BackdropProps } from '@/components/deck/ImmersiveBackdrop';
+import { SceneLayer } from '@/components/deck/PresentStage';
+import { setLight, useLight, useRoom } from '@/lib/appLight';
 import { useTheme } from '@/lib/theme';
 
 /** Wind over hills: white light on black, silver on white. The app has no color of its own. */
@@ -12,12 +13,14 @@ const LIGHT: BackdropProps = { ...DARK, colorA: '#dcdde1', colorB: '#c3c5cc', ba
 
 /**
  * The living light behind every app page (not the editor, which has the slide's own: StageAmbient). One scene that keeps
- * running from page to page: bright on Home, a low glow elsewhere. Pointing at a deck washes it in that client's color.
+ * running from page to page: bright on Home, a low glow elsewhere. Pointing at a deck washes it in that client's color;
+ * on Templates it flows in the colors of the slide in front (`setRoom`).
  */
 export function AppLight({ home }: { /** The bright setting, whatever the page (the sign-in screen). */ home?: boolean }) {
   const path = usePathname() ?? '/';
   const [theme] = useTheme();
   const tint = useLight();
+  const room = useRoom();
   /** The last color stays while it fades out. */
   const [shown, setShown] = useState('#000');
   useEffect(() => {
@@ -27,9 +30,9 @@ export function AppLight({ home }: { /** The bright setting, whatever the page (
   const editor = path.startsWith('/p/') || (/^\/decks\/[^/]+$/.test(path) && path !== '/decks/new');
   if (editor && !home) return null;
   return (
-    <div className="app-light" data-place={home || path === '/' ? 'home' : 'page'} aria-hidden>
+    <div className="app-light" data-place={home || path === '/' ? 'home' : room ? 'room' : 'page'} aria-hidden>
       <div className="app-light-scene">
-        <ImmersiveBackdrop key={theme} {...(theme === 'light' ? LIGHT : DARK)} />
+        <SceneLayer key={theme} target={{ ...(theme === 'light' ? LIGHT : DARK), ...(home ? null : room) }} duration={0.7} />
       </div>
       <div className="app-light-tint" style={{ background: shown, opacity: tint ? 0.6 : 0 }} />
       <div className="app-light-veil" />

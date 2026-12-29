@@ -1,0 +1,421 @@
+/* =========================================================================
+   DECK INDEX (components/app/DeckIndex.tsx, the Decks page): the clients in a list with large thin names; beside it the
+   cover of the one pointed at, large. Below 1180px there is no room beside the list: each row has its own small cover.
+   ========================================================================= */
+.dx {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 7fr);
+  gap: clamp(32px, 4vw, 72px);
+  align-items: start;
+}
+/* a page of small words: the light stays lower than on Templates, and the quiet words are a step stronger */
+body:has(.dx) .app-light[data-place='room'] .app-light-scene {
+  opacity: 0.55;
+}
+.app .page:has(.dx) {
+  --ui-muted: var(--ui-soft);
+}
+.dx-list {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid rgb(var(--tint) / 0.14);
+  list-style: none;
+}
+.dx-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px 116px;
+  align-items: center;
+  gap: 20px;
+  min-height: 96px;
+  border-bottom: 1px solid rgb(var(--tint) / 0.14);
+}
+.dx-mini,
+.dx-go {
+  display: none;
+}
+.dx-name {
+  display: grid;
+  gap: 4px;
+  padding: 18px 0;
+  color: inherit;
+  text-decoration: none;
+  transition: translate 0.4s var(--ease);
+}
+/* the whole row opens the deck; what else can be pressed lies above */
+.dx-name::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.dx-row > .deck-stage,
+.dx-acts {
+  position: relative;
+  z-index: 1;
+}
+.dx-row > .deck-stage {
+  justify-self: start;
+}
+.dx-name :is(b, span) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dx-name b {
+  padding-bottom: 0.1em;
+  color: rgb(var(--tint) / 0.72);
+  font-size: clamp(26px, 2vw, 38px);
+  font-weight: 300;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  transition: color 0.25s;
+}
+.dx-name span {
+  color: var(--ui-muted);
+  font-size: 14px;
+}
+.dx-name:focus-visible {
+  outline: 0;
+}
+.dx-row:has(.dx-name:focus-visible) {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.dx-end {
+  display: grid;
+  align-items: center;
+  justify-items: end;
+}
+.dx-end > * {
+  grid-area: 1 / 1;
+}
+.dx-end time {
+  color: var(--ui-muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: opacity 0.2s;
+}
+.dx-acts {
+  display: flex;
+  gap: 2px;
+  margin-right: -8px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.dx-row:is(:hover, :focus-within) .dx-acts {
+  opacity: 1;
+}
+.dx-row:is(:hover, :focus-within) .dx-end time {
+  opacity: 0;
+}
+
+/* ---------- the cover ---------- */
+.dx-stage {
+  position: sticky;
+  top: 32px;
+  justify-self: end;
+  /* never so tall that the facts under it leave the window */
+  width: min(100%, calc((100vh - 200px) * 1.7778));
+}
+.dx-cover {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  border-radius: 20px;
+  box-shadow: 0 50px 110px -44px rgb(0 0 0 / calc(1.2 * var(--shade)));
+}
+.dx-layer {
+  position: absolute;
+  inset: 0;
+}
+.dx .deck-thumb {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: inherit;
+}
+.dx-layer {
+  border-radius: 20px;
+}
+.dx .deck-count-pill {
+  display: none;
+}
+.dx-cover:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 4px;
+}
+.dx-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 48px;
+  margin: 24px 0 0;
+}
+.dx-facts dt {
+  margin-bottom: 4px;
+  color: var(--ui-muted);
+  font-size: 13px;
+}
+.dx-facts dd {
+  margin: 0;
+  color: var(--ui-fg);
+  font-size: 14px;
+}
+.dx-facts a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+/* ---------- loading ---------- */
+.dx-row.skeleton i {
+  width: 55%;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--fill);
+}
+
+@media (min-width: 1181px) {
+  /* the picked client steps in behind an arrow, the others step back; no box: a light without edges slides along */
+  .dx-name {
+    position: relative;
+    transition: translate 0.5s var(--ease);
+  }
+  .dx-row.on .dx-name {
+    translate: 46px 0;
+    margin-right: 46px;
+  }
+  /* the words move, the press area stays the whole row (the row clips it) */
+  .dx-name::before {
+    inset: -40px -400% -40px -60px;
+  }
+  .dx-row {
+    overflow: clip;
+  }
+  .dx-name b {
+    color: rgb(var(--tint) / 0.58);
+    transition: color 0.35s;
+  }
+  .dx-row.on .dx-name b {
+    color: var(--ui-fg);
+  }
+  .dx-go {
+    display: block;
+    position: absolute;
+    top: 50%;
+    left: -46px;
+    width: 30px;
+    height: 30px;
+    margin-top: -15px;
+    color: var(--ui-fg);
+    opacity: 0;
+    translate: -14px 0;
+    transition: opacity 0.25s, translate 0.5s var(--ease);
+  }
+  .dx-row.on .dx-go {
+    opacity: 1;
+    translate: 0 0;
+  }
+  .dx-list {
+    isolation: isolate;
+  }
+  .dx-list::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    inset-inline: 0;
+    z-index: -1;
+    height: var(--h, 0px);
+    background: radial-gradient(40% 100% at 40% 100%, rgb(var(--tint) / 0.18), rgb(var(--tint) / 0.06) 55%, transparent);
+    translate: 0 var(--y, 0px);
+    transition: translate 0.5s var(--ease);
+    pointer-events: none;
+  }
+  [data-theme='light'] .dx-list::before {
+    background: radial-gradient(40% 100% at 40% 100%, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.4) 55%, transparent);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dx-layer.is-in {
+    animation: dx-in 0.55s var(--ease) backwards;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dx-layer.is-in {
+    animation: dx-in 1ms;
+  }
+  .dx-name,
+  .dx-go,
+  .dx-list::before {
+    transition: none;
+  }
+}
+@keyframes dx-in {
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 0 18% round 20px);
+  }
+  to {
+    clip-path: inset(0 round 20px);
+  }
+}
+/* where the pitch stands: the app's own list, each stage with its dot */
+@supports (appearance: base-select) {
+  select.deck-stage {
+    display: inline-flex;
+    align-items: center;
+    appearance: base-select;
+    min-height: 0;
+  }
+  select.deck-stage::picker-icon {
+    display: none;
+  }
+  select.deck-stage:open {
+    background-color: rgb(var(--tint) / 0.1);
+  }
+  select.deck-stage::picker(select) {
+    appearance: base-select;
+    min-width: 168px;
+    margin-block: 8px;
+    padding: 6px;
+    border: 1px solid var(--pop-line);
+    border-radius: 14px;
+    background: var(--pop-sheen), var(--pop-glass);
+    -webkit-backdrop-filter: var(--pop-blur);
+    backdrop-filter: var(--pop-blur);
+    box-shadow: var(--pop-hi), 0 20px 44px -14px rgb(0 0 0 / calc(0.6 * var(--shade)));
+    color: var(--ui-fg);
+    font-family: var(--font-app);
+    transition: opacity 0.16s, translate 0.24s var(--ease), overlay 0.24s allow-discrete, display 0.24s allow-discrete;
+  }
+  select.deck-stage:not(:open)::picker(select) {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+  @starting-style {
+    select.deck-stage:open::picker(select) {
+      opacity: 0;
+      translate: 0 -6px;
+    }
+  }
+  select.deck-stage option {
+    --dot: rgb(var(--tint) / 0.35);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 36px;
+    padding: 0 12px;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--ui-soft);
+    font: 500 14px var(--font-app);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  select.deck-stage option::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--dot);
+  }
+  select.deck-stage option.is-sent {
+    --dot: var(--ui-fg);
+  }
+  select.deck-stage option.is-won {
+    --dot: var(--ui-ok);
+  }
+  select.deck-stage option:is(:hover, :focus-visible) {
+    outline: 0;
+    background: rgb(var(--tint) / 0.1);
+    color: var(--ui-fg);
+  }
+  select.deck-stage option:checked {
+    color: var(--ui-fg);
+  }
+  select.deck-stage option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: var(--ui-fg);
+    font-size: 13px;
+  }
+}
+/* fingers can't point: the buttons are always there */
+@media (hover: none) {
+  .dx-acts {
+    opacity: 1;
+  }
+  .dx-end time {
+    display: none;
+  }
+}
+
+@media (max-width: 1180px) {
+  .dx {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dx-stage {
+    display: none;
+  }
+  .dx-row {
+    grid-template-columns: 168px minmax(0, 1fr) 72px 116px;
+    padding: 14px 0;
+  }
+  .dx-mini {
+    display: block;
+    aspect-ratio: 16 / 9;
+    border-radius: 10px;
+  }
+  .dx-name {
+    padding: 0;
+  }
+  .dx-name b {
+    color: var(--ui-fg);
+  }
+}
+/* no large cover here: the pointed row just gets the soft panel */
+@media (hover: hover) and (max-width: 1180px) {
+  .dx-row::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: rgb(var(--tint) / 0.09);
+    opacity: 0;
+    transition: opacity 0.2s;
+    pointer-events: none;
+  }
+  .dx-row {
+    isolation: isolate;
+  }
+  .dx-row:hover::before {
+    opacity: 1;
+  }
+}
+/* side by side with the cover, but short of room: the search gives way, so the filters stay on one line */
+@media (min-width: 1024px) and (max-width: 1320px) {
+  .app .deck-search {
+    flex: 1 1 160px;
+    width: auto;
+    min-width: 0;
+  }
+}
+@media (max-width: 760px) {
+  .dx-row {
+    grid-template-columns: 116px minmax(0, 1fr) auto;
+    gap: 6px 14px;
+  }
+  .dx-mini {
+    grid-row: 1 / 3;
+  }
+  .dx-name {
+    grid-column: 2 / -1;
+  }
+  .dx-name b {
+    font-size: 21px;
+  }
+  .dx-row > .deck-stage {
+    grid-column: 2;
+  }
+}

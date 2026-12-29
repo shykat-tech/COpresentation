@@ -105,7 +105,7 @@ export function StockPhotoDialog({ onPick, onClose, initial = '' }: { onPick: (p
               >
                 <Search size={15} />
                 <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search photos, e.g. modern office" />
-                <select value={orientation} onChange={(e) => setOrientation(e.target.value as typeof orientation)} aria-label="Shape">
+                <select className="field" value={orientation} onChange={(e) => setOrientation(e.target.value as typeof orientation)} aria-label="Shape">
                   <option value="">Any shape</option>
                   <option value="landscape">Landscape</option>
                   <option value="portrait">Portrait</option>

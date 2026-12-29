@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 
 /**
  * The app's light / dark look, on <html data-theme>. The choice (light, dark or system) is kept per browser;
@@ -34,6 +34,20 @@ const storedPref = (): ThemePref => {
 };
 
 const systemTheme = (): Theme => (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+
+/**
+ * Puts the theme back on <html> when React had to draw the whole page anew while loading (now and then it does, and drops
+ * what THEME_BOOT had set: a light page turned dark). Once, in app/layout.tsx; runs before the browser paints.
+ */
+export function ThemeKeeper() {
+  useLayoutEffect(() => {
+    if (document.documentElement.dataset.theme) return;
+    const pref = storedPref();
+    document.documentElement.dataset.theme = pref === 'system' ? systemTheme() : pref;
+    window.dispatchEvent(new Event('co-theme'));
+  }, []);
+  return null;
+}
 
 /**
  * The theme on screen, a setter for the choice, and the choice itself. Every user of the hook follows a change

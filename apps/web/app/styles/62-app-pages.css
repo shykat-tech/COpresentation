@@ -284,7 +284,7 @@
 .tab:hover:not(:disabled) {
   color: var(--ui-fg);
 }
-.tab:is([aria-pressed='true'], [aria-current='page']) {
+.tab:is([aria-pressed='true'], [aria-checked='true'], [aria-current='page']) {
   background: var(--sel-fill);
   color: var(--ui-fg);
 }
@@ -338,38 +338,14 @@
 .app .lib-filters .lib-search {
   flex: 1 1 260px;
 }
-.app .mockup-filters {
-  gap: 4px;
-  margin-bottom: 28px;
-}
-.app .mockup-chip {
-  height: 38px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 99px;
-  background: none;
-  color: var(--ui-muted);
-  font: 500 14px var(--font-app);
-}
-.app .mockup-chip:hover {
-  background: none;
-  color: var(--ui-fg);
-}
-.app .mockup-chip.on {
-  background: var(--fill);
-  color: var(--ui-fg);
-}
 
 /* ---------- cards: the picture, its words underneath ---------- */
 .app .deck-grid,
 .app .lib-grid {
   gap: 36px 24px;
 }
-.app :is(.deck-grid, .work-grid) {
+.app .deck-grid {
   grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
-}
-.app .lib-grid:not(.work-grid, .logo-grid) {
-  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
 }
 .app .lib-grid.logo-grid {
   grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
@@ -384,14 +360,14 @@
   color: inherit;
   transform: none;
 }
-.app .page :is(.deck-thumb, .work-thumb, .ref-thumb, .logo-card-pic, .mockup-card-art, .tpl-preview .thumb) {
+.app .page :is(.deck-thumb, .work-thumb, .ref-thumb, .tpl-preview .thumb) {
   border-radius: var(--pic-r);
   overflow: hidden;
   box-shadow: 0 0 0 1px rgb(var(--tint) / 0.12);
   transition: transform 0.2s var(--ease);
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .app .page :is(.deck-card:not(.skeleton), .lib-card:not(:disabled, div, .skeleton)):hover :is(.deck-thumb, .work-thumb, .ref-thumb, .logo-card-pic, .mockup-card-art) {
+  .app .page :is(.deck-card:not(.skeleton), .lib-card:not(:disabled, div, .skeleton)):hover :is(.deck-thumb, .work-thumb, .ref-thumb) {
     transform: translateY(-3px);
   }
 }
@@ -402,7 +378,7 @@
 .app .deck-thumb::after {
   content: none;
 }
-.app .page :is(.deck-info, .work-card-body, .lib-card-body, .logo-card-body, .mockup-card-body) {
+.app .page :is(.deck-info, .lib-card-body) {
   display: grid;
   gap: 2px;
   min-width: 0;
@@ -411,15 +387,12 @@
   font-size: 14px;
   line-height: 1.45;
 }
-.app .page :is(.work-card-body strong, .lib-card-top strong, .logo-card-body strong, .mockup-card-body strong, .deck-name) {
+.app .page :is(.lib-card-top strong, .deck-name) {
   color: var(--ui-fg);
   font-size: 15px;
   font-weight: 500;
   line-height: 1.35;
   letter-spacing: -0.01em;
-}
-.app .page :is(.work-card-body, .logo-card-body, .mockup-card-body) :is(span, small) {
-  font-size: 14px;
 }
 .app .stars {
   color: var(--ui-soft);
@@ -512,20 +485,6 @@ select.deck-stage option {
 }
 .app .deck-card:is(:hover, :focus-visible) .deck-count-pill {
   opacity: 1;
-}
-.app .deck-actions {
-  gap: 2px;
-  padding: 3px;
-  border-radius: 10px;
-  background: rgb(12 12 14 / 0.94);
-  backdrop-filter: none;
-}
-.app .deck-actions .icon-btn {
-  color: rgb(255 255 255 / 0.85);
-}
-.app .deck-actions .icon-btn:hover {
-  background: rgb(255 255 255 / 0.16);
-  color: #fff;
 }
 .app .page .deck-empty {
   align-items: flex-start;
@@ -855,85 +814,6 @@ select.deck-stage option {
 }
 .new-ref-service {
   --cols: 2;
-}
-/* mockups, logos */
-.app .page .mockup-card-art {
-  background-color: var(--fill);
-}
-.app .page .mockup-section {
-  margin-top: 48px;
-}
-.app .page .mockup-filters + .mockup-section,
-.app .page .notice + .mockup-section {
-  margin-top: 0;
-}
-
-/* ---------- Client brands: one line each ---------- */
-.brands {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.brands li {
-  border-top: 1px solid var(--ui-line);
-}
-.brands li:last-child {
-  border-bottom: 1px solid var(--ui-line);
-}
-.brands button {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 1fr) 120px;
-  align-items: center;
-  gap: 24px;
-  width: 100%;
-  min-height: 76px;
-  padding: 12px 0;
-  border: 0;
-  background: none;
-  text-align: left;
-}
-.brands button:hover b {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.brands button:disabled {
-  color: inherit;
-  cursor: default;
-}
-.brands b {
-  font-size: 15px;
-  font-weight: 500;
-}
-.kit-swatches {
-  display: flex;
-  gap: 6px;
-}
-.kit-swatches span {
-  width: 32px;
-  height: 32px;
-  border-radius: 6px;
-  box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.35);
-}
-.kit-swatches span:first-child {
-  width: 72px;
-}
-.brand-fonts {
-  color: var(--ui-muted);
-}
-/* logos may be black or white: a mid grey shows both */
-.brand-logo {
-  display: grid;
-  place-items: center;
-  height: 52px;
-}
-.brand-logo img {
-  box-sizing: border-box;
-  max-width: 100%;
-  height: 52px;
-  padding: 10px 14px;
-  border-radius: 6px;
-  background: #8d8983;
-  object-fit: contain;
 }
 
 /* loading: the picture's shape, a quiet shimmer */
@@ -1448,8 +1328,7 @@ select.deck-stage option {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .app .lib-filters .lib-search,
-  .app .page .lib-filters .seg-scope {
+  .app .lib-filters .lib-search {
     grid-column: 1 / -1;
   }
   .app .lib-filters .field {
@@ -1457,20 +1336,6 @@ select.deck-stage option {
     min-width: 0;
   }
   /* small pictures: two to a row */
-  .app .lib-grid:is(.mockup-grid, .logo-grid) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .brands button {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 8px 16px;
-  }
-  .brand-logo {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .brand-logo img {
-    max-width: 104px;
-  }
   .app .activity-day {
     grid-template-columns: minmax(0, 1fr);
     gap: 14px;

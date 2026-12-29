@@ -1,0 +1,519 @@
+/* =========================================================================
+   FORMS: one design for every form, in dialogs (.modal), side panels (.lib-detail, .drawer) and Settings. The last word on
+   their fields, headers, choices and buttons.
+   A field is a soft well that holds its own label: the label element is the well, the control inside has no box. A field
+   without a label is a well by itself. What is picked = a stronger soft fill, never an outline.
+   ========================================================================= */
+:root {
+  --well: rgb(var(--tint) / 0.06);
+  --well-hover: rgb(var(--tint) / 0.085);
+  --well-on: rgb(var(--tint) / 0.17);
+  --well-ring: inset 0 0 0 1px rgb(var(--tint) / 0.4);
+}
+
+/* ---------- the box, its header and its footer ---------- */
+.modal {
+  max-width: calc(100vw - 48px);
+  border-radius: 22px;
+}
+.modal-head {
+  padding: 26px 20px 12px 28px;
+  border-bottom: 0;
+}
+:is(.modal-head, .lib-detail-head, .drawer-head) h2 {
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+:is(.modal-head, .lib-detail-head) p {
+  max-width: 60ch;
+  margin-top: 4px;
+  color: var(--ui-soft);
+  font-size: 13px;
+  line-height: 1.55;
+}
+:is(.modal-head, .lib-detail-head, .drawer-head) > .icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+.modal-body {
+  padding: 12px 28px 24px;
+}
+.scene-code-foot {
+  align-items: center;
+  padding: 8px 28px 26px;
+  border-top: 0;
+}
+:is(.modal, .lib-detail) :is(.scene-code-foot, .lib-detail-foot) :is(.primary-btn, .save-btn, .tool-btn):not(.icon-btn) {
+  height: 42px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+}
+:is(.modal, .lib-detail) :is(.scene-code-foot, .lib-detail-foot) .tool-btn.danger {
+  margin-left: -6px;
+  padding-inline: 12px;
+  background: none;
+  color: var(--ui-soft);
+}
+:is(.modal, .lib-detail) :is(.scene-code-foot, .lib-detail-foot) .tool-btn.danger:hover:not(:disabled) {
+  background: rgb(var(--tint) / 0.08);
+  color: var(--ui-danger);
+}
+/* not ready yet: quiet, not a washed-out main button */
+:is(.modal, .lib-detail, .drawer) :is(.primary-btn, .save-btn):disabled {
+  opacity: 1;
+  background: rgb(var(--tint) / 0.08);
+  box-shadow: none;
+  color: var(--ui-muted);
+}
+
+/* ---------- wells ---------- */
+:is(.modal, .lib-detail, .drawer) :is(input, select, textarea).field,
+:is(.modal, .lib-detail) .lib-search {
+  border: 0;
+  border-radius: 12px;
+  background-color: var(--well);
+  box-shadow: none;
+  color: var(--ui-fg);
+  font-size: 14px;
+  transition: background-color 0.2s, box-shadow 0.2s;
+}
+:is(.modal, .lib-detail, .drawer) :is(input, select).field,
+:is(.modal, .lib-detail) .lib-search {
+  height: 44px;
+  padding-inline: 14px;
+}
+:is(.modal, .lib-detail, .drawer) textarea.field {
+  padding: 12px 14px;
+  line-height: 1.55;
+}
+:is(.modal, .lib-detail, .drawer) .field:is(:hover, :open):not(:disabled) {
+  background-color: var(--well-hover);
+}
+:is(.modal, .lib-detail, .drawer) .field:is(:focus, :focus-visible),
+:is(.modal, .lib-detail) .lib-search:focus-within {
+  outline: 0;
+  background-color: var(--well-hover);
+  box-shadow: var(--well-ring);
+}
+:is(.modal, .lib-detail, .drawer) .field::placeholder {
+  color: var(--ui-muted);
+  opacity: 0.8;
+}
+/* a well with its label inside */
+.lib-fields > :is(label, .lib-field),
+.new-ref-fields > label,
+.kit-body label.kit-field,
+.modal .mockup-field,
+.modal .new-tpl-fields label,
+.modal .new-tpl-ai > label,
+.modal label.regen-row {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0;
+  min-width: 0;
+  min-height: 64px;
+  padding: 11px 16px 7px;
+  border-radius: 14px;
+  background: var(--well);
+  color: var(--ui-soft);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.4;
+  cursor: text;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+.lib-fields > label:hover,
+.new-ref-fields > label:hover,
+.kit-body label.kit-field:hover,
+.modal .mockup-field:hover,
+.modal .new-tpl-fields label:hover,
+.modal .new-tpl-ai > label:hover,
+.modal label.regen-row:hover {
+  background: var(--well-hover);
+}
+.lib-fields > label:focus-within,
+.new-ref-fields > label:focus-within,
+.kit-body label.kit-field:focus-within,
+.modal .mockup-field:focus-within,
+.modal .new-tpl-fields label:focus-within,
+.modal .new-tpl-ai > label:focus-within,
+.modal label.regen-row:focus-within {
+  background: var(--well-hover);
+  box-shadow: var(--well-ring);
+}
+:is(.lib-fields, .new-ref-fields, .kit-body, .modal .mockup-field, .modal .new-tpl-fields, .modal .new-tpl-ai, .modal label.regen-row) :is(label, .mockup-field, .regen-row) > span {
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+}
+.modal .mockup-field > span,
+.modal label > .field-label,
+.kit-body label.kit-field > span {
+  margin: 0;
+  color: var(--ui-soft);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.lib-fields > label > .field.field.field,
+.new-ref-fields > label > .field.field.field,
+.kit-body label.kit-field > .field.field.field,
+.modal .mockup-field > .field.field.field,
+.modal .new-tpl-fields label > .field.field.field,
+.modal .new-tpl-ai > label > .field.field.field,
+.modal label.regen-row > .field.field.field {
+  width: 100%;
+  height: 28px;
+  padding: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+  font-size: 15px;
+}
+.lib-fields > label > textarea.field.field.field,
+.modal .new-tpl-ai > label > textarea.field.field.field,
+.modal label.regen-row > textarea.field.field.field {
+  height: auto;
+  min-height: 76px;
+  padding: 4px 0;
+}
+.modal .mockup-field > small {
+  padding: 2px 0 6px;
+  color: var(--ui-soft);
+  font-size: 12px;
+}
+.lib-fields {
+  gap: 10px;
+}
+.new-ref-fields {
+  gap: 10px;
+}
+.lib-fields .lib-field {
+  cursor: default;
+}
+.lib-fields .lib-field > :last-child {
+  margin-top: 5px;
+}
+/* the name of a group of controls, over them */
+.kit-field > span,
+.modal .regen-row > .field-label,
+.modal .modal-body > .field-label,
+.new-ref-fields > div > span:first-child,
+.logo-slot-label {
+  color: var(--ui-soft);
+  font-size: 13px;
+  font-weight: 400;
+}
+/* search and "describe it" boxes: the box is the well, the input inside has none */
+:is(.modal, .find-panel, .lib-detail) :is(.lib-search, .find-field, .scene-ai, .stock-search) input:is(input, #_) {
+  border: 0;
+  outline: 0;
+  background: none;
+  box-shadow: none;
+}
+.find-panel .find-field,
+.modal .scene-ai {
+  border: 0;
+  border-radius: 12px;
+  background: var(--well);
+  box-shadow: none;
+}
+.find-panel .find-field:focus-within,
+.modal .scene-ai:focus-within {
+  box-shadow: var(--well-ring);
+}
+
+/* ---------- picking one of a few ---------- */
+.modal .seg {
+  height: 44px;
+  padding: 4px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--well);
+}
+.modal .seg button {
+  height: 100%;
+  border: 0;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 400;
+}
+.modal .seg button.on {
+  background: var(--well-on);
+  box-shadow: none;
+}
+.modal :is(.regen-chip, .chip-btn),
+.lib-detail .chip {
+  border: 0;
+  border-radius: 99px;
+  background: var(--well);
+  color: var(--ui-soft);
+  font-size: 13px;
+  font-weight: 400;
+  transition: background 0.2s, color 0.2s;
+}
+.modal .regen-chip {
+  height: 36px;
+  padding: 0 15px;
+}
+.modal .regen-swatch {
+  width: 18px;
+  height: 18px;
+  margin-left: -5px;
+  border: 0;
+  border-radius: 50%;
+}
+.modal .page-source {
+  border: 0;
+  border-radius: 16px;
+  background: var(--well);
+}
+.modal :is(.regen-chip, .chip-btn, .page-source):hover:not(:disabled) {
+  background: var(--well-hover);
+  color: var(--ui-fg);
+}
+.modal :is(.regen-chip, .page-source).on {
+  background: var(--well-on);
+  box-shadow: none;
+  color: var(--ui-fg);
+}
+.modal .new-tpl-mode {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: min(100%, 420px);
+}
+.modal .new-tpl-mode button {
+  justify-content: center;
+  text-align: center;
+}
+.tpl-pick-card {
+  padding: 9px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--well);
+  transition: background 0.2s;
+}
+.tpl-pick-card:hover {
+  background: var(--well-hover);
+}
+.tpl-pick-card.on {
+  background: var(--well-on);
+  box-shadow: none;
+}
+.modal .scene-code-row .tool-btn:not(.icon-btn) {
+  height: 44px;
+  border-radius: 12px;
+}
+/* a place to drop a file */
+.modal :is(.page-drop, .mockup-drop),
+.kit-logo-add {
+  border: 0;
+  border-radius: 16px;
+  background: var(--well);
+}
+.modal :is(.page-drop, .mockup-drop):is(:hover, .is-over, .has-file),
+.kit-logo-add:hover {
+  background: var(--well-hover);
+}
+
+/* ---------- section titles inside a form: words, not small capitals ---------- */
+.regen-sec h3,
+.version-save label,
+.drawer h3 {
+  color: var(--ui-fg);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+.regen-sec + .regen-sec {
+  padding-top: 22px;
+}
+.regen-body {
+  gap: 24px;
+}
+.modal .regen-row:not(label) {
+  gap: 9px;
+}
+.modal .regen-sec .switch-row {
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--well);
+}
+.drawer-head {
+  padding: 20px 16px 14px 20px;
+  border-bottom: 0;
+}
+.version-save > div .primary-btn:not(.icon-btn) {
+  height: 44px;
+  border-radius: 12px;
+}
+
+/* ---------- a brand's colors and logos: one well each ---------- */
+.kit-body {
+  gap: 20px;
+}
+.kit-row {
+  gap: 10px;
+}
+.kit-color,
+.kit-logo {
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 14px;
+  background: var(--well);
+}
+.kit-swatch {
+  width: 38px;
+  height: 38px;
+}
+:is(.kit-color, .kit-logo):has(.field:focus) {
+  box-shadow: var(--well-ring);
+}
+:is(.kit-color, .kit-logo) .field.field.field {
+  height: 38px;
+  padding: 0 4px;
+  background-color: transparent;
+  box-shadow: none;
+}
+.kit-logo-add {
+  height: 52px;
+  border-radius: 14px;
+}
+
+/* ---------- side panels: they float, like the editor's ---------- */
+.lib-detail-wrap:not(.picker-wrap) {
+  padding: 12px;
+}
+.lib-detail {
+  --p: 28px;
+  padding: var(--p);
+  border: 1px solid var(--pop-line);
+  border-radius: 22px;
+  scrollbar-width: thin;
+}
+.lib-detail-head {
+  margin-bottom: 20px;
+}
+.lib-detail-head > .icon-btn {
+  margin: -4px -8px 0 0;
+}
+.lib-detail .work-sec {
+  margin-top: 32px;
+  padding-top: 0;
+  border-top: 0;
+}
+.lib-detail .work-sec-head h3 {
+  font-size: 16px;
+  font-weight: 500;
+}
+.lib-detail :is(.ref-thumb, .work-cover, .logo-slot) {
+  border-radius: 14px;
+}
+.lib-detail-foot {
+  border-top: 0;
+}
+/* sticks to the panel's very edge: nothing shows under it */
+.lib-detail > .work-foot {
+  bottom: calc(-1 * var(--p));
+  z-index: 2;
+  margin: auto calc(-1 * var(--p)) calc(-1 * var(--p));
+  padding: 18px var(--p) 22px;
+  border: 0;
+  background: linear-gradient(transparent, var(--ui-panel) 26%);
+}
+.lib-detail > :nth-last-child(2) {
+  margin-bottom: 24px;
+}
+.lib-detail .color-row .field {
+  width: 104px;
+  height: 38px;
+}
+
+/* ---------- the new deck's steps: the same picked look ---------- */
+.app .page .nd-depths button[aria-checked='true'],
+.app .page .tpl-pick-card.on {
+  border-color: transparent;
+  background: var(--well-on);
+  box-shadow: none;
+}
+
+/* ---------- confirm / notify ---------- */
+.app-dialog {
+  padding: 28px;
+}
+.app-dialog h2 {
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+
+/* ---------- Settings: straight on the page ---------- */
+.app .page .setting-card {
+  padding: 36px 0;
+  border: 0;
+  border-top: 1px solid var(--hair);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.app .page .setting-head h2 {
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+.app .page .setting-grid select {
+  height: 44px;
+  border-radius: 12px;
+}
+
+@media (max-width: 760px) {
+  .modal-head {
+    padding: 20px 12px 10px 20px;
+  }
+  .modal-body {
+    padding: 10px 20px 20px;
+  }
+  .scene-code-foot {
+    padding: 6px 20px 20px;
+  }
+  .kit-row {
+    flex-direction: column;
+  }
+  .mockup-tools {
+    flex-wrap: wrap;
+  }
+  .mockup-status {
+    flex: 1 1 100%;
+  }
+  .lib-detail-wrap:not(.picker-wrap) {
+    padding: 0;
+  }
+  .lib-detail {
+    --p: 20px;
+    border: 0;
+    border-radius: 0;
+  }
+}
+/* a list opens under its field while it fits there, so the label stays in sight */
+@supports (appearance: base-select) {
+  :is(.modal, .lib-detail, .drawer) select.field::picker(select) {
+    position-try-order: normal;
+    margin-block: 10px;
+    padding: 6px;
+    border-radius: 14px;
+  }
+  :is(.modal, .lib-detail, .drawer) select.field option {
+    min-height: 34px;
+    border-radius: 9px;
+    font-size: 14px;
+  }
+}

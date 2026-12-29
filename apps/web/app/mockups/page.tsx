@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { DEVICE_SCENES, MOCKUP_DEVICES, type DeviceScene, type MockupDevice, type MockupItem } from '@pm-deck/shared';
 import { api } from '@/lib/api';
@@ -11,29 +11,58 @@ import { useAuth } from '@/lib/auth';
 import { sampleScreen, setMockupLibrary } from '@/lib/mockups';
 import { Mockup } from '@/components/deck/Mockup';
 import { MockupEditor } from '@/components/mockups/MockupEditor';
-import { cls } from '@/components/deck/elements';
 
-/** One mockup with a sample site on its screen. */
-function MockupCard({ scene, meta, onOpen }: { scene: DeviceScene; meta: string; onOpen?: () => void }) {
+/** A photo on the wall, a sample site on its screen; its name shows on it when pointed at. */
+function Hung({ scene, meta, width, height, onOpen }: { scene: DeviceScene; meta: string; width: number; height: number; onOpen?: () => void }) {
   const sample = useMemo(() => sampleScreen(scene.screen), [scene.screen]);
   const body = (
     <>
-      <div className="mockup-card-art mockup-fit" style={{ ['--r' as string]: scene.w / scene.h }}>
+      <span className="photo-pic mockup-fit" style={{ ['--r' as string]: scene.w / scene.h }}>
         <Mockup frame={`scene:${scene.id}`} scene={scene} src={sample} alt="" />
-      </div>
-      <div className="mockup-card-body">
-        <strong>{scene.label}</strong>
-        <span>{meta}</span>
-      </div>
+      </span>
+      <span className="photo-name">
+        <b>{scene.label}</b>
+        <small>{meta}</small>
+      </span>
     </>
   );
-  return onOpen ? (
-    <button type="button" className="lib-card mockup-card" onClick={onOpen}>
-      {body}
-    </button>
-  ) : (
-    <div className="lib-card mockup-card">{body}</div>
+  return (
+    <li className="photo" style={{ width, height }}>
+      {onOpen ? (
+        <button type="button" onClick={onOpen}>
+          {body}
+        </button>
+      ) : (
+        <div>{body}</div>
+      )}
+    </li>
   );
+}
+
+const GAP = 10;
+
+/**
+ * Photos of any shape in full rows: splits them (in order) where the rows come closest to one comfortable height, then
+ * each row takes the height that fills the width. Returns the height of each photo's row.
+ */
+function rowHeights(ratios: number[], width: number): number[] {
+  const ideal = width < 700 ? width * 0.6 : Math.min(460, Math.max(260, width * 0.23));
+  const heightOf = (from: number, to: number) => (width - GAP * (to - from - 1)) / ratios.slice(from, to).reduce((a, r) => a + r, 0);
+  const best: { cost: number; from: number }[] = [{ cost: 0, from: 0 }];
+  for (let to = 1; to <= ratios.length; to++) {
+    best[to] = { cost: Infinity, from: 0 };
+    for (let from = 0; from < to; from++) {
+      const cost = best[from].cost + Math.log(heightOf(from, to) / ideal) ** 2;
+      if (cost < best[to].cost) best[to] = { cost, from };
+    }
+  }
+  const out: number[] = [];
+  for (let to = ratios.length; to > 0; to = best[to].from) {
+    // One or two photos alone don't grow over the whole window.
+    const h = Math.min(heightOf(best[to].from, to), ideal * 1.45);
+    for (let i = best[to].from; i < to; i++) out[i] = h;
+  }
+  return out;
 }
 
 export default function MockupsPage() {
@@ -60,6 +89,22 @@ export default function MockupsPage() {
   const devices = MOCKUP_DEVICES.filter((d) => DEVICE_SCENES.some((s) => s.device === d.value) || items?.some((m) => m.device === d.value));
   const shown = <T extends DeviceScene>(list: T[]) => (device === 'all' ? list : list.filter((m) => m.device === device));
 
+  // One wall: the team's own first, then the built-in ones.
+  const photos = [
+    ...shown(items ?? []).map((m) => ({ scene: m as DeviceScene, meta: [label(m.device), m.addedBy && `by ${m.addedBy}`].filter(Boolean).join(', '), open: canEdit ? () => setOpen(m) : undefined })),
+    ...shown(DEVICE_SCENES).map((s) => ({ scene: s, meta: `${label(s.device)}, built in`, open: undefined })),
+  ];
+  const wall = useRef<HTMLUListElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    if (!wall.current) return;
+    const ro = new ResizeObserver(([e]) => setWidth(Math.floor(e.contentRect.width)));
+    ro.observe(wall.current);
+    return () => ro.disconnect();
+  }, []);
+  const ready = width > 0 && (items !== null || error !== null);
+  const heights = ready ? rowHeights(photos.map((p) => p.scene.w / p.scene.h), width) : [];
+
   return (
     <div className="app">
       <SideNav />
@@ -76,39 +121,26 @@ export default function MockupsPage() {
           }
         />
 
-        <div className="mockup-filters" role="group" aria-label="Device">
-          {[{ value: 'all' as const, label: 'All' }, ...devices].map((d) => (
-            <button key={d.value} type="button" className={cls('mockup-chip', device === d.value && 'on')} onClick={() => setDevice(d.value)}>
-              {d.label}
-            </button>
-          ))}
+        <div className="photo-tools">
+          <div className="tabs" role="group" aria-label="Device">
+            {[{ value: 'all' as const, label: 'All' }, ...devices].map((d) => (
+              <button key={d.value} type="button" className="tab" aria-pressed={device === d.value} onClick={() => setDevice(d.value)}>
+                {d.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {error && <p className="notice">{error}</p>}
 
-        <h2 className="mockup-section">Library</h2>
-        <div className="lib-grid mockup-grid">
-          {items === null && !error && [0, 1, 2].map((i) => <div key={i} className="lib-card skeleton" />)}
-          {items?.length === 0 && <p className="empty">No mockups added yet. Add the first one with “New mockup”.</p>}
-          {items && items.length > 0 && shown(items).length === 0 && <p className="empty">No {label(device as MockupDevice).toLowerCase()} mockups yet.</p>}
-          {items &&
-            shown(items).map((m) => (
-              <MockupCard
-                key={m.id}
-                scene={m}
-                meta={[label(m.device), m.addedBy && `added by ${m.addedBy}`].filter(Boolean).join(' · ')}
-                onOpen={canEdit ? () => setOpen(m) : undefined}
-              />
+        <ul className="photo-wall" ref={wall}>
+          {!ready && [2.2, 1.4, 1.4, 2.2].map((r, i) => <li key={i} className="photo skeleton" style={{ flex: `${r} 1 ${r * 16}%`, height: 320 }} />)}
+          {ready &&
+            photos.map((p, i) => (
+              // Rounded down, so a row never breaks over a fraction of a pixel.
+              <Hung key={p.scene.id} scene={p.scene} meta={p.meta} height={heights[i]} width={Math.floor(((heights[i] * p.scene.w) / p.scene.h) * 10) / 10} onOpen={p.open} />
             ))}
-        </div>
-
-        <h2 className="mockup-section">Built in</h2>
-        <div className="lib-grid mockup-grid">
-          {shown(DEVICE_SCENES).map((s) => (
-            <MockupCard key={s.id} scene={s} meta={label(s.device)} />
-          ))}
-          {shown(DEVICE_SCENES).length === 0 && <p className="empty">None built in for this device.</p>}
-        </div>
+        </ul>
       </main>
 
       {open && (

@@ -219,17 +219,18 @@ function mixProps(a: BackdropProps, b: BackdropProps, t: number): BackdropProps 
 }
 
 /** A live scene whose settings and colors glide to new values instead of jumping. */
-function SceneLayer({
+export function SceneLayer({
   target,
   duration,
   ready,
 }: {
   target: BackdropProps;
   duration: number;
-  ready: { current: Set<string> };
+  /** Which scenes have drawn their first frame, for a stage that waits for them. */
+  ready?: { current: Set<string> };
 }) {
   const key = sceneKey(target);
-  useEffect(() => () => void ready.current.delete(key), [key, ready]);
+  useEffect(() => () => void ready?.current.delete(key), [key, ready]);
   const [props, setProps] = useState(target);
   const current = useRef(target);
   const sig = JSON.stringify(target);
@@ -251,5 +252,5 @@ function SceneLayer({
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig, duration]);
-  return <ImmersiveBackdrop {...props} onReady={() => ready.current.add(key)} />;
+  return <ImmersiveBackdrop {...props} onReady={() => ready?.current.add(key)} />;
 }

@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  ArrowLeft,
   BarChart3,
   Check,
   CheckCircle2,
   ChevronDown,
   Copy,
   ExternalLink,
-  Link2,
   Loader2,
   Plus,
   RotateCcw,
@@ -21,6 +21,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js';
 import {
   presenceColor,
   REVIEW_LABEL,
+  visibleSlides,
   type Deck,
   type DeckComment,
   type DeckReview,
@@ -34,6 +35,7 @@ import { api } from '@/lib/api';
 import { deleteLater, useKept } from '@/lib/deleteLater';
 import { getSupabase } from '@/lib/session';
 import { cls } from './elements';
+import { Thumb } from './Thumb';
 import { confirmDialog } from '@/lib/dialog';
 
 type Team = { id: string; name: string }[];
@@ -582,6 +584,32 @@ const dur = (ms: number) => {
   return m < 60 ? `${m}m ${s % 60}s` : `${Math.floor(m / 60)}h ${m % 60}m`;
 };
 
+/** The deck's first shown slide, as the client opens it, over the dialog's whole side. */
+function SharePreview({ deck }: { deck: Deck }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  const shown = useMemo(() => visibleSlides(deck), [deck]);
+  useEffect(() => {
+    if (!box.current) return;
+    const ro = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)));
+    ro.observe(box.current);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <aside className="share-side">
+      <div className="share-cover" ref={box}>
+        {width > 0 && shown[0] && <Thumb deck={deck} slide={shown[0]} visible={shown} number={1} width={width} eager />}
+      </div>
+      <div className="share-sees">
+        <strong>What the client sees</strong>
+        <p>
+          {shown.length} slide{shown.length === 1 ? '' : 's'}, in any browser, always the latest version. Notes, comments and hidden slides stay with you.
+        </p>
+      </div>
+    </aside>
+  );
+}
+
 export function ShareDialog({ deck, onClose, readOnly }: { deck: Deck; onClose: () => void; readOnly: boolean }) {
   const [allLinks, setLinks] = useState<ShareLink[] | null>(null);
   const links = useKept('link', allLinks);
@@ -608,6 +636,25 @@ export function ShareDialog({ deck, onClose, readOnly }: { deck: Deck; onClose: 
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  const copy = async (l: ShareLink) => {
+    try {
+      await navigator.clipboard.writeText(url(l));
+      setError(null);
+      setCopied(l.id);
+      setTimeout(() => setCopied((c) => (c === l.id ? null : c)), 2500);
+    } catch {
+      setError('The browser didn’t allow copying. Select the address and copy it yourself.');
+    }
+  };
+  const turn = async (l: ShareLink) => {
+    try {
+      const n = await api.updateLink(deck.id, l.id, { active: !l.active });
+      setLinks((x) => (x ?? []).map((y) => (y.id === l.id ? { ...y, ...n, views: y.views, lastViewAt: y.lastViewAt } : y)));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
   const create = async () => {
     const name = label.trim();
     if (!name || busy) return;
@@ -618,8 +665,7 @@ export function ShareDialog({ deck, onClose, readOnly }: { deck: Deck; onClose: 
       setLinks((x) => [l, ...(x ?? [])]);
       setLabel('');
       labelRef.current?.focus();
-      await navigator.clipboard?.writeText(url(l)).catch(() => {});
-      setCopied(l.id);
+      await copy(l);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -630,118 +676,122 @@ export function ShareDialog({ deck, onClose, readOnly }: { deck: Deck; onClose: 
   return (
     <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal share-dialog" role="dialog" aria-modal="true" aria-labelledby="share-title">
-        <header className="modal-head">
-          <div>
-            <h2 id="share-title">{stats ? stats.link.label : 'Share with the client'}</h2>
-            <p>
-              {stats
-                ? 'Who opened this link and how long they spent on each slide.'
-                : 'A link that opens the deck in any browser: shown slides only, no notes or comments. You see when it’s opened and which slides held attention.'}
-            </p>
-          </div>
-          <button type="button" className="icon-btn" onClick={stats ? () => setStats(null) : onClose} aria-label={stats ? 'Back' : 'Close'}>
-            <X size={18} />
-          </button>
-        </header>
-        <div className="modal-body share-body">
-          {error && <p className="notice">{error}</p>}
-          {stats ? (
-            <StatsView stats={stats} />
-          ) : (
-            <>
-              {!readOnly && (
-                <form
-                  className="share-new"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void create();
-                  }}
-                >
-                  <label htmlFor="share-for">Who is this link for?</label>
-                  <input
-                    id="share-for"
-                    ref={labelRef}
-                    className="field"
-                    value={label}
-                    onChange={(e) => setLabel(e.target.value)}
-                    placeholder="e.g. CEO, Marketing team"
-                    autoComplete="off"
-                  />
-                  <button type="submit" className="primary-btn" disabled={busy || !label.trim()}>
-                    {busy ? <Loader2 size={14} className="spin" /> : <Plus size={14} />} New link
-                  </button>
-                </form>
-              )}
-              <ul className="share-list">
-                {links === null && !error && <li className="cmt-empty">Loading…</li>}
-                {links?.length === 0 && <li className="cmt-empty">No links yet. Make one per audience to see who watched what.</li>}
-                {links?.map((l) => (
-                  <li key={l.id} className={cls(!l.active && 'is-off')}>
-                    <div className="share-main">
-                      <strong>
-                        <Link2 size={14} /> {l.label}
-                      </strong>
-                      <span>
-                        {l.views ? `${l.views} visit${l.views > 1 ? 's' : ''}` : 'Not opened yet'}
-                        {l.lastViewAt && ` · last opened ${ago(l.lastViewAt)}`}
-                        {!l.active && ' · switched off'}
-                      </span>
+        <SharePreview deck={deck} />
+        <div className="share-pane">
+          <header className="share-head">
+            {stats && (
+              <button type="button" className="icon-btn" onClick={() => setStats(null)} aria-label="Back to the links">
+                <ArrowLeft size={18} />
+              </button>
+            )}
+            <div>
+              <h2 id="share-title">{stats ? stats.link.label : 'Share with the client'}</h2>
+              <p>{stats ? 'Who opened this link, and the time on each slide.' : 'One link per reader shows you who read what.'}</p>
+            </div>
+            <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
+              <X size={18} />
+            </button>
+          </header>
+          <div className="share-body">
+            {error && (
+              <p className="notice" role="alert">
+                {error}
+              </p>
+            )}
+            {stats ? (
+              <StatsView stats={stats} />
+            ) : (
+              <>
+                {!readOnly && (
+                  <form
+                    className="share-new"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void create();
+                    }}
+                  >
+                    <label htmlFor="share-for">Who is it for?</label>
+                    <div className="share-field">
+                      <input
+                        id="share-for"
+                        ref={labelRef}
+                        value={label}
+                        onChange={(e) => setLabel(e.target.value)}
+                        placeholder="CEO, marketing team…"
+                        autoComplete="off"
+                      />
+                      <button type="submit" className="primary-btn" disabled={busy || !label.trim()}>
+                        {busy ? <Loader2 size={15} className="spin" /> : <Plus size={15} />} Create link
+                      </button>
                     </div>
-                    <div className="share-acts">
-                      <button
-                        type="button"
-                        className="tool-btn"
-                        onClick={async () => {
-                          await navigator.clipboard?.writeText(url(l)).catch(() => {});
-                          setCopied(l.id);
-                          setTimeout(() => setCopied((c) => (c === l.id ? null : c)), 2000);
-                        }}
-                      >
-                        {copied === l.id ? <Check size={13} /> : <Copy size={13} />} {copied === l.id ? 'Copied' : 'Copy'}
-                      </button>
-                      <a className="tool-btn" href={url(l)} target="_blank" rel="noreferrer" title="Open as the client sees it">
-                        <ExternalLink size={13} />
-                      </a>
-                      <button
-                        type="button"
-                        className="tool-btn"
-                        onClick={() => api.linkStats(deck.id, l.id).then(setStats, (e) => setError((e as Error).message))}
-                        title="Viewer analytics"
-                      >
-                        <BarChart3 size={13} /> Stats
-                      </button>
-                      {!readOnly && (
-                        <>
-                          <label className="pop-check" title={l.active ? 'Anyone with the link can open it' : 'The link shows “no longer active”'}>
-                            <input
-                              type="checkbox"
-                              checked={l.active}
-                              onChange={async (e) => {
-                                const n = await api.updateLink(deck.id, l.id, { active: e.target.checked });
-                                setLinks((x) => (x ?? []).map((y) => (y.id === l.id ? { ...y, ...n, views: y.views, lastViewAt: y.lastViewAt } : y)));
+                  </form>
+                )}
+                <ul className="share-list">
+                  {links === null && !error && <li className="share-none">Loading…</li>}
+                  {links?.length === 0 && <li className="share-none">No links yet.</li>}
+                  {links?.map((l) => (
+                    <li key={l.id} className={cls('share-link', !l.active && 'is-off', copied === l.id && 'is-copied')}>
+                      <div className="share-who">
+                        <div>
+                          <strong>{l.label}</strong>
+                          <span>
+                            {!l.active && 'Switched off · '}
+                            {l.views ? `${l.views} visit${l.views > 1 ? 's' : ''}` : 'Not opened yet'}
+                            {l.lastViewAt && ` · last opened ${ago(l.lastViewAt)}`}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          onClick={() => api.linkStats(deck.id, l.id).then(setStats, (e) => setError((e as Error).message))}
+                          title="Who read it"
+                          aria-label={`Who read “${l.label}”`}
+                        >
+                          <BarChart3 size={16} />
+                        </button>
+                        <a className="icon-btn" href={url(l)} target="_blank" rel="noreferrer" title="Open as the client sees it" aria-label="Open as the client sees it">
+                          <ExternalLink size={16} />
+                        </a>
+                        {!readOnly && (
+                          <>
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              onClick={async () => {
+                                if (!(await confirmDialog({ title: `Delete the link “${l.label}”?`, message: 'It stops working for anyone who has it, and its viewing stats are removed. You get 10 seconds to undo.', confirmLabel: 'Delete link' }))) return;
+                                deleteLater({ kind: 'link', id: l.id, path: `/decks/${encodeURIComponent(deck.id)}/links/${l.id}`, text: `Deleted the link “${l.label}”` });
                               }}
-                            />
-                            On
-                          </label>
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            onClick={async () => {
-                              if (!(await confirmDialog({ title: `Delete the link “${l.label}”?`, message: 'It stops working for anyone who has it, and its viewing stats are removed. You get 10 seconds to undo.', confirmLabel: 'Delete link' }))) return;
-                              deleteLater({ kind: 'link', id: l.id, path: `/decks/${encodeURIComponent(deck.id)}/links/${l.id}`, text: `Deleted the link “${l.label}”` });
-                            }}
-                            aria-label="Delete link"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
+                              title="Delete link"
+                              aria-label="Delete link"
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={l.active}
+                              className={cls('switch', l.active && 'on')}
+                              onClick={() => void turn(l)}
+                              title={l.active ? 'On: anyone with the link can open it' : 'Off: the link says it’s no longer active'}
+                              aria-label={`Link for ${l.label}`}
+                            >
+                              <i />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                      <div className="share-url">
+                        <span>{url(l).replace(/^https?:\/\//, '')}</span>
+                        <button type="button" onClick={() => void copy(l)}>
+                          {copied === l.id ? <Check size={15} /> : <Copy size={15} />} {copied === l.id ? 'Copied' : 'Copy link'}
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
         </div>
       </div>
     </div>

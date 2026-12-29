@@ -3,11 +3,12 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { Plus, Search, X } from 'lucide-react';
-import { DECK_STAGES, deckStage, type DeckStage, type DeckSummary } from '@pm-deck/shared';
+import { DECK_STAGES, deckStage, type ClientRead, type DeckStage, type DeckSummary } from '@pm-deck/shared';
 import { AppVersion } from '@/components/app/AppVersion';
-import { DeckCard, DeckCardSkeleton } from '@/components/app/DeckCard';
+import { DeckIndex, DeckIndexSkeleton } from '@/components/app/DeckIndex';
 import { ImportDeck } from '@/components/app/ImportDeck';
 import { SideNav } from '@/components/app/SideNav';
+import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useDecks } from '@/lib/useDecks';
 
@@ -33,7 +34,7 @@ function readView(): { owner: Owner; sort: Sort } {
   }
 }
 
-/** Every client deck, by where the pitch stands. */
+/** Every client deck, by where the pitch stands: an index of clients with the cover of the one pointed at. */
 export default function DecksPage() {
   const { me, can } = useAuth();
   const { decks, offline, busy, error, reload, duplicate, remove, setStage } = useDecks();
@@ -42,6 +43,14 @@ export default function DecksPage() {
   const [owner, setOwner] = useState<Owner>('all');
   const [sort, setSort] = useState<Sort>('edited');
   const [query, setQuery] = useState('');
+  /** What clients read, for the line under a cover. Null (not loaded): the line isn't shown. */
+  const [reads, setReads] = useState<ClientRead[] | null>(null);
+  useEffect(() => {
+    api
+      .clientReads()
+      .then(setReads)
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     const v = readView();
@@ -131,20 +140,19 @@ export default function DecksPage() {
           </div>
         )}
 
-        <div className="deck-grid">
-          {decks === null && [0, 1, 2].map((i) => <DeckCardSkeleton key={i} />)}
-          {shown.map((d) => (
-            <DeckCard
-              key={d.id}
-              deck={d}
-              mine={isMine(d)}
-              busy={busy === d.id}
-              onDuplicate={canEdit ? () => void duplicate(d) : undefined}
-              onDelete={canEdit ? () => void remove(d) : undefined}
-              onStage={canEdit ? (s) => void setStage(d, s) : undefined}
-            />
-          ))}
-        </div>
+        {decks === null ? (
+          <DeckIndexSkeleton />
+        ) : (
+          <DeckIndex
+            decks={shown}
+            reads={reads}
+            isMine={isMine}
+            busy={busy}
+            onDuplicate={canEdit ? (d) => void duplicate(d) : undefined}
+            onDelete={canEdit ? (d) => void remove(d) : undefined}
+            onStage={canEdit ? (d, s) => void setStage(d, s) : undefined}
+          />
+        )}
 
         {decks !== null && shown.length === 0 && (
           <div className="deck-empty">

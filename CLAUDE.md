@@ -107,10 +107,10 @@ e-commerce), with **design services** as optional add-ons.
     form the CO mark, a slide, a chart, an app; the pointer pushes them, a click = next shape; shapes = layers in a 160 × 100 box in `SHAPES`).
   - `components/controls.tsx` — Switch, CheckCard, Slider (shared UI controls).
   - **App pages** (`SideNav` + `.page` inside `.app`), all styled in `62-app-pages.css`: `app/page.tsx` = Home (paste the client's website → first
-    draft; pick up where you left off; "Clients are reading" = `GET /client-reads`; recent decks) · `app/decks/page.tsx` = the list (tabs by stage,
+    draft; pick up where you left off; "Clients are reading" = `GET /client-reads`; recent decks) · `app/decks/page.tsx` = an index (`DeckIndex`, CSS `69-deck-index.css`: clients' names in a list, the cover of the one pointed at large beside it, small covers in the rows below 1180px; the pointed client steps in behind an arrow over a light without edges that slides from row to row, no box; the stage list `select.deck-stage` is drawn there too; tabs by stage,
     search, whose, sort, Import) · `app/decks/[id]/views` = Client views (`DeckViewsPage`: time per slide, readers, where it stands, next step from
     `lib/nextStep.ts`; `GET /decks/:id/views`) · Templates · Library (`LibraryHead`: Works, References, Logos, Mockups, each its own nav entry) · Brand (`/brand-kits`) ·
-    Activity, Settings. `DeckCard` shows the real cover slide.
+    Activity, Settings. `DeckCard` (Home) and `DeckIndex` show the real cover slide (`DeckCover`). Every page has a layout of its own: don't give two pages the same card grid. The library pages (CSS `70-library-pages.css`): Works = `.folio`, a portfolio in uneven sizes · References = `RefWall`, sections at their own heights in columns · Logos = `.logo-wall`, one wall without cards · Mockups = `.photo-wall`, photos in full rows (`rowHeights`), names over them when pointed at · Client brands = `BrandBand`, tall bands of color, the one pointed at opens. Filter rows (`.tabs`, `.seg`, `.seg-mini`, `.side-tabs`, `.theme-switch`): the picked one's highlight slides over by itself (`GlidingHighlight`, one listener in `app/layout.tsx`); a new row only needs one of those classes. `ThemeKeeper` (`lib/theme.ts`, in `app/layout.tsx`) puts `data-theme` back when React redraws the page on load: keep it. `useColorLight(color)` = the light in one color. `useRoomLight(deck, slide)` lets the light take a slide's colors.
     **One design = black, white and light** (`64-light-depth.css`, the last word on the look of pages, editor and sign-in): the app has no
     color of its own, slides and clients bring it. White (black in light mode; `--ui-go`) = the one main action of a screen; what is picked = a
     soft fill (`--sel-fill`); no red, no blue. Pages stand straight on a living light, without boxes around cards; hairline lists; glass only
@@ -440,7 +440,7 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   `brand_kits`; Deck panel → Brand kit applies colors, fonts, logo via `applyKit`, `theme.brandKit` feeds the color
   pickers); comments (`Collab.tsx`: comment mode = pins on the slide (x/y %) + thread panel, replies, resolve,
   @mentions from `GET /team`); review status `settings.review` (draft → review → approved / changes, top bar);
-  share links (`share_links`, `/p/<token>`, one per audience; the page reports slide time to
+  share links (`share_links`, `/p/<token>`, one per audience; `ShareDialog`, CSS `71-share.css`: the real cover beside the links; the page reports slide time to
   `POST /share/:token/views` → `add_share_view`; Share → Stats). Live editing: `useDeckLive` = Supabase Realtime
   channel `deck:<id>` (presence avatars, "also on this slide", a `saved` broadcast; no deck content goes over it).
   A teammate's save is pulled when idle, otherwise merged before our next save (`mergeDecks`: 3-way, per slide).
@@ -480,7 +480,7 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   Used by the builder (`BuilderInput.templateId`, wizard step 4 picker; always sent, default the house template) and
   Look tab → Template (`TemplateRow.tsx`: Switch template… saves "Before switching to …" first; Save as template).
   Page `/templates` (side nav), components in `components/templates/`, CSS "TEMPLATES" (`50-templates.css`)
-  and `66-template-gallery.css`: one template large, its neighbors turned beside it; a row under it (its pages, edit / duplicate / remove icons); only
+  and `66-template-gallery.css`: one template large, its neighbors turned beside it; the app's light flows in the colors of the slide in front (`setRoom`, `roomColors`); a row under it (its pages, edit / duplicate / remove icons); only
   "Start a deck" under the name.
   **AI-built templates** (shared `templateDesign.ts`): Claude answers a description with a `TemplateDesign` (fonts from
   the library, dark / light page colors, base, headings weight + capitals, cards, line weight, transition, a look per
@@ -540,6 +540,9 @@ Reset the sample deck: delete `apps/api/data/decks/doreen-corporate.json` or `PO
   client, research, brief; slides, theme are the file's; review goes back to draft. Every import has its own slide ids (`p-<tag>-<n>`), so
   comments, stats and merges never land on another design's slides. `ImportDialog` + `lib/useImport.ts` are shared with the Decks page.
 - **Schema changes**: update `packages/shared`, add a migration step in `normalizeDeck`, keep old decks loading.
+- **Forms** (`72-forms.css`, the last word on them): one design for every form. A field = a soft well holding its own label
+  (`<label>Name<input className="field"/></label>` in `.lib-fields`, `.new-ref-fields`, `.kit-field`, `.mockup-field`, `label.regen-row`…), what is picked = a
+  stronger fill, never an outline; 22px titles, no lines under headers or over footers, 42px buttons; `.lib-detail` panels float. A new form: use those classes.
 - **Dialogs & errors**: every modal / sheet (`.modal` + `.modal-head` / `.modal-body` / `.scene-code-foot`, `.app-dialog`, shortcuts,
   find, version history `.drawer`, library `.picker`, palette) takes its look from globals.css "DIALOGS · CLEAN PRO" (the last
   section): one flat `--ui-panel` surface, hairline border, radius 12, 15px title + muted line, small ghost close, 32px

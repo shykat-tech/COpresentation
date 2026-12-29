@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { BadgeCheck, ChevronLeft, ChevronRight, Copy, Loader2, Pencil, Plus, RotateCcw, Sparkles, Trash2, Undo2, Eye } from 'lucide-react';
 import { canEditTemplate, slideType, slideTypeLabel, STARTER_TEMPLATE_IDS, type TemplateSummary } from '@pm-deck/shared';
 import { api } from '@/lib/api';
@@ -11,8 +11,8 @@ import { confirmDialog, notify } from '@/lib/dialog';
 import { startTemplate, useTemplates } from '@/lib/templates';
 import { SideNav } from '@/components/app/SideNav';
 import { fmtDate } from '@/components/app/ActivityLine';
-import { setLight } from '@/lib/appLight';
-import { TemplateSlide } from '@/components/templates/TemplatePreview';
+import { useRoomLight } from '@/lib/useRoomLight';
+import { previewDeck, TemplateSlide } from '@/components/templates/TemplatePreview';
 import { NewTemplateDialog } from '@/components/templates/NewTemplateDialog';
 
 /**
@@ -101,12 +101,9 @@ export default function TemplatesPage() {
     return ((i - at + n + half) % n) - half;
   };
 
-  // The room takes the template's own color.
-  const color = now?.theme?.brand?.primary ?? null;
-  useEffect(() => {
-    setLight(color);
-    return () => setLight(null);
-  }, [color]);
+  // The light behind the page flows in the colors of the slide in front.
+  const front = useMemo(() => (now ? previewDeck(now) : null), [now]);
+  useRoomLight(front, front?.slides[page] ?? front?.slides[0]);
 
   const actions = (t: TemplateSummary) => {
     const editable = canMake && canEditTemplate(t, { id: auth.me.id, admin });
