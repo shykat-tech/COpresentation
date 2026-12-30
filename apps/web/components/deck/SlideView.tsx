@@ -1978,7 +1978,7 @@ export function SlideView({
   // background's too. Editor chrome that works on the selection keeps it: edit bar, Ask AI, rulers, panels, dialogs.
   useEffect(() => {
     if (!editable) return;
-    const KEEP = '.editbar, .float-bar, .ask-ai-dock, .rulers, .panel, .modal-backdrop, .drawer-backdrop, [role="dialog"], [role="menu"], [role="listbox"]';
+    const KEEP = '.editbar, .float-bar, .ask-ai-dock, .rulers, .panel, .panel-tab, .modal-backdrop, .drawer-backdrop, [role="dialog"], [role="menu"], [role="listbox"]';
     const onDown = (e: PointerEvent) => {
       const t = e.target as Element | null;
       const s = slideRef.current;

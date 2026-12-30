@@ -32,6 +32,7 @@ function F({
   label,
   placeholder,
   multiline,
+  wrap,
   type = 'text',
   className,
 }: {
@@ -40,6 +41,8 @@ function F({
   label: string;
   placeholder?: string;
   multiline?: boolean;
+  /** One line of words that may wrap: grows with them, Enter = done. */
+  wrap?: boolean;
   type?: 'text' | 'number';
   className?: string;
 }) {
@@ -54,7 +57,19 @@ function F({
     placeholder: placeholder ?? label,
     onBlur: commit,
   };
-  return multiline ? (
+  return wrap ? (
+    <textarea
+      {...common}
+      className={cls('field wd-wrap', className)}
+      rows={1}
+      onChange={(e) => setV(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' || e.shiftKey) return;
+        e.preventDefault();
+        e.currentTarget.blur();
+      }}
+    />
+  ) : multiline ? (
     <textarea {...common} rows={2} onChange={(e) => setV(e.target.value)} />
   ) : (
     <input
@@ -73,6 +88,7 @@ function List<T>({
   make,
   max,
   addLabel,
+  look,
   render,
 }: {
   items: T[];
@@ -80,6 +96,8 @@ function List<T>({
   make: () => T;
   max: number;
   addLabel: string;
+  /** fold = a row that opens, its buttons on that line; line = one text per row. Unset = a card of fields. */
+  look?: 'fold' | 'line';
   render: (it: T, put: (patch: Partial<T>) => void, i: number) => React.ReactNode;
 }) {
   const move = (i: number, d: number) => {
@@ -91,7 +109,7 @@ function List<T>({
   return (
     <div className="wd-list">
       {items.map((it, i) => (
-        <div key={i} className="wd-item">
+        <div key={i} className={cls('wd-item', look && `is-${look}`)}>
           <div className="wd-item-body">{render(it, (patch) => set(items.map((x, j) => (j === i ? { ...x, ...patch } : x))), i)}</div>
           <div className="wd-item-acts">
             <button type="button" className="icon-btn" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move up">
@@ -328,6 +346,7 @@ function DataField({ name, value, set, max }: { name: string; value: WidgetValue
         <List<{ v: WidgetValue }>
           items={value.map((v) => ({ v }))}
           max={max}
+          look={plain ? 'line' : 'fold'}
           addLabel={`Add ${/^[aeiou]/.test(singular(name)) ? 'an' : 'a'} ${singular(name)}`}
           make={() => ({ v: structuredClone(value[value.length - 1]) })}
           set={(items) => set(items.map((x) => x.v))}
@@ -340,13 +359,13 @@ function DataField({ name, value, set, max }: { name: string; value: WidgetValue
                   label={`${nice(name)} ${i + 1}`}
                   value={it.v as string | number}
                   type={typeof it.v === 'number' ? 'number' : 'text'}
-                  multiline={typeof it.v === 'string' && it.v.length > 44}
+                  wrap={typeof it.v === 'string'}
                   onCommit={(v) => put({ v: typeof it.v === 'number' ? Number(v) || 0 : v })}
                 />
               )
             ) : (
               <details className="wd-fold">
-                <summary>
+                <summary title={itemTitle(it.v) || undefined}>
                   <ChevronRight size={13} />
                   <span>{itemTitle(it.v) || `${nice(singular(name))} ${i + 1}`}</span>
                 </summary>

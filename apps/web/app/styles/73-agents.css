@@ -1,5 +1,5 @@
 /* =========================================================================
-   CONNECT CLAUDE: /agents (the address large, how to connect beside what to ask, what is connected as a plain list) and
+   CONNECT CLAUDE: /agents (the address beside a drawing of what is connected, how to connect in steps across the page, what to ask) and
    /connect (an agent asks to come in; the sign-in screen's own layout, 61-sign-in.css).
    ========================================================================= */
 .app .page.agents h2 {
@@ -8,18 +8,118 @@
   font-weight: 400;
   letter-spacing: -0.01em;
 }
+.agent-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(32px, 5vw, 88px);
+  min-height: 340px;
+}
 .agent-address {
-  margin: 8px 0 clamp(36px, 5vw, 64px);
+  max-width: 520px;
 }
 .agent-address > span {
   color: var(--ui-soft);
-  font-size: 14px;
+  font-size: 13px;
 }
 .agent-address .fine {
   margin-top: 10px;
 }
 .agent-wait {
-  height: 56px;
+  height: 58px;
+}
+
+/* ---------- what is connected, wired into COpresentation ---------- */
+.agent-wires {
+  display: grid;
+  grid-template-columns: minmax(0, 270px) minmax(48px, 240px) auto;
+  align-items: center;
+  justify-content: end;
+}
+.agent-wires ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.agent-wires li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 76px;
+  padding-right: 14px;
+}
+.agent-wires li > span {
+  flex: 1;
+  min-width: 0;
+}
+.agent-wires :is(b, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent-wires b {
+  font-size: 16px;
+  font-weight: 500;
+}
+.agent-wires small {
+  margin-top: 2px;
+  color: var(--ui-soft);
+  font-size: 13px;
+}
+.agent-wires .icon-btn {
+  flex: none;
+}
+.agent-wires > svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.agent-wires > svg path {
+  fill: none;
+  stroke: rgb(var(--tint) / 0.2);
+  stroke-width: 1.5;
+}
+.agent-wires.is-empty > svg path {
+  stroke-dasharray: 3 7;
+  stroke-linecap: round;
+}
+.agent-wires.is-empty b {
+  color: var(--ui-soft);
+  font-weight: 400;
+}
+.agent-wires > svg .run {
+  stroke: var(--ui-fg);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 0.14 1.14;
+  animation: agent-run 3.6s linear infinite;
+}
+@keyframes agent-run {
+  from {
+    stroke-dashoffset: 0.14;
+  }
+  to {
+    stroke-dashoffset: -1.14;
+  }
+}
+.agent-hub {
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 104px;
+  border: 1px solid var(--glass-line);
+  border-radius: 28px;
+  background: var(--glass-sheen), var(--glass);
+  box-shadow: var(--glass-hi);
+  color: var(--ui-fg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-wires > svg .run {
+    animation: none;
+    stroke-dasharray: none;
+    opacity: 0.5;
+  }
 }
 
 /* ---------- something to copy ---------- */
@@ -47,36 +147,43 @@
 .agent-copy > button {
   flex: none;
 }
-.agent-copy.is-big {
+.agent-copy.is-main {
   align-items: center;
-  margin-top: 6px;
-  padding: 0;
-  background: none;
+  margin-top: 8px;
+  padding: 8px 8px 8px 18px;
+  border-radius: 16px;
 }
-.agent-copy.is-big code {
-  flex: 0 1 auto;
-  font: 300 clamp(20px, 2.9vw, 46px) / 1.2 var(--font-app);
-  letter-spacing: -0.035em;
+.agent-copy.is-main code {
+  font: 400 15px/1.5 var(--font-app);
 }
 
-/* ---------- how to, and what to ask ---------- */
-.agent-cols {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
-  gap: clamp(32px, 5vw, 88px);
+/* ---------- how to: steps across the page ---------- */
+.agent-how {
+  margin-top: clamp(40px, 5vw, 72px);
+}
+.agent-how-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.app .page.agents .agent-how-head :is(h2, .tabs) {
+  margin: 0;
 }
 .agent-steps {
   display: grid;
-  gap: 22px;
-  margin: 28px 0 0;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 32px clamp(24px, 3vw, 48px);
+  margin: 22px 0 0;
   padding: 0;
   list-style: none;
   counter-reset: step;
 }
 .agent-steps > li {
-  position: relative;
   min-width: 0;
-  padding-left: 44px;
+  padding-top: 18px;
+  border-top: 1px solid var(--ui-line);
   color: var(--ui-soft);
   font-size: 14px;
   line-height: 1.65;
@@ -84,12 +191,12 @@
 }
 .agent-steps > li::before {
   content: counter(step);
-  position: absolute;
-  top: -5px;
-  left: 0;
-  color: var(--ui-muted);
-  font-size: 24px;
+  display: block;
+  margin-bottom: 14px;
+  color: var(--ui-fg);
+  font-size: 30px;
   font-weight: 300;
+  line-height: 1;
 }
 .agent-steps b {
   color: var(--ui-fg);
@@ -98,13 +205,27 @@
 .agent-steps li > code {
   color: var(--ui-fg);
 }
+.agent-steps .agent-copy {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px;
+}
+.agent-steps .agent-copy code {
+  padding: 4px 6px;
+  font-size: 12.5px;
+}
+.agent-steps .agent-copy > button {
+  justify-content: center;
+}
 .agent-key {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
 }
 .agent-key .field {
-  flex: 1;
+  flex: 1 1 200px;
   min-width: 0;
   height: 42px;
   padding-inline: 14px;
@@ -126,25 +247,48 @@
   margin: 14px 0 0;
   color: var(--ui-fg);
 }
+.agent-asks {
+  margin-top: clamp(44px, 6vw, 80px);
+}
 .agent-asks ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .agent-asks li {
-  padding: 14px 0;
   border-top: 1px solid var(--ui-line);
+}
+.agent-asks button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  width: 100%;
+  padding: 16px 0;
+  border: 0;
+  background: none;
   color: var(--ui-soft);
-  font-size: 14px;
-  line-height: 1.6;
+  font: 300 clamp(16px, 1.35vw, 20px) / 1.45 var(--font-app);
+  letter-spacing: -0.01em;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.2s ease, padding-left 0.3s ease;
+}
+.agent-asks svg {
+  flex: none;
+  opacity: 0.45;
+}
+.agent-asks button:is(:hover, :focus-visible) {
+  padding-left: 12px;
+  color: var(--ui-fg);
+}
+.agent-asks button:is(:hover, :focus-visible) svg {
+  opacity: 1;
 }
 
-/* ---------- connected ---------- */
+/* ---------- connected by the team ---------- */
 .agent-connected {
   margin-top: clamp(44px, 6vw, 76px);
-}
-.agent-connected .agent-list + h2 {
-  margin-top: 44px;
 }
 .agent-list {
   margin: 0;
@@ -230,8 +374,15 @@
 }
 
 @media (max-width: 1023px) {
-  .agent-cols {
+  .agent-top {
     grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+  .agent-wires {
+    justify-content: start;
+  }
+  .agent-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-width: 760px) {
@@ -239,13 +390,30 @@
   .signin:has(.connect-who) .signin-art {
     display: none;
   }
-  .agent-copy:not(.is-big),
-  .agent-copy.is-big,
+  .agent-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .agent-wires {
+    grid-template-columns: minmax(0, 1fr) minmax(40px, 72px) auto;
+  }
+  .agent-copy.is-main {
+    padding-left: 14px;
+  }
+  .agent-copy.is-main code {
+    font-size: 13px;
+    letter-spacing: -0.02em;
+  }
+  .agent-hub {
+    width: 76px;
+    height: 76px;
+    border-radius: 22px;
+  }
+  .agent-copy:not(.is-main),
   .agent-key {
     flex-direction: column;
     align-items: stretch;
   }
-  .agent-copy > button {
+  .agent-copy:not(.is-main) > button {
     justify-content: center;
   }
 }

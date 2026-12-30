@@ -121,6 +121,7 @@
 }
 .wd {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   width: 100%;
 }
@@ -160,11 +161,12 @@
 }
 .wd-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 .wd-item {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px;
   padding: 8px;
   border: 1px solid var(--ui-line);
@@ -172,6 +174,7 @@
 }
 .wd-item-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   min-width: 0;
 }
@@ -221,6 +224,7 @@
 /* ---------- the data form of interactive HTML (WidgetForm in WidgetData.tsx) ---------- */
 .wd-group {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 .wd-group > .wd-group {
@@ -276,4 +280,41 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.wd-fold > summary span {
+  flex: 1;
+  min-width: 0;
+}
+/* a row that opens: the name and its buttons share one line, what is inside gets the full width */
+.wd-item.is-fold {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 4px 8px;
+}
+.wd-item:is(.is-fold, .is-line) > .wd-item-acts {
+  flex-direction: row;
+  gap: 0;
+}
+.wd-item.is-fold > .wd-item-acts {
+  position: absolute;
+  top: 7px;
+  right: 6px;
+}
+.wd-item.is-fold > .wd-item-body > .wd-fold > summary {
+  padding-right: 68px;
+}
+.wd-item.is-fold > .wd-item-body > .wd-fold > .wd-group {
+  padding: 6px 0 8px;
+}
+/* one text per row: no box around the field */
+.wd-item.is-line {
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+}
+.wd textarea.field.wd-wrap {
+  min-height: 0;
+  resize: none;
+  field-sizing: content;
 }
